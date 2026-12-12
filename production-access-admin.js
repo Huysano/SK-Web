@@ -43,7 +43,7 @@ function button(label,action){
 let dialog;
 async function open(scope){
  if(!auth()?.isAdmin()||dialog?.open)return;
- const app=apps[scope],satellite=['desmin','obras'].includes(scope),warehouseScope=satellite?scope:'production';
+ const app=apps[scope],satellite=['desmin','obras'].includes(scope);
  if(!dialog){
   dialog=document.createElement('dialog');
   dialog.className='appAccessDialog';
@@ -67,10 +67,14 @@ async function open(scope){
   <section data-manage class="plazaAccessPeople" hidden></section>
   <p role="status" aria-live="polite"></p><div data-copy></div>
   <section class="plazaAccessPeople">
-   <h3>Usuarios e invitaciones</h3><div data-active class="list"></div>
-  </section>`;
+   <h3>Accesos activos</h3><div data-active class="list"></div>
+  </section>
+  <details data-invitations hidden>
+   <summary></summary><div data-pending class="list"></div>
+  </details>`;
  const find=selector=>dialog.querySelector(selector);
  const active=find('[data-active]'),results=find('[data-results]'),manage=find('[data-manage]'),search=find('#accessPersonSearch'),status=find('[role=status]'),copy=find('[data-copy]'),info=find('[data-person-info]');
+ const invitations=find('[data-invitations]'),pending=find('[data-pending]');
  find('h2').textContent='Accesos a '+app.name;
  find('[data-close]').onclick=()=>dialog.close();
  const request=(action,data)=>auth().request(action,data);
@@ -78,7 +82,7 @@ async function open(scope){
  const reload=()=>{dialog.close();return open(scope)};
  const expiredSession=error=>/sesi[oó]n.*(?:venci|caduc|expir)|inicia sesi[oó]n/i.test(error?.message||'');
  let people=[],selected=null,inviteUrl='',busy=false,adminRoles=['assistant'],warehouseV1=false;
- const access={admin:null,plaza:null,production:null,desmin:null,obras:null,labor:null};
+ let access=null;
  function clearInvite(){inviteUrl='';copy.replaceChildren()}
  function identity(p){return [personName(p)||p.username||'Sin nombre',doc(p),p.cargo].filter(Boolean).join(' · ')}
  function showResults(show){results.hidden=!show;search.setAttribute('aria-expanded',String(show))}
@@ -89,23 +93,20 @@ async function open(scope){
   find('[data-company]').value=row.empresa||person?.empresa||'';
   info.hidden=false;
  }
- function rolesFor(row){
-  return Object.entries(access).flatMap(([key,list])=>(list||[]).filter(other=>other===row||same(other,row)).map(other=>apps[key].name+' — '+labels(key,other)));
- }
  function clearSelection(){
   selected=null;search.value='';info.hidden=true;manage.hidden=true;manage.replaceChildren();
   find('[data-document]').value='';find('[data-company]').value='';showResults(false);
  }
  function renderActive(){
-  const rows=access[scope];
-  active.replaceChildren();
-  if(!rows){active.textContent='No se pudieron cargar los accesos de esta app.';return}
-  if(!rows.length){active.textContent=scope==='labor'?'Todavía no hay usuarios ni invitaciones de Labor.':'No hay accesos activos.';return}
-  for(const row of rows){
+  active.replaceChildren();pending.replaceChildren();
+  invitations.hidden=true;
+  if(!access){active.textContent='No se pudieron cargar los accesos de esta app.';return}
+  for(const row of access){
    const card=document.createElement('div');
    card.className=row.pending?'accessInviteCard':'accessUserCard';
    const name=document.createElement('b'),roles=document.createElement('p');
-   name.textContent=identity(row);roles.textContent=row.pending?'Invitación pendiente de activar · '+labels(scope,row):[...new Set(rolesFor(row))].join(' · ');
+   name.textContent=identity(row);
+   roles.textContent=(row.pending?'Invitación pendiente de activar · ':app.name+' — ')+labels(scope,row);
    card.append(name,roles);
    if(row.role!=='owner'){
     const actions=document.createElement('div');
@@ -117,16 +118,21 @@ async function open(scope){
     );
     card.append(actions);
    }
-   active.append(card);
+   (row.pending?pending:active).append(card);
   }
+  if(!active.childElementCount)active.textContent='No hay accesos activos.';
+  if(pending.childElementCount){
+   invitations.querySelector('summary').textContent='Invitaciones pendientes ('+pending.childElementCount+')';
+   invitations.hidden=false;
+  }else invitations.open=false;
  }
  function eligible(person){return person.active!==false&&doc(person)&&(scope!=='admin'||normalize(person.area).replace(/\s+/g,' ')==='seguridad fisica')}
  function renderSearch(){
   results.replaceChildren();
   const query=normalize(search.value);
-  if(scope!=='labor'&&!access[scope])results.textContent='Carga los accesos activos antes de conceder un acceso.';
+  if(scope!=='labor'&&!access)results.textContent='Carga los accesos activos antes de conceder un acceso.';
   else{
-   const matches=people.filter(person=>eligible(person)&&normalize([personName(person),doc(person)].join(' ')).includes(query)&&!access[scope]?.some(row=>same(row,{personId:person.id,document:doc(person)}))).sort((a,b)=>personName(a).localeCompare(personName(b),'es',{sensitivity:'base'}));
+   const matches=people.filter(person=>eligible(person)&&normalize([personName(person),doc(person)].join(' ')).includes(query)&&!access?.some(row=>same(row,{personId:person.id,document:doc(person)}))).sort((a,b)=>personName(a).localeCompare(personName(b),'es',{sensitivity:'base'}));
    for(const person of matches.slice(0,60)){
     const row=button('',()=>choose({...person,personId:person.id},false)),name=document.createElement('b'),documentNumber=document.createElement('span');
     name.textContent=personName(person)||'Sin nombre';documentNumber.textContent=doc(person);
@@ -170,7 +176,7 @@ async function open(scope){
    for(const [key,name] of Object.entries(app.roles))role.add(new Option(name,key));
    role.value=row.role||'reporter';label.append(role);manage.append(label);
    const invite=button('Generar enlace de Labor',()=>generate(row,role.value));
-   invite.disabled=!access.labor;
+   invite.disabled=!access;
    manage.append(invite);
    if(invite.disabled){
     const note=document.createElement('p');
@@ -241,7 +247,7 @@ async function open(scope){
   try{await fn()}catch(error){status.textContent=error.message||String(error)}finally{busy=false;manage.inert=false;search.disabled=false}
  }
  function generate(row,role){
-  if(busy||(scope==='labor'&&!access.labor))return;
+  if(busy||!access)return;
   clearInvite();
   if(scope==='admin'&&role==='admin'&&!adminRoles.includes('admin')){status.textContent='Actualiza Code.gs y su implementación antes de generar un acceso de Administrador.';return}
   if(!row.personId){status.textContent='Esta cuenta no está vinculada a un colaborador de Personal.';return}
@@ -284,9 +290,9 @@ async function open(scope){
    if(satellite)url.searchParams.set('app',scope);
    if(scope==='labor'){
     url.searchParams.set('app','labor');
-    const account=access.labor.find(other=>same(other,row));
+    const account=access.find(other=>same(other,row));
     if(!account){
-     access.labor.push({...row,role:data.laborRole,pending:true});renderActive();
+     access.push({...row,role:data.laborRole,pending:true});renderActive();
     }else if(account.pending){
      account.role=data.laborRole;renderActive();
     }
@@ -325,7 +331,7 @@ async function open(scope){
     }
    }
    if(!current())return;
-   access[scope]=access[scope].filter(other=>other!==row);
+   access=access.filter(other=>other!==row);
    if(selected===row)clearSelection();
    renderActive();renderSearch();status.textContent=cancelInvite?'Invitación cancelada.':'Acceso retirado.';
   });
@@ -353,31 +359,22 @@ async function open(scope){
  dialog.showModal();
  async function loadPeople(){
   people=(await all('personal')).filter(person=>!person.deleted).sort((a,b)=>String(a.nombre||'').localeCompare(String(b.nombre||''),'es'));
-  access.plaza=people.filter(person=>person.plazaEnabled).map(person=>({...person,personId:person.id,role:window.SKPlazaAccess.accessRole(person)}));
  }
  async function loadUsers(){
   await auth().waitForLoginRenewal?.();
-  if(!current())return [];
-  async function readUsers(action){
-   const result=await request(action);
-   if(!Array.isArray(result?.users))throw new Error('El servicio devolvió una lista de accesos incompleta.');
-   return result;
-  }
-  return Promise.allSettled([readUsers('adminUsersList'),readUsers(warehouseScope+'Users')]);
+  if(!current())return;
+  const result=await request(scope==='admin'?'adminUsersList':scope+'Users');
+  if(!Array.isArray(result?.users)||result.scope&&result.scope!==scope)throw new Error('El servicio no confirmó la lista de accesos de '+app.name+'.');
+  return result;
  }
- function applyUsers(admin,production){
-  if(admin.status==='fulfilled'){
-   adminRoles=Array.isArray(admin.value.adminRoles)?admin.value.adminRoles:['assistant'];
-   access.admin=(admin.value.users||[]).filter(row=>row.enabled).map(row=>{
-    const person=people.find(p=>same({personId:p.id,document:doc(p)},row));
-    return {...row,personId:row.personId||person?.id,document:doc(row)||doc(person),cargo:row.cargo||person?.cargo};
-   });
-  }
-  if(production.status==='fulfilled')warehouseV1=production.value.warehouseV1===true;
-  if(production.status==='fulfilled')access[warehouseScope]=(production.value.users||[]).filter(row=>row.enabled!==false).map(row=>{
+ function applyUsers(result){
+  if(scope==='admin'&&Array.isArray(result.adminRoles))adminRoles=result.adminRoles;
+  if(scope==='production')warehouseV1=result.warehouseV1===true;
+  access=result.users.filter(row=>!row.pending&&(scope==='admin'?row.enabled===true:row.enabled!==false)).map(row=>{
    const person=people.find(p=>same({personId:p.id,document:doc(p)},row));
-   return {...person,...row,nombre:person?.nombre||row.name||row.nombre,role:row.role||'assistant'};
-  });
+   if(scope==='admin')return {...row,personId:row.personId||person?.id,document:doc(row)||doc(person),cargo:row.cargo||person?.cargo};
+   return {...person,...row,nombre:person?.nombre||row.name||row.nombre,role:row.role||'assistant',pending:false};
+  }).filter(row=>!satellite||row.active!==false);
  }
  if(scope==='labor'){
   search.disabled=true;
@@ -402,10 +399,13 @@ async function open(scope){
     if(!current())return;
     if(result?.scope!=='labor'||!Array.isArray(result.users))throw new Error('El servicio central no confirmó los usuarios de Labor.');
     const byId=new Map(people.map(p=>[p.id,p]));
-    access.labor=result.users.map(row=>({...byId.get(row.personId),...row})).sort((a,b)=>identity(a).localeCompare(identity(b),'es'));
+    access=result.users.filter(row=>row.enabled!==false)
+     .map(row=>({...byId.get(row.personId),...row,pending:row.pending===true}))
+     .filter(row=>row.pending||row.active!==false)
+     .sort((a,b)=>identity(a).localeCompare(identity(b),'es'));
     renderActive();
     if(selected){
-     const existing=access.labor.find(row=>same(row,selected));
+     const existing=access.find(row=>same(row,selected));
      if(existing){
       clearSelection();status.textContent=identity(existing)+(existing.pending?' ya tiene una invitación pendiente.':' ya tiene acceso a Labor.');
      }else choose(selected,false);
@@ -421,36 +421,28 @@ async function open(scope){
   return;
  }
  if(scope==='plaza'){
-  // Los usuarios de Plaza pertenecen a Personal. Las otras apps solo aportan etiquetas.
+  // El acceso de Plaza ya está en Personal y puede consultarse sin conexión.
   await run('Cargando Personal…',async()=>{
    try{await loadPeople()}
    catch(error){copy.append(button('Reintentar consulta',reload));throw error}
-   if(current()){renderActive();renderSearch();status.textContent=''}
+   if(!current())return;
+   access=people.filter(person=>person.plazaEnabled===true&&doc(person))
+    .map(person=>({...person,personId:person.id,role:window.SKPlazaAccess.accessRole(person),pending:false}));
+   renderActive();renderSearch();status.textContent='';
   });
-  if(!current()||!access.plaza)return;
-  const [admin,production]=await loadUsers();
-  if(current()&&admin&&production){
-   applyUsers(admin,production);
-   access.plaza.forEach((row,index)=>{
-    const roles=active.children[index]?.querySelector('p');
-    if(roles)roles.textContent=[...new Set(rolesFor(row))].join(' · ');
-   });
-  }
   return;
  }
  await run('Cargando Personal y accesos…',async()=>{
   const [local,remote]=await Promise.allSettled([loadPeople(),loadUsers()]);
   if(!current())return;
-  if(remote.status==='rejected')throw remote.reason;
-  const [admin,production]=remote.value;
-  applyUsers(admin,production);
+  if(remote.status==='fulfilled')applyUsers(remote.value);
   renderActive();renderSearch();
   if(scope==='production'){
    const section=document.createElement('section');section.className='plazaAccessPeople accessWarehouse';section.append(Object.assign(document.createElement('h3'),{textContent:'Bodega de Producción'}));
-   const settings=production.status==='fulfilled'?production.value.warehouseSettings:null;
+   const settings=remote.status==='fulfilled'?remote.value.warehouseSettings:null;
    const settingsReady=warehouseV1&&typeof settings?.enabled==='boolean';
    const note=document.createElement('p');section.append(note);
-   if(production.status==='rejected')note.textContent='No se pudo consultar la activación de la bodega. Revisa el detalle de la consulta.';
+   if(remote.status==='rejected')note.textContent='No se pudo consultar la activación de la bodega. Revisa el detalle de la consulta.';
    else if(!warehouseV1)note.textContent='Actualiza Code.gs y publica su nueva versión para habilitar Bodega.';
    else if(!settingsReady){note.textContent='El servicio respondió sin el estado de activación de la bodega.';section.append(button('Reintentar consulta',reload));}
    else note.textContent=settings.enabled?'Ingresos automáticos desde '+new Date(settings.transferStartAt).toLocaleString('es-CO',{timeZone:'America/Bogota'})+'. Las cantidades pertenecen únicamente a Producción.':'Al activar, solo se incorporarán nuevas salidas de Plaza. Las entregas históricas no se volverán a sumar.';
@@ -463,7 +455,7 @@ async function open(scope){
    dialog.append(section);
   }
   const failures=new Map();
-  for(const [name,result] of [['Personal local',local],[apps.admin.name,admin],[apps[warehouseScope].name,production]]){
+  for(const [name,result] of [['Personal local',local],[app.name,remote]]){
    if(result.status!=='rejected')continue;
    const reason=String(result.reason?.message||result.reason||'No se pudo completar la consulta.');
    const message=/failed to fetch|load failed|networkerror|network request failed|fetch failed/i.test(reason)?'No se pudo conectar con el servicio. Comprueba la conexión a internet.':reason;
@@ -472,7 +464,7 @@ async function open(scope){
   status.textContent=Array.from(failures,([message,names])=>names.join(' y ')+' · '+message).join(' ');
   if(failures.size){
    copy.append(button('Reintentar consulta',reload));
-   if([admin,production].some(result=>result.status==='rejected'&&expiredSession(result.reason))){
+   if(remote.status==='rejected'&&expiredSession(remote.reason)){
     copy.append(button('Renovar sesión de Admin',async()=>{
      dialog.close();
      await auth().renewForSync();
