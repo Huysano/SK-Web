@@ -118,7 +118,11 @@ function gate(){
   box=document.createElement('section');
   box.id='adminAuthGate';
   box.className='adminAuthGate';
-  box.innerHTML=`<div class="adminAuthCard"><div class="skLoginHero"><h1>SK WEB ADMIN</h1><div class="adminAuthMark"><img src="icons/sk-admin-dark-512.png" alt="Logo SK Admin" width="64" height="64"></div></div><p id="adminAuthIntro">Verificando acceso…</p><div id="adminAuthBody"></div><p id="adminAuthStatus" class="adminAuthStatus"></p></div>
+  box.innerHTML=`<div class="adminAuthCard"><div class="skLoginHero">
+    <h1>SK WEB ADMIN</h1>
+    <div class="adminAuthMark"><img src="icons/sk-admin-dark-512.png" alt="Logo SK Admin" width="64" height="64"></div>
+    <img class="adminVetaArt" src="branding/sk-admin/veta-segovia.webp" alt="" width="662" height="360">
+    </div><p id="adminAuthIntro">Verificando acceso…</p><div id="adminAuthBody"></div><p id="adminAuthStatus" class="adminAuthStatus"></p></div>
     <img class="adminBrandSK" src="branding/logo-sk.webp" width="1180" height="307" alt="Asociación Minera SK 3.7">
     <img class="adminBrandDesmin" src="desmin/logo-desmin.webp?v=20261212-114858" width="1376" height="768" alt="DESMIN">`;
   document.body.append(box);

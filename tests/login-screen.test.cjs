@@ -47,6 +47,8 @@ for(const [dir,name,user,password] of apps)test(name+' conserva sus credenciales
     const brands=[...card.matchAll(/<img class="adminBrand\w+" src="([^"]+)"[^>]+alt="([^"]+)"/g)];
     assert.deepEqual(brands.map(match=>match[2]),['Asociación Minera SK 3.7','DESMIN']);
     for(const [,src] of brands)assert.ok(precached.has(new URL(src,scope).href),src);
+    const art=card.match(/<img class="adminVetaArt" src="([^"]+)"/)[1];
+    assert.ok(precached.has(new URL(art,scope).href)&&fs.existsSync(art),'La veta debe estar disponible sin conexión');
   }
   for(const url of [style,mark,...logos]){
     assert.ok(precached.has(url.href),url.href);

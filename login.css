@@ -282,7 +282,7 @@ body:has(>main>.skLoginCard:not([hidden])) :is(#installProduction,#installAppBtn
   :is(.skLoginCard,#adminAuthGate .adminAuthCard)>:is(.skLoginIntro,#adminAuthIntro){margin:12px 0 19px}
 }
 
-/* Maqueta de acero: variante exclusiva del acceso de SK Web Admin. */
+/* Veta de Segovia, acceso de SK Web Admin. */
 #adminAuthGate:not([hidden]){
   --admin-card-width:450px;
   --brand-gap:clamp(12px,2.4vw,36px);
@@ -300,16 +300,19 @@ body:has(>main>.skLoginCard:not([hidden])) :is(#installProduction,#installAppBtn
 #adminAuthGate :is(.adminBrandSK,.adminBrandDesmin){
   display:block;
   box-sizing:border-box;
-  width:min(100%,420px);
+  width:min(100%,370px);
   height:auto;
-  opacity:.68;
   pointer-events:none;
 }
 #adminAuthGate .adminBrandSK{
   grid-area:sk;
   padding:clamp(6px,1vw,16px);
-  border-radius:5px;
-  background:linear-gradient(150deg,#f7f5f3,#d9dfe3);
+  border:1px solid #c8cdd0;
+  border-radius:12px;
+  background:
+    repeating-linear-gradient(0deg,transparent 0 1px,#fff2 1.3px,transparent 2px),
+    linear-gradient(115deg,#b3b7ba,#f3f3f1 35%,#d1d2d1 74%,#aeb1b2);
+  box-shadow:inset 0 1px 0 #fff,0 5px 10px #0006;
 }
 #adminAuthGate .adminBrandDesmin{
   grid-area:desmin;
@@ -321,7 +324,8 @@ body:has(>main>.skLoginCard:not([hidden])) :is(#installProduction,#installAppBtn
   mask-composite:intersect;
 }
 @media(prefers-reduced-motion:no-preference){
-  #adminAuthGate :is(.adminBrandSK,.adminBrandDesmin){animation:skLoginMarks 1.5s ease-out}
+  #adminAuthGate :is(.adminBrandSK,.adminBrandDesmin){animation:adminBrandEntry 1.5s ease-out}
+  @keyframes adminBrandEntry{from{transform:scale(1.045)}to{transform:none}}
 }
 @media(max-width:850px){
   #adminAuthGate:not([hidden]){
@@ -348,35 +352,58 @@ body:has(>main>.skLoginCard:not([hidden])) :is(#installProduction,#installAppBtn
 #adminAuthGate .skLoginHero::after{content:none}
 #adminAuthGate .skLoginHero{
   margin:0;
-  padding:3.7cqw 0 4.7cqw;
-}
-#adminAuthGate .skLoginHero::before{
-  inset:0;
-  border:0;
-  border-bottom:clamp(6px,1.65cqw,12px) solid transparent;
+  padding:0;
+  aspect-ratio:662 / 360;
+  overflow:hidden;
+  border-radius:16px 16px 0 0;
   background:
-    repeating-linear-gradient(0deg,#fff2 0 .4px,#0002 .6px 1px,transparent 1.2px 2.8px,#fff3 3px 3.4px,transparent 3.8px 5.2px) padding-box,
-    radial-gradient(ellipse 71% 94% at 23% 4%,#fff 0%,#f3f2f2 25%,#c3c4c6 57%,transparent 84%) padding-box,
-    linear-gradient(164deg,#b9babc 3%,#a5a6a8 41%,#797b7e 73%,#55585b 100%) padding-box,
-    linear-gradient(100deg,#b78531,#e1af54 22%,#f7d180 36%,#bf8d37 77%,#b27f2c) border-box;
-  box-shadow:inset 0 1px 0 #fffc,inset 1px 0 0 #fff6,inset -1px 0 0 #2229;
+    repeating-linear-gradient(0deg,transparent 0 1px,#fff2 1.3px,transparent 2px),
+    linear-gradient(107deg,#929496,#e3e2e0 28%,#c3c4c3 55%,#929598 85%,#727578);
+  box-shadow:0 1px 2px #0005;
+}
+#adminAuthGate .skLoginHero::before{content:none}
+#adminAuthGate .skLoginHero .adminVetaArt{
+  position:absolute;
+  inset:0;
+  width:100%;
+  height:100%;
+  pointer-events:none;
+  z-index:-1;
 }
 #adminAuthGate .skLoginHero h1{
-  font-size:clamp(24px,9.55cqw,71px);
-  line-height:1.07;
-  letter-spacing:.014em;
+  position:absolute;
+  left:6.2%;
+  bottom:6%;
+  padding:0;
+  font-size:7.4cqw;
+  line-height:1;
+  letter-spacing:-.025em;
   color:#062237;
   text-shadow:0 1px 0 #ffffffb3;
 }
 #adminAuthGate .skLoginHero .adminAuthMark{
-  height:auto;
-  aspect-ratio:1;
-  border-radius:20%;
-  margin:3.75cqw auto 0;
-  box-shadow:0 0 0 1px #315369,0 10px 16px #080e15a3;
+  /* Encajar el icono oficial en el marco metálico de la ilustración. */
+  position:absolute;
+  left:35.65%;
+  top:11.8%;
+  width:28.45%;
+  height:50.8%;
+  border-radius:21%;
+  margin:0;
+  background:#0e2d3d;
+  box-shadow:none;
+}
+#adminAuthGate .adminAuthMark::after{
+  content:"";
+  position:absolute;
+  inset:0;
+  border-radius:inherit;
+  background:linear-gradient(128deg,#fff2,transparent 40%,#00132126);
+  box-shadow:inset 0 1px 2px #fff4,inset 0 -2px 3px #00132180;
+  pointer-events:none;
 }
 #adminAuthGate .adminAuthCard:has(#adminLoginForm)>#adminAuthIntro{display:none}
-#adminAuthGate #adminAuthBody{padding:4.55cqw 8.3cqw 7.7cqw}
+#adminAuthGate #adminAuthBody{padding:4.55cqw 6.85cqw 7.7cqw}
 #adminAuthGate #adminLoginForm{gap:3.4cqw}
 #adminAuthGate #adminLoginForm label{
   gap:1.05cqw;
@@ -405,5 +432,6 @@ body:has(>main>.skLoginCard:not([hidden])) :is(#installProduction,#installAppBtn
 #adminAuthGate #adminLoginForm button:enabled:hover{background:#0b3553}
 #adminAuthGate .adminAuthCard>.adminAuthStatus{margin:0 8.3cqw 4.5cqw}
 @media(forced-colors:active){
-  #adminAuthGate .skLoginHero::before{border-bottom-color:CanvasText;box-shadow:none}
+  #adminAuthGate .adminVetaArt{display:none}
+  #adminAuthGate .skLoginHero{border-bottom:1px solid CanvasText}
 }
