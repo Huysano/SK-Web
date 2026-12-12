@@ -225,6 +225,8 @@ window.SKDownloadPurchaseExcel=({rows,origin,period,from,to})=>{
   lastSyncAt:state.lastSyncAt,offline:!navigator.onLine},{xml,col,zipStore});
  downloadFile(blob,'Compras_'+origin+'_'+(from||'inicio')+'_a_'+(to||'sin_limite')+'.xlsx');
 };
+// SK Web Admin comparte los exportadores, pero consulta los consumos directamente en Producción.
+if(document.currentScript?.hasAttribute('data-exports-only'))return;
 function controls(){
  const sec=document.querySelector('#queries');
  if(!sec||document.querySelector('#cqv2'))return;

@@ -47,7 +47,7 @@ async function waitForLoginRenewal(){
 try{user=JSON.parse(sessionStorage.getItem('skAdminUser')||'null')}catch(_){sessionStorage.removeItem('skAdminUser')}
 function validUser(value){return Boolean(value&&typeof value==='object'&&typeof value.username==='string'&&value.username.trim()&&['owner','admin','assistant'].includes(value.role))}
 function checkSession(result,sessionToken){if(typeof sessionToken!=='string'||!sessionToken.trim()||!validUser(result?.user))throw new Error('El servidor no devolvió una sesión completa. Reintenta la comprobación de acceso.');return {...result.user,name:result.user.name||result.user.username}}
-const assistantViews=new Set(['home','queries','inventoryStockQuery','assetQuery','assetOverview','assetNoveltyQuery','documentQuery','personQuery','plazaMovements','productionMovements','personal','assets','novelties','actas','consumption','optionCatalog','inventoryQuantities']);
+const assistantViews=new Set(['home','queries','inventoryStockQuery','assetQuery','assetOverview','assetNoveltyQuery','documentQuery','personQuery','plazaMovements','productionMovements','personal','assets','novelties','actas','optionCatalog','inventoryQuantities']);
 const api=()=>window.SK_SYNC_CONFIG?.apiUrl||'';
 async function request(action,body={},withKey=false){
  if(!api())throw new Error('El servicio central no está configurado');
@@ -68,7 +68,7 @@ function ready(){return Boolean(validated&&token&&validUser(user)&&sessionPolicy
 function isOwner(){return ready()&&user.role==='owner'}
 function isAdmin(){return ready()&&['owner','admin'].includes(user.role)}
 function canManageAssets(){return ready()}
-function canView(view){return view!=='inventoryStockAdmin'&&ready()&&(isAdmin()||assistantViews.has(view))}
+function canView(view){return view!=='consumption'&&view!=='inventoryStockAdmin'&&ready()&&(isAdmin()||assistantViews.has(view))}
 function saveSession(result,online=true){const nextUser=checkSession(result,result.token);if(online)sessionPolicy.signedIn(result.token);else if(!sessionPolicy.allows(result.token))throw new Error(sessionPolicy.loginMessage);token=result.token;user=nextUser;validated=true;sessionStorage.setItem('skAdminToken',token);sessionStorage.setItem('skAdminUser',JSON.stringify(user));applyPermissions();hideGate();window.dispatchEvent(new CustomEvent('skadmin-authenticated',{detail:{user}}));window.skSyncApi?.sync?.({silent:true})}
 async function renewLogin(username,password,previousToken){try{const result=await request('adminLogin',{username,password});if(token!==previousToken)return;saveSession(result);await deviceAccess.remember(username,password,result)}catch(error){if(/contraseña|credenciales|desactiv|no tiene acceso|no autorizado|usuario.*incorrect/i.test(error.message)&&token===previousToken){deviceAccess.remove(username);logout()}}}
 function logout(){sessionStorage.removeItem('skAdminToken');sessionStorage.removeItem('skAdminUser');token='';user=null;validated=false;location.reload()}
@@ -179,7 +179,7 @@ window.addEventListener('online',()=>void refreshAccess());window.addEventListen
 
 function polishAdminUsersButton(){const button=$('#adminUsersBtn');if(!button)return;if(!isAdmin()){button.style.setProperty('display','none','important');return;}button.style.setProperty('display','flex','important');button.style.setProperty('align-items','center','important');button.style.setProperty('justify-content','center','important');button.style.setProperty('gap','13px','important');button.style.setProperty('text-align','center','important');button.style.setProperty('background','linear-gradient(145deg,#173d59,#0d2a3e)','important');button.style.setProperty('color','#fff','important');button.style.setProperty('border','2px solid #f7b51b','important');button.style.setProperty('box-shadow','0 7px 17px rgba(13,42,62,.25)','important');}
 window.addEventListener('skadmin-permissions',polishAdminUsersButton);
-document.addEventListener('click',event=>{const button=event.target.closest?.('[data-view],[data-home-view],[data-open],#quickYT');if(!button)return;const view=button.id==='quickYT'?'assets':button.dataset.view||button.dataset.homeView||button.dataset.open;if(button.classList.contains('homeAccessRegister'))return;if(view&&!canView(view)){event.preventDefault();event.stopImmediatePropagation()}},true);
+document.addEventListener('click',event=>{const button=event.target.closest?.('[data-view],[data-home-view],[data-open]');if(!button)return;const view=button.dataset.view||button.dataset.homeView||button.dataset.open;if(button.classList.contains('homeAccessRegister'))return;if(view&&!canView(view)){event.preventDefault();event.stopImmediatePropagation()}},true);
 document.addEventListener('submit',event=>{const view=event.target.closest?.('main .view');if(view&&!canView(view.id)){event.preventDefault();event.stopImmediatePropagation()}},true);
 
 window.SKAdminAuth={waitForLoginRenewal,requireActive:()=>sessionPolicy.requireActive(token),sessionRejected:sessionPolicy.reject,synced:sessionPolicy.synced,token:()=>token,user:()=>user,ready,isOwner,isAdmin,canManageAssets,canView,request,logout,openUsers};

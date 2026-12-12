@@ -4,7 +4,6 @@
     personalForm: f => f.documento.value.trim(),
     assetForm: f => f.clase.value.trim(),
     noveltyForm: f => f.assetId.value,
-    consumptionForm: f => f.partId.value || document.querySelector('#consumptionDraft li'),
     incomeForm: f => f.partId.value,
     inventoryItemForm: f => f.isYtSpare.checked ? f.spareItemName.value.trim() : f.name.value.trim(),
     actaForm: f => f.id.value || f.noElaborada.checked || f.asunto.value.trim() || f.motivo.value,
