@@ -150,7 +150,7 @@ function checkDirectRecordText_(q){
  }
 }
 
-function doPost(e){try{const q=JSON.parse(e.postData.contents||'{}');checkDirectRecordText_(q);if(q.action==='laborLogin')return laborLogin_(q);if(q.action==='laborRoleDirectory')return laborRoleDirectory_(q);if(q.action==='workFrontSync')return workFrontSync_(q);if(q.action==='obrasLogin')return productionLogin_(q,'obras');if(q.action==='obrasWarehouseSync')return productionWarehouseSync_(q,OBRAS_);if(q.action==='desminLogin')return productionLogin_(q,'desmin');if(q.action==='desminWarehouseSync')return productionWarehouseSync_(q,DESMIN_);if(q.action==='productionLogin')return productionLogin_(q);if(q.action==='productionSync')return productionSync_(q);if(q.action==='productionWarehouseSync')return productionWarehouseSync_(q);if(q.action==='plazaLogin')return plazaLogin_(q);if(q.action==='plazaSync')return plazaSync_(q);if(q.action==='plazaCollaborator')return plazaCollaborator_(q);if(q.action==='adminStatus')return adminStatus_();if(q.action==='adminLogin')return adminLogin_(q);if(q.action==='accessInvitationInfo')return accessInvitationInfo_(q);if(q.action==='accessInvitationAccept')return accessInvitationAccept_(q);const expected=PropertiesService.getScriptProperties().getProperty('SK_SYNC_KEY');if(q.action==='adminBootstrap'){if(!expected||q.key!==expected)throw new Error('Acceso no autorizado');return adminBootstrap_(q)}const configured=adminUsers_().length>0,auth=configured?verifyAdminToken_(q.token):{username:'legacy-owner',name:'Administrador principal',role:'owner'};if(!configured&&(!expected||q.key!==expected))throw new Error('Acceso no autorizado');if(q.action==='entryConfigure')return entryConfigure_(q,auth);if(q.action==='adminCargoSearch')return adminCargoSearch_(q,auth);if(q.action==='adminCargoAdd')return adminCargoAdd_(q,auth);if(q.action==='adminProductionMovements')return adminProductionMovements_(q);if(q.action==='adminWhoAmI')return json_({ok:true,user:{username:auth.username,name:auth.name,role:auth.role,...(auth.document?{document:auth.document}:{})}});if(['desminUsers','desminDisable','obrasUsers','obrasDisable'].includes(q.action)){requireAdmin_(auth);return productionAccessAdmin_(q,q.action.startsWith('obras')?'obras':'desmin')}if(q.action==='productionWarehouseConfigure'){requireAdmin_(auth);return productionWarehouseConfigure_(q)}if(q.action==='productionUsers'||q.action==='productionDisable'){requireAdmin_(auth);return productionAccessAdmin_(q)}if(q.action==='changeAppActiveRole'){requireAdmin_(auth);return changeAppActiveRole_(q)}if(q.action==='appRolesForPerson'){requireAdmin_(auth);return appRolesForPerson_(q)}if(q.action==='laborChangeActiveRole'){requireAdmin_(auth);return laborChangeActiveRole_(q)}if(q.action==='laborUsers'||q.action==='laborDisable'){requireAdmin_(auth);return laborAccessAdmin_(q)}if(q.action==='adminUsersList'){requireAdmin_(auth);return adminUsersList_()}if(q.action==='accessInvitationCreate'){requireAdmin_(auth);return accessInvitationCreate_(q)}if(q.action==='adminUserSave'){requireAdmin_(auth);return adminUserSave_(q)}if(q.action==='adminUserDisable'){requireAdmin_(auth);return adminUserDisable_(q)}if(q.action==='plazaUserAdmin'){requireAdmin_(auth);return plazaUserAdmin_(q)}if(q.action==='plazaChangeActiveRole'){requireAdmin_(auth);return plazaChangeActiveRole_(q)}if(q.action==='adminWarehouseQuantityV1')return adminWarehouseQuantity_(q,auth);if(q.action==='adminSetInventoryQuantity')return adminSetInventoryQuantity_(q,auth);if(q.action==='adminReleaseLegacyMark')return adminReleaseLegacyMark_(q,auth);if(q.action==='adminCorrectAssetMark')return adminCorrectAssetMark_(q,auth);if(q.action==='adminReverseMovement'||q.action==='adminReverseMovementV2'){requireAdmin_(auth);return adminReverseMovement_(q)}if(q.action==='adminEditNovelty')return adminEditNovelty_(q,auth);if(q.action==='adminDeleteMovement'){requireAdmin_(auth);return adminDeleteMovement_(q)}if(!['sync','syncDatedNovelties','syncNoveltyChanges','syncPersonDeletion','syncLegacyAssets'].includes(q.action)||!q.data)throw new Error('Solicitud no válida');return adminSyncAuthorized_(q.data,q.since,auth,q.productionBalanceVersions)}catch(e){return json_({ok:false,error:String(e&&e.message||e)})}}
+function doPost(e){try{const q=JSON.parse(e.postData.contents||'{}');checkDirectRecordText_(q);if(q.action==='laborLogin')return laborLogin_(q);if(q.action==='laborRoleDirectory')return laborRoleDirectory_(q);if(q.action==='workFrontSync')return workFrontSync_(q);if(q.action==='selectivosLogin')return productionLogin_(q,'selectivos');if(q.action==='selectivosWarehouseSync')return productionWarehouseSync_(q,SELECTIVOS_);if(q.action==='obrasLogin')return productionLogin_(q,'obras');if(q.action==='obrasWarehouseSync')return productionWarehouseSync_(q,OBRAS_);if(q.action==='desminLogin')return productionLogin_(q,'desmin');if(q.action==='desminWarehouseSync')return productionWarehouseSync_(q,DESMIN_);if(q.action==='productionLogin')return productionLogin_(q);if(q.action==='productionSync')return productionSync_(q);if(q.action==='productionWarehouseSync')return productionWarehouseSync_(q);if(q.action==='plazaLogin')return plazaLogin_(q);if(q.action==='plazaSync')return plazaSync_(q);if(q.action==='plazaCollaborator')return plazaCollaborator_(q);if(q.action==='adminStatus')return adminStatus_();if(q.action==='adminLogin')return adminLogin_(q);if(q.action==='accessInvitationInfo')return accessInvitationInfo_(q);if(q.action==='accessInvitationAccept')return accessInvitationAccept_(q);const expected=PropertiesService.getScriptProperties().getProperty('SK_SYNC_KEY');if(q.action==='adminBootstrap'){if(!expected||q.key!==expected)throw new Error('Acceso no autorizado');return adminBootstrap_(q)}const configured=adminUsers_().length>0,auth=configured?verifyAdminToken_(q.token):{username:'legacy-owner',name:'Administrador principal',role:'owner'};if(!configured&&(!expected||q.key!==expected))throw new Error('Acceso no autorizado');if(q.action==='entryConfigure')return entryConfigure_(q,auth);if(q.action==='adminCargoSearch')return adminCargoSearch_(q,auth);if(q.action==='adminCargoAdd')return adminCargoAdd_(q,auth);if(q.action==='adminProductionMovements')return adminProductionMovements_(q);if(q.action==='adminWhoAmI')return json_({ok:true,user:{username:auth.username,name:auth.name,role:auth.role,...(auth.document?{document:auth.document}:{})}});if(['desminUsers','desminDisable','obrasUsers','obrasDisable','selectivosUsers','selectivosDisable'].includes(q.action)){requireAdmin_(auth);return productionAccessAdmin_(q,q.action.replace(/(Users|Disable)$/,''))}if(q.action==='productionWarehouseConfigure'){requireAdmin_(auth);return productionWarehouseConfigure_(q)}if(q.action==='productionUsers'||q.action==='productionDisable'){requireAdmin_(auth);return productionAccessAdmin_(q)}if(q.action==='changeAppActiveRole'){requireAdmin_(auth);return changeAppActiveRole_(q)}if(q.action==='appRolesForPerson'){requireAdmin_(auth);return appRolesForPerson_(q)}if(q.action==='laborChangeActiveRole'){requireAdmin_(auth);return laborChangeActiveRole_(q)}if(q.action==='laborUsers'||q.action==='laborDisable'){requireAdmin_(auth);return laborAccessAdmin_(q)}if(q.action==='adminUsersList'){requireAdmin_(auth);return adminUsersList_()}if(q.action==='accessInvitationCreate'){requireAdmin_(auth);return accessInvitationCreate_(q)}if(q.action==='adminUserSave'){requireAdmin_(auth);return adminUserSave_(q)}if(q.action==='adminUserDisable'){requireAdmin_(auth);return adminUserDisable_(q)}if(q.action==='plazaUserAdmin'){requireAdmin_(auth);return plazaUserAdmin_(q)}if(q.action==='plazaChangeActiveRole'){requireAdmin_(auth);return plazaChangeActiveRole_(q)}if(q.action==='adminWarehouseQuantityV1')return adminWarehouseQuantity_(q,auth);if(q.action==='adminSetInventoryQuantity')return adminSetInventoryQuantity_(q,auth);if(q.action==='adminReleaseLegacyMark')return adminReleaseLegacyMark_(q,auth);if(q.action==='adminCorrectAssetMark')return adminCorrectAssetMark_(q,auth);if(q.action==='adminReverseMovement'||q.action==='adminReverseMovementV2'){requireAdmin_(auth);return adminReverseMovement_(q)}if(q.action==='adminEditNovelty')return adminEditNovelty_(q,auth);if(q.action==='adminDeleteMovement'){requireAdmin_(auth);return adminDeleteMovement_(q)}if(!['sync','syncDatedNovelties','syncNoveltyChanges','syncPersonDeletion','syncLegacyAssets'].includes(q.action)||!q.data)throw new Error('Solicitud no válida');return adminSyncAuthorized_(q.data,q.since,auth,q.productionBalanceVersions)}catch(e){return json_({ok:false,error:String(e&&e.message||e)})}}
 
 // Frentes de trabajo: la ficha nueva y su reporte se confirman en la misma escritura.
 function frontDocument_(value){
@@ -383,11 +383,12 @@ function changeAppActiveRole_(q){
 function appRolesForPerson_(q){
  const cloud=readFile_(findFile_()),person=(cloud.personal||[]).find(p=>p.id===q.personId&&!p.deleted);
  if(!person||!String(person.documento||'').trim())throw new Error('Selecciona un colaborador sincronizado con documento.');
- const document=String(person.documento).trim(),labor=laborAccount_(document),production=productionAccess_(document),desmin=productionAccess_(document,'desmin'),obras=productionAccess_(document,'obras');
+ const document=String(person.documento).trim(),labor=laborAccount_(document),production=productionAccess_(document),desmin=productionAccess_(document,'desmin'),obras=productionAccess_(document,'obras'),selectivos=productionAccess_(document,'selectivos');
  const web=adminUsers_().find(u=>u.enabled!==false&&(u.personId?u.personId===person.id:u.document===document||u.username===document));
  const plaza=(cloud.personal||[]).find(p=>!p.deleted&&String(p.documento||'').trim()===document&&p.plazaEnabled===true&&p.pinHash);
  return json_({ok:true,personId:person.id,roles:{
   admin:web?[publicAdminUser_(web).role]:[],plaza:plaza?[plazaAccessRole_(plaza.plazaRole)]:[],
+  selectivos:selectivos&&selectivos.personId===person.id&&person.active!==false?[selectivos.role]:[],
   obras:obras&&obras.personId===person.id&&person.active!==false?[obras.role]:[],
   desmin:desmin&&desmin.personId===person.id&&person.active!==false?[desmin.role]:[],
   production:production&&production.personId===person.id?productionRoles_(production):[],
@@ -452,7 +453,7 @@ function invitationKey_(token){return 'SK_INVITE_'+hex_(Utilities.computeDigest(
 function assignableAdminRole_(role){if(!['assistant','admin'].includes(role))throw new Error('Rol de Web Admin no válido');return role}
 function isAdmin_(auth){return Boolean(auth&&['owner','admin'].includes(auth.role))}
 function accessInvitationCreate_(q){
- const scope=['plaza','admin','production','labor','desmin','obras'].includes(q.scope)?q.scope:'';
+ const scope=['plaza','admin','production','labor','desmin','obras','selectivos'].includes(q.scope)?q.scope:'';
  if(!scope)throw new Error('Aplicación no válida');
  const personId=String(q.personId||'').trim(),lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
@@ -562,7 +563,7 @@ function sandraKMine_(value){return cargoNorm_(value).replace(/[.\s-]/g,'')==='s
 function externalMinePrefix_(mine){const prefixes={'providencia':'P','el silencio':'S','carla':'C','alianza':'L'};return prefixes[cargoNorm_(mine)]||''}
 function collaboratorSyncCapabilities_(){return{collaboratorRevisionsV1:true,actaYearDeletionV1:true,actaYearDateDeletionV2:true,archiveDateCorrectionV1:true,unnumberedActasV1:true}}
 function nextRevision_(previous){return new Date(Math.max(Date.now(),(Date.parse(previous)||0)+1)).toISOString()}
-function plazaIncomeCapabilities_(){return{obrasWarehouseV1:true,desminWarehouseV1:true,collaboratorRevisionsV1:true,movementReceiptsV1:true,independentMovementGroupsV1:true,inventoryLoansV1:true,loanReturnsV1:true,externalIncomeV1:true,mineExitsV1:true,mineReturnOwnerV2:true,mineSegoviaV1:true,mineSegoviaRepairOnly:true,mineRepairDestinationV1:true,externalMarkSeparator:'-',minePrefixes:{'Providencia':'P','El Silencio':'S','Carla':'C','Alianza':'L'}}}
+function plazaIncomeCapabilities_(){return{selectivosWarehouseV1:true,obrasWarehouseV1:true,desminWarehouseV1:true,collaboratorRevisionsV1:true,movementReceiptsV1:true,independentMovementGroupsV1:true,inventoryLoansV1:true,loanReturnsV1:true,externalIncomeV1:true,mineExitsV1:true,mineReturnOwnerV2:true,mineSegoviaV1:true,mineSegoviaRepairOnly:true,mineRepairDestinationV1:true,externalMarkSeparator:'-',minePrefixes:{'Providencia':'P','El Silencio':'S','Carla':'C','Alianza':'L'}}}
 function validatePlazaIncomeContext_(row,asset){
  if(!row.incomeType&&!row.originMine)return false; // Compatibilidad con registros anteriores.
  if(!repairIncomeClass_(asset.clase))throw new Error('El tipo de ingreso especial solo corresponde a YT y columnas');
@@ -1306,34 +1307,37 @@ function adminSetInventoryQuantity_(q,auth){
 
 // Los dos botones de Admin conservan los libros de cada bodega y sus propios recibos.
 function adminWarehouseQuantity_(q,auth){
- const production=q.warehouse==='production',write=q.mode==='set';
- if(!['plaza','production'].includes(q.warehouse)||!['get','set'].includes(q.mode))throw new Error('Solicitud de cantidad no válida.');
- if(!isAdmin_(auth)&&(production||auth.role!=='assistant'))throw new Error('Tu rol no permite editar cantidades de esta bodega.');
+ const satellite=satelliteWarehouse_(q.warehouse),target=satellite||(q.warehouse==='production'?PROD_:null);
+ const external=Boolean(target),write=q.mode==='set',list=satellite&&q.mode==='list';
+ if((!external&&q.warehouse!=='plaza')||(!list&&!['get','set'].includes(q.mode)))throw new Error('Solicitud de cantidad no válida.');
+ if(!isAdmin_(auth)&&(external||auth.role!=='assistant'))throw new Error('Tu rol no permite editar cantidades de esta bodega.');
  if(write&&(!Number.isFinite(q.quantity)||q.quantity<0||typeof q.stockRevision!=='string'||!Number.isFinite(q.observedQuantity)||
    !/^[-.a-zA-Z0-9]{12,110}$/.test(q.operationId||'')))throw new Error('El ajuste de cantidad no es válido.');
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   const centralId=findFile_(),central=centralId?readFile_(centralId,lock):{};
+  // Admin solo descarga saldos al abrir la bodega elegida. El historial queda en su archivo.
+  if(list)return json_({ok:true,warehouse:target.id,...adminProductionBalances_(central,[],target)});
   const item=(central.inventoryCriteria||[]).find(row=>row.id===q.itemId);
   if(!item||item.deleted||item.active===false||item.recordType==='formOptions'||item.id==='SYSTEM-FORM-OPTIONS-V1'||
-    truthy_(item.isFixedAsset??item.esActivoFijo??item.CI_ES_A_FIJO)||(!isAdmin_(auth)&&truthy_(item.isYtSpare))||
-    (production&&productionWarehouseEpp_(item)))throw new Error('Este criterio no permite editar la cantidad en esta bodega.');
-  if(production&&!productionWarehouseSettings_().enabled)throw new Error('La Bodega de Producción aún no está activada.');
-  if(write&&(truthy_(item.isYtSpare)||production&&!truthy_(item.fractionable))&&!Number.isSafeInteger(q.quantity))
+    truthy_(item.isFixedAsset??item.esActivoFijo??item.fixedAsset??item.CI_ES_A_FIJO)||(!isAdmin_(auth)&&truthy_(item.isYtSpare))||
+    (external&&!warehouseAccepts_(item,target)))throw new Error('Este criterio no permite editar la cantidad en esta bodega.');
+  if(external&&!productionWarehouseSettings_(target).enabled)throw new Error('La Bodega de Producción aún no está activada.');
+  if(write&&(truthy_(item.isYtSpare)||external&&!truthy_(item.fractionable))&&!Number.isSafeInteger(q.quantity))
    throw new Error('El criterio requiere una cantidad entera.');
   let file,book=central,changed=false;
-  if(production){
-   file=productionDataFile_();book=productionReadData_(file);
-   changed=productionImportPlaza_(book,central);
+  if(external){
+   file=productionDataFile_(target);book=productionReadData_(file,target);
+   changed=productionImportPlaza_(book,central,target);
   }
   const stocks=central.inventoryStock||(central.inventoryStock=[]);
-  const plazaStock=production?null:stocks.find(row=>row.itemId===item.id);
+  const plazaStock=external?null:stocks.find(row=>row.itemId===item.id);
   if(plazaStock&&(plazaStock.deleted||plazaStock.active===false))throw new Error('La existencia fue retirada.');
-  const ledger=production?(book.warehouseMovements||[]):(central.warehouseQuantityHistory||[]);
-  const before=production?productionWarehouseBalance_(book,item,central):Number(plazaStock?.quantity||0);
-  const last=production?ledger.filter(row=>row.itemId===item.id).at(-1):null;
-  const revision=production?String(last?.revision||0)+'|'+before:(plazaStock?.updatedAt||plazaStock?.createdAt||'');
-  let stock=production?{id:item.id,itemId:item.id,quantity:before,updatedAt:revision}:plazaStock||{id:'stock-'+item.id,itemId:item.id,quantity:0,updatedAt:''};
+  const ledger=external?(book.warehouseMovements||[]):(central.warehouseQuantityHistory||[]);
+  const before=external?productionWarehouseBalance_(book,item,central,target):Number(plazaStock?.quantity||0);
+  const last=external?ledger.filter(row=>row.itemId===item.id&&row.status!=='rejected').at(-1):null;
+  const revision=external?String(last?.revision||0)+'|'+before:(plazaStock?.updatedAt||plazaStock?.createdAt||'');
+  let stock=external?{id:item.id,itemId:item.id,quantity:before,updatedAt:revision}:plazaStock||{id:'stock-'+item.id,itemId:item.id,quantity:0,updatedAt:''};
   const now=new Date().toISOString(),signature=JSON.stringify([q.warehouse,item.id,q.quantity,q.stockRevision,q.observedQuantity]);
   let adjustment=write&&ledger.find(row=>row.id===q.operationId);
   const previous=adjustment;
@@ -1343,9 +1347,9 @@ function adminWarehouseQuantity_(q,auth){
    const delta=q.quantity-before,date=Utilities.formatDate(new Date(),'America/Bogota','yyyy-MM-dd');
    const event={id:q.operationId,kind:'quantity_adjustment',itemId:item.id,itemName:item.name||item.CI_ELEMENTO,unit:item.unit,
     quantity:Math.abs(delta),delta,balanceBefore:before,balanceAfter:q.quantity,recordedBy:auth.username,recordedByName:auth.name||auth.username,
-    recordedAt:now,createdAt:now,fechaISO:date,status:'synced',requestSignature:signature};
-   if(production){
-    const spare=productionSpare_(item,central);
+    recordedAt:now,createdAt:now,fechaISO:date,status:'synced',requestSignature:signature,recordedByRole:auth.role};
+   if(external){
+    const spare=satellite?null:productionSpare_(item,central);
     const saved=productionWarehouseAppend_(book,event);
     if(spare&&delta){
      // Usa los mismos movimientos inmutables de entrada/salida que entienden los clientes de Mecánica instalados.
@@ -1353,9 +1357,9 @@ function adminWarehouseQuantity_(q,auth){
       cantidad:Math.abs(delta),fechaISO:date,createdAt:now,recordedAt:now,sourceCreatedAt:now,sourceWarehouseMovementId:event.id,
       source:'admin-quantity',registradoPor:auth.username,registradoPorNombre:event.recordedByName});
     }
-    const actual=productionWarehouseBalance_(book,item,central);
+    const actual=productionWarehouseBalance_(book,item,central,target);
     if(Math.abs(actual-q.quantity)>1e-9)
-     throw new Error('El ajuste no coincide con el saldo vigente de Producción.');
+     throw new Error('El ajuste no coincide con el saldo vigente de '+target.label+'.');
     stock={...stock,quantity:actual,updatedAt:saved.revision+'|'+actual};
    }else{
     stock=Object.assign(plazaStock||{id:stock.id,itemId:item.id,createdAt:now,initialQuantity:q.quantity,initialRecordedAt:now,active:true},
@@ -1369,8 +1373,8 @@ function adminWarehouseQuantity_(q,auth){
    }
    changed=true;
   }
-  if(changed){if(production)productionSaveData_(file,book);else writeFile_(centralId,central);}
-  return json_({ok:true,warehouse:q.warehouse,stock:{...stock,sampledAt:now},...(write&&!production?{adjustment}:{}),...(write?{operationId:q.operationId,status:previous?'already-applied':'accepted'}:{})});
+  if(changed){if(external)productionSaveData_(file,book,target);else writeFile_(centralId,central);}
+  return json_({ok:true,warehouse:q.warehouse,stock:{...stock,sampledAt:now},...(write&&!external?{adjustment}:{}),...(write?{operationId:q.operationId,status:previous?'already-applied':'accepted'}:{})});
  }finally{lock.releaseLock()}
 }
 
@@ -1830,7 +1834,7 @@ function findFile_(){const cache=CacheService.getScriptCache(),cached=cache.get(
 function readFile_(id,heldLock){
  const data=JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8'));
  const central=productionRecoverBridge_(id,data,heldLock);
- return productionRecoverBridge_(id,productionRecoverBridge_(id,central,heldLock,DESMIN_),heldLock,OBRAS_);
+ return SATELLITES_.reduce((book,target)=>productionRecoverBridge_(id,book,heldLock,target),central);
 }
 function writeFile_(id,data){const body=JSON.stringify(data);if(id){DriveApp.getFileById(id).setContent(body);return id}return DriveApp.createFile(CLOUD_FILE,body,MimeType.PLAIN_TEXT).getId()}
 function json_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
@@ -1841,7 +1845,7 @@ function desminRole_(role,scope='desmin'){
  if(!['admin','assistant','warehouse'].includes(role))throw new Error('Selecciona un rol válido de '+satelliteWarehouse_(scope).label+'.');
  return role;
 }
-function warehouseUserPrefix_(scope){return scope==='obras'?'SK_OBRAS_USER_':scope==='desmin'?'SK_DESMIN_USER_':'SK_PROD_USER_'}
+function warehouseUserPrefix_(scope){return satelliteWarehouse_(scope)?'SK_'+scope.toUpperCase()+'_USER_':'SK_PROD_USER_'}
 function productionAccessKey_(document,scope){return warehouseUserPrefix_(scope)+invitationKey_(document).slice('SK_INVITE_'.length)}
 function productionAccess_(document,scope){const raw=PropertiesService.getScriptProperties().getProperty(productionAccessKey_(document,scope));return raw?JSON.parse(raw):null}
 function productionRole_(role){return ['admin','mechanic','assistant','warehouse'].includes(role)?role:'assistant'}
@@ -2188,8 +2192,10 @@ function productionCan_(user,module){const roles=productionRoles_(user);return r
 const PROD_={id:'production',label:'Producción',get file(){return PRODUCTION_FILE},bridge:'SK_PRODUCTION_BRIDGE',revision:'productionMovementRevision',location:'Producción'};
 const DESMIN_={id:'desmin',label:'DESMIN',file:'sk-web-desmin.json',bridge:'SK_DESMIN_BRIDGE',revision:'desminMovementRevision',location:'Bodega DESMIN'};
 const OBRAS_={id:'obras',label:'Obras Civiles',file:'sk-web-obras.json',bridge:'SK_OBRAS_BRIDGE',revision:'obrasMovementRevision',location:'Bodega Obras Civiles'};
-function satelliteWarehouse_(scope){return scope==='desmin'?DESMIN_:scope==='obras'?OBRAS_:null}
-function satelliteAt_(location){return [DESMIN_,OBRAS_].find(target=>warehouseLocation_(location,target))}
+const SELECTIVOS_={id:'selectivos',label:'Selectivos',file:'sk-web-selectivos.json',bridge:'SK_SELECTIVOS_BRIDGE',revision:'selectivosMovementRevision',location:'Bodega Selectivos'};
+const SATELLITES_=[DESMIN_,OBRAS_,SELECTIVOS_];
+function satelliteWarehouse_(scope){return SATELLITES_.find(target=>target.id===scope)||null}
+function satelliteAt_(location){return SATELLITES_.find(target=>warehouseLocation_(location,target))}
 function warehouseLocation_(location,target){return target===PROD_?productionWarehouseLocation_(location):cargoNorm_(location)===cargoNorm_(target.location)}
 function productionWarehouseSettings_(target=PROD_){
  // DESMIN no tiene salidas históricas implícitas. Solo se importa el nuevo destino explícito.
@@ -2365,13 +2371,13 @@ function productionPartBalancesByCriterion_(data,central){
  for(const group of new Set(byCriterion.values()))group.quantity=productionPartBalance_(group.opening,group.closed,group.incomes,group.consumptions);
  return byCriterion;
 }
-function adminProductionBalances_(central,versions){
- const known=new Map(versions),enabled=productionWarehouseSettings_().enabled===true;
+function adminProductionBalances_(central,versions,target=PROD_){
+ const known=new Map(versions),enabled=productionWarehouseSettings_(target).enabled===true;
  const sampledAt=new Date().toISOString(),rows=[];let count=0;
  if(enabled){
-  const file=productionDataFile_(),book=productionReadData_(file);
-  if(productionImportPlaza_(book,central))productionSaveData_(file,book);
-  const warehouse=new Map(),parts=productionPartBalancesByCriterion_(book,central);
+  const file=productionDataFile_(target),book=productionReadData_(file,target);
+  if(productionImportPlaza_(book,central,target))productionSaveData_(file,book,target);
+  const warehouse=new Map(),parts=target===PROD_?productionPartBalancesByCriterion_(book,central):null;
   for(const movement of book.warehouseMovements||[]){
    if(movement.status==='rejected')continue;
    const previous=warehouse.get(movement.itemId);
@@ -2379,10 +2385,10 @@ function adminProductionBalances_(central,versions){
   }
   for(const item of central.inventoryCriteria||[]){
    if(!item.id||item.deleted||item.active===false||item.recordType==='formOptions'||item.id==='SYSTEM-FORM-OPTIONS-V1'||
-      productionWarehouseEpp_(item)||truthy_(item.isFixedAsset??item.esActivoFijo??item.CI_ES_A_FIJO))continue;
+      !warehouseAccepts_(item,target)||truthy_(item.isFixedAsset??item.esActivoFijo??item.fixedAsset??item.CI_ES_A_FIJO))continue;
    const movement=warehouse.get(item.id);
    let quantity;
-   if(item.isYtSpare){
+   if(target===PROD_&&truthy_(item.isYtSpare)){
     // productionSpare_ acepta ambos identificadores y elige la primera coincidencia del catálogo.
     const own=parts.get(item.id),legacy=parts.get(item.productionPartId);
     const part=own&&legacy?(own.order<legacy.order?own:legacy):(own||legacy);
@@ -2398,7 +2404,7 @@ function adminProductionBalances_(central,versions){
    known.delete(item.id);
   }
  }
- return {protocol:'production-balances-v1',enabled,sampledAt,count,rows,removed:Array.from(known.keys())};
+ return {protocol:target.id+'-balances-v1',enabled,sampledAt,count,rows,removed:Array.from(known.keys())};
 }
 
 function productionWarehouseBalance_(data,item,central,target=PROD_){
@@ -2474,12 +2480,12 @@ function productionWarehouseApply_(data,central,request,user,actor,withShift,tar
  if(outgoing&&fixed&&!available)throw new Error('El activo no está disponible en Bodega de '+target.label+'.');
  if(asset&&['delivery','loan'].includes(request.kind)&&!productionWarehouseCanIssue_(asset,assetState))throw new Error('El activo no está habilitado para entrega o préstamo.');
  if(asset&&!newAsset&&['income','opening','return'].includes(request.kind)){
-  const other=[PROD_,DESMIN_,OBRAS_].some(warehouse=>warehouse!==target&&warehouseLocation_(asset.ubicacion,warehouse));
+  const other=[PROD_,...SATELLITES_].some(warehouse=>warehouse!==target&&warehouseLocation_(asset.ubicacion,warehouse));
   if(other)throw new Error('El activo está en otra bodega. Registra primero su traslado a Plaza Blending.');
  }
  if(['income','opening'].includes(request.kind)&&asset&&cargoNorm_(asset.ubicacion)==='bodega de superficie')throw new Error('El activo está en Plaza Blending. Registra allí su salida hacia '+target.label+'.');
  if(['income','opening'].includes(request.kind)&&asset&&available&&(data.warehouseMovements||[]).some(row=>row.assetId===asset.id))throw new Error('El activo ya se encuentra en '+target.label+'.');
- if(request.kind==='opening'&&(data.warehouseMovements||[]).some(row=>row.itemId===item.id&&row.kind==='opening'&&(!fixed||row.assetId===asset.id)))throw new Error('El elemento ya tiene saldo de apertura.');
+ if(request.kind==='opening'&&(data.warehouseMovements||[]).some(row=>row.itemId===item.id&&(row.kind==='opening'||row.kind==='quantity_adjustment'&&row.id?.startsWith('opening-'))&&(!fixed||row.assetId===asset.id)))throw new Error('El elemento ya tiene saldo de apertura.');
  if(['income','opening'].includes(request.kind)&&asset&&(data.warehouseMovements||[]).some(row=>row.kind==='loan'&&row.assetId===asset.id&&!((data.warehouseMovements||[]).some(back=>back.kind==='return'&&back.loanId===row.id))))throw new Error('El activo tiene un préstamo pendiente. Registra su reintegro.');
  let loan=null;
  if(request.kind==='return'){

@@ -17,7 +17,7 @@
     const claims=JSON.parse(payload);
     return claims.type==='session'&&claims.kind==='principal'&&claims.scope===scope?Number(claims.expiresAt):0;
    }
-   if(scope==='labor'||scope==='production'||scope==='desmin'||scope==='obras'){
+   if(scope==='labor'||scope==='production'||scope==='desmin'||scope==='obras'||scope==='selectivos'){
     const parts=JSON.parse(payload);
     return parts.length===4&&parts[0]===scope?Number(parts[3]):0;
    }

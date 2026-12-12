@@ -377,3 +377,42 @@ test('crear clase abre el criterio en borrador y solo lo registra al guardar las
  assert.equal(item.syncState,'pending');
  assert.equal(h.events.filter(event=>event==='skweb-inventory-refresh').length,1);
 });
+
+test('las cantidades de DESMIN, Obras Civiles y Selectivos se descargan por separado sin cruzar pendientes',async()=>{
+ const h=await harness(),w=h.ctx.window;
+ const script=fs.readFileSync('inventory-admin.js','utf8').replace('window.SKInventoryAdmin={mount','window.SKInventoryAdmin={queueQuantity,pullWarehouse,mount');
+ vm.runInContext(script,h.ctx);
+ const api=w.SKInventoryAdmin,warehouses=['desmin','obras','selectivos'];
+ await h.ctx.put('inventoryCriteria',{id:'item',name:'Perno',syncState:'synced'});
+ const sampledAt='2026-12-12T18:00:00.000Z',calls=[];
+ w.SKAdminAuth={isAdmin:()=>true,user:()=>({username:'prueba'}),request:async(action,req)=>{
+  assert.equal(action,'adminWarehouseQuantityV1');
+  const {mode,warehouse}=req,quantity=10+warehouses.indexOf(warehouse);
+  calls.push([mode,warehouse]);
+  if(mode==='list')return {protocol:warehouse+'-balances-v1',warehouse,enabled:true,sampledAt,count:1,rows:[{itemId:'item',quantity,updatedAt:'1|'+quantity}]};
+  assert.equal(req.observedQuantity,quantity);
+  assert.equal(req.stockRevision,'1|'+quantity);
+  if(warehouse==='obras')throw Error('La cantidad cambió en la base central.');
+  return {operationId:req.operationId,warehouse,status:'accepted',stock:{id:'item',itemId:'item',quantity:req.quantity,updatedAt:'2|'+req.quantity,sampledAt:'2026-12-12T18:05:00.000Z'}};
+ }};
+ for(const [i,key] of warehouses.entries()){
+  await api.pullWarehouse(key);
+  const item=(await h.ctx.all(key+'QuantityCache')).find(row=>row.itemId==='item');
+  assert.equal(item.quantity,10+i);
+  await api.queueQuantity(key,'item',i,item);
+ }
+ assert.deepEqual(calls,warehouses.map(k=>['list',k]));
+ assert.equal((await h.ctx.all('inventoryQuantityAdjustments')).length,3);
+ await api.syncQuantities();
+ const pending=await h.ctx.all('inventoryQuantityAdjustments');
+ assert.equal(pending.length,1);assert.equal(pending[0].warehouse,'obras');assert.match(pending[0].syncError,/cambió/);
+ await api.pullWarehouse('selectivos');
+ for(const [i,key] of warehouses.entries()){
+  const stored=(await h.ctx.all(key+'QuantityCache')).find(row=>row.itemId==='item');
+  assert.equal(stored.quantity,key==='obras'?11:i);
+ }
+ assert.equal((await h.ctx.all('inventoryStock')).length,0);
+ assert.equal((await h.ctx.all('productionQuantityCache')).length,0);
+ w.SKAdminAuth.request=async()=>({warehouse:'obras',enabled:true,protocol:'obras-balances-v1',sampledAt,rows:[],count:0});
+ await assert.rejects(api.pullWarehouse('selectivos'),/no confirmó/);
+});

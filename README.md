@@ -8,6 +8,7 @@
 | Plaza Blending | [Abrir Plaza Blending](https://controlesmineras.github.io/SK-Web/plaza/) |
 | DESMIN | [Abrir DESMIN](https://controlesmineras.github.io/SK-Web/desmin/) |
 | Obras Civiles | [Abrir Obras Civiles](https://controlesmineras.github.io/SK-Web/obras-civiles/) |
+| Selectivos | [Abrir Selectivos](https://controlesmineras.github.io/SK-Web/selectivos/) |
 
 Sistema web de inventario y control de activos SK 3.7.
 
@@ -139,3 +140,14 @@ No se copian inventarios ni accesos de DESMIN. Comparte Personal, criterios y la
    No registrar un ingreso manual para ese mismo traslado.
 4. Usar **Enviar a Plaza** en Obras Civiles para devolver lo recibido. Para saldos de apertura,
    registrar únicamente lo que ya existía antes de los traslados.
+
+## Selectivos y ajustes por bodega
+
+[Selectivos](https://controlesmineras.github.io/SK-Web/selectivos/) comparte los flujos de Obras Civiles y mantiene su inventario en `sk-web-selectivos.json`. Usa cuentas, turnos, movimientos, caché y pendientes propios. Comparte Personal, criterios y fichas de activos.
+
+1. En la implementación central de Apps Script, publicar una nueva versión de [Code.gs](backend/apps-script/Code.gs) conservando la URL y las propiedades. Actualizar SK Web Admin y Plaza Blending con el engranaje y sincronizar Plaza. Conservar los datos locales.
+2. Desde **Usuarios de Selectivos**, generar los accesos de Administrador, Auxiliar o Bodeguero/a. El primer ingreso necesita internet.
+3. En Plaza Blending, elegir **Hacer registros → Traslado a bodegas** y el destino. La sincronización de la bodega recibe el movimiento una sola vez. Para devolverlo, usar **Enviar a Plaza** en la bodega de origen.
+4. En **Criterios de inventario → Elementos comunes**, el administrador elige la bodega e ingresa el saldo final contado. Un ajuste corrige ese saldo, mientras que un traslado mueve existencias entre bodegas. Los activos fijos se cuentan por ficha y ubicación. Los EPP se gestionan en Plaza y los repuestos YT/Columna en Plaza y Producción.
+
+Al abrir DESMIN, Obras Civiles o Selectivos en Cantidades, Admin pide solo los saldos de esa bodega. Tras la primera consulta se pueden guardar cambios sin conexión. La sincronización comprueba la revisión del saldo y evita repetir ajustes. Si otro movimiento cambió la cantidad, revisar el ajuste pendiente, consultar de nuevo la bodega y confirmar el conteo antes de volver a guardar.

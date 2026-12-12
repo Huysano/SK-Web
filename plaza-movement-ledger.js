@@ -24,7 +24,7 @@
     }
     if(row.recordedAt!==undefined)return recorded;
     // Antes de las fechas editables, Plaza guardaba el registro local en createdAt.
-    if(type==='adjustment'||['production','desmin','obras'].includes(row.sourceWarehouseId)||created===timestamp(row.syncedAt))return null;
+    if(type==='adjustment'||['production','desmin','obras','selectivos'].includes(row.sourceWarehouseId)||created===timestamp(row.syncedAt))return null;
     return created;
   }
   function entries(data){

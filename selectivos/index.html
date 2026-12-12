@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="es" translate="no" data-warehouse="selectivos">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10283a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Selectivos">
+<title>Selectivos · Inventario SK 3.7</title>
+<link rel="manifest" href="manifest.webmanifest?v=20261212-182716">
+<link rel="icon" href="icon-192.png?v=20261212-182716" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="icon-192.png?v=20261212-182716">
+<link rel="stylesheet" href="../styles.css?v=obras-20261211">
+<link rel="stylesheet" href="../app-update-icon.css?v=obras-20261211">
+<link rel="stylesheet" href="../inventory-reference.css?v=obras-20261211">
+<link rel="stylesheet" href="../date-calendar.css?v=obras-20261211">
+<link rel="stylesheet" href="../produccion/warehouse.css?v=obras-20261211">
+<link rel="stylesheet" href="../desmin/app.css?v=20261212-125457">
+<script defer src="../sync-config.js"></script>
+<script defer src="../app-entry.js?v=20261212-182716"></script>
+<script defer src="../record-text-limits.js?v=obras-20261211"></script>
+<script defer src="../movement-time.js?v=obras-20261211"></script>
+<script defer src="../inventory-reference.js?v=obras-20261211"></script>
+<script defer src="../asset-record-rules.js?v=obras-20261211"></script>
+<script defer src="../asset-field-compat.js?v=obras-20261211"></script>
+<script defer src="../asset-search.js?v=obras-20261211"></script>
+<script defer src="../spare-groups.js?v=obras-20261211"></script>
+<script defer src="../plaza/spare-picker.js?v=obras-20261211"></script>
+<script defer src="../date-calendar.js?v=obras-20261211"></script>
+<script defer src="../consumption-query-v2.js?v=obras-20261211"></script>
+<script defer src="../desmin/app.js?v=20261212-182716"></script>
+<script defer src="../produccion/warehouse-store.js?v=20261212-182716"></script>
+<script defer src="../produccion/warehouse.js?v=20261212-182716"></script>
+<script defer src="../produccion/install-ui.js?v=20261212-182716"></script>
+<link rel="stylesheet" href="../login.css?v=20261212-125457">
+</head>
+<body>
+<header id="productionHeader" hidden><img class="brand" src="icon-192.png?v=20261212-182716" width="76" height="76" alt="Selectivos">
+<div id="productionHomePath" role="navigation" aria-label="Ubicación en Selectivos">
+ <button id="productionHome" type="button">INICIO</button>
+ <span id="productionBreadcrumb" aria-current="page" hidden></span>
+</div>
+<div id="productionSync" hidden><button id="sync" type="button"><span class="plazaSyncCloud" aria-hidden="true">☁</span><svg class="plazaSyncArrows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14 5l2-2"/><path d="M16 16h4v4"/></svg><span id="syncLabel" class="plazaSyncLabel">SINCRONIZAR</span><span id="pendingBadge" class="pendingBadge" aria-live="polite"></span></button><small id="headerLastSync" class="headerLastSync">SIN SINCRONIZAR</small></div></header>
+<main>
+<section id="access" class="skLoginCard">
+<div class="skLoginHero">
+<h1>SELECTIVOS</h1>
+<img class="skLoginLogo" width="90" height="90" src="icon.svg?v=20261212-182716" alt="">
+</div>
+<p class="skLoginIntro">INICIAR SESIÓN</p>
+ <form id="login">
+  <label>Usuario<input name="document" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+  <label>Contraseña<input type="password" name="password" autocomplete="current-password" required></label>
+  <button id="enter" disabled>INGRESAR</button>
+ </form>
+ <p id="accessStatus" role="status"></p>
+</section>
+<section id="workspace" hidden>
+<div class="productionIdentity">
+<button id="updateProduction" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" width="42" height="42" viewBox="-3 -3 34 34" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="appUpdateArrows" stroke="#214b63" stroke-width="2.1" d="M14 0a14 14 0 0 0-14 14m0 0-1.5-4m1.5 4 4-2.8m11 16a14 14 0 0 0 14-14m0 0-4 2.8m4-2.8 1.5 4"/><g class="appUpdateGear"><path fill="#416a89" d="M12 5h4l.5 2.4 1.6.9 2.4-.8 2 3.5-1.8 1.7v2.6l1.8 1.7-2 3.5-2.4-.8-1.6.9-.5 2.4h-4l-.5-2.4-1.6-.9-2.4.8-2-3.5 1.8-1.7v-2.6L5.5 11l2-3.5 2.4.8 1.6-.9z"/><circle cx="14" cy="14" r="4" fill="#eef4f8" stroke="#214b63"/></g></svg></button>
+<div id="operator"><strong id="operatorName"></strong><span id="operatorRole"></span></div>
+<button id="logout" type="button" aria-label="Cerrar sesión"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></button>
+</div>
+<div class="productionToolbar"></div>
+</section>
+<footer>
+ <p id="status" role="status" aria-live="polite"></p>
+ <div class="appVersionStamp">V. <time datetime="2026-12-12T18:27:16-05:00">12/12/2026 · 18:27:16</time></div>
+ <button type="button" id="installProduction" aria-describedby="installProductionHelp">INSTALAR SELECTIVOS</button>
+ <p id="installProductionHelp" role="status" hidden></p>
+</footer>
+</main>
+</body></html>

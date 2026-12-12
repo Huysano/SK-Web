@@ -52,7 +52,7 @@ test('la invitación de Labor tiene un solo uso y la revocación conserva los pe
  assert.equal(ctx.workFrontSync_({access:'labor',token,reports:[]}).sessionRole,'admin');
  assert.deepEqual(JSON.parse(JSON.stringify(ctx.laborRoleDirectory_({token}).users)),[{name:'Prueba',role:'admin'}]);
  const roles=()=>JSON.parse(JSON.stringify(ctx.appRolesForPerson_({personId:'p1'}).roles));
- assert.deepEqual(roles(),{admin:[],plaza:[],production:[],desmin:[],obras:[],labor:['admin']});
+ assert.deepEqual(roles(),{admin:[],plaza:[],production:[],desmin:[],obras:[],selectivos:[],labor:['admin']});
  assert.throws(()=>change('reporter','reporter'),/rol de Labor cambió/);
  change('admin','reporter');assert.throws(()=>ctx.laborRoleDirectory_({token}),/Administrador/);
  assert.equal(ctx.workFrontSync_({access:'labor',token,reports:[]}).sessionRole,'reporter');
@@ -71,7 +71,7 @@ test('la invitación de Labor tiene un solo uso y la revocación conserva los pe
  modify('production','','mechanic_warehouse','admin');modify('admin','a1','assistant','admin');
  assert.equal(ctx.productionAccess_('100').passwordHash,'prod-hash');
  assert.equal(ctx.adminUsers_()[0].passwordHash,'admin-hash');
- assert.deepEqual(roles(),{admin:['admin'],plaza:['admin'],production:['admin'],desmin:[],obras:[],labor:['admin']});
+ assert.deepEqual(roles(),{admin:['admin'],plaza:['admin'],production:['admin'],desmin:[],obras:[],selectivos:[],labor:['admin']});
  const renewed=login(),pending=invite();
  revoke();assert.throws(()=>claim(pending.token),/válido/);
  assert.throws(()=>ctx.workFrontSync_({access:'labor',token:renewed.token,reports:[]}),/no tiene acceso/);

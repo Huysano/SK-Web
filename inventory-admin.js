@@ -19,6 +19,15 @@ const inventoryUnitValues=()=>{const units=window.SKFormOptions?.values('invento
 const INVENTORY_UNITS={map:callback=>inventoryUnitValues().map(callback),find:callback=>inventoryUnitValues().find(callback)};
 const boolFields=['allowAccessories','isYtSpare','isFixedAsset','usesSerial','usesLength','usesModel','usesManufacturer','requiresInternalMark','isEpp','allowAssignment','allowLoan','allowTransfer','allowRemission','fractionable'];
 let catalogKind='common';
+const warehouseNames=Object.freeze({plaza:'Plaza Blending',production:'Producción',desmin:'DESMIN',obras:'Obras Civiles',selectivos:'Selectivos'});
+const warehouseIcons={plaza:'plaza/icon-volqueta.svg',production:'produccion/produccion-perforadora-512.png',
+ desmin:'desmin/icon-192.png?v=20261212-114858',obras:'obras-civiles/icon-192.png?v=20261212-101602',selectivos:'selectivos/icon-192.png?v=20261212-182716'};
+const isSatellite=warehouse=>Object.hasOwn(satelliteQuantityCaches,warehouse);
+function warehouseOptions(selected,spares=false){
+ return Object.entries(warehouseNames).filter(([id])=>!spares||!isSatellite(id)).map(([id,name])=>
+  `<button type="button" ${selected?`data-switch-warehouse="${id}" aria-pressed="${id===selected}"`:`data-quantity-warehouse="${id}"`} ${isSatellite(id)?'data-common-only':''}><img width="30" height="30" src="./${warehouseIcons[id]}" alt="">${name.toUpperCase()}</button>`
+ ).join('');
+}
 const currentSpareType=()=>document.querySelector('#inventoryItemForm')?.elements.spareEquipment.value||'YT 29';
 const defaultEnabledOperations=new Set(['allowAssignment','allowTransfer','allowRemission']);
 const itemName=x=>x?.name||x?.nombre||x?.elemento||x?.CI_ELEMENTO||x?.ciElemento||x?.element||x?.itemName||'';
@@ -27,8 +36,19 @@ const itemTertiary=x=>x?.tertiaryName||x?.nombreTerciario||x?.CI_NOMBRE_TERCIARI
 const itemUnit=x=>x?.unit||x?.unidadMedida||x?.CI_UNIDAD_MEDIDA||x?.ciUnidadMedida||'';
 function injectStyle(){if(document.querySelector('#inventoryAdminStyle'))return;const s=document.createElement('style');s.id='inventoryAdminStyle';s.textContent=`#inventoryItems .invToolbar{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}#inventoryItems .invToolbar.invCatalogTabs{display:grid;grid-template-columns:minmax(0,max-content) minmax(0,max-content) auto;align-items:center;justify-content:center;gap:6px;text-align:center}
 #inventoryItems .invCatalogTabs [data-catalog-kind]{min-width:0;white-space:normal}
-#inventoryItems .invWarehouseButtons{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0}
-#inventoryItems .invWarehouseButtons button{min-height:44px;padding:8px 18px}
+main .invWarehouseButtons{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin:12px 0;border:0;min-width:0;padding:0}
+main .invWarehouseButtons button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:6px 13px;background:#edf4f8;color:#123449;border:2px solid transparent;font:inherit;font-size:.89rem;font-weight:700}
+main .invWarehouseButtons img{flex:none;object-fit:contain;border-radius:6px}
+main .invWarehouseButtons button:is(:hover,:focus-visible,[aria-pressed="true"]){background:#205973;color:white;border-color:#93d7ec}
+main .invWarehouseButtons button[aria-pressed="true"]{border-color:#f5bf3d}
+#inventoryItems[data-catalog-kind="spare"] [data-common-only]{display:none}
+@media(max-width:760px){
+ main .invWarehouseButtons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ main .invWarehouseButtons button{font-size:.79rem;line-height:1.12;gap:6px;padding:6px 4px;min-width:0}
+ main .invWarehouseButtons button:last-child:nth-child(odd){grid-column:1/-1}
+ main .invWarehouseButtons img{width:25px;height:25px}
+}
+@media(max-width:365px){main .invWarehouseButtons button{font-size:.71rem;gap:3px}main .invWarehouseButtons img{width:22px;height:22px}}
 #inventoryItems{container:inventory-catalog / inline-size}
 #inventoryItems .invCatalogHeader{
  display:grid;grid-template-columns:minmax(0,1fr);grid-template-areas:"title" "tabs";gap:0 10px
@@ -198,7 +218,7 @@ function bindValidation(f){
 }
 function mount(){if(document.querySelector('#inventoryItems'))return;injectStyle();const main=document.querySelector('main');if(!main)return;const sec=document.createElement('section');sec.id='inventoryItems';sec.className='view';sec.innerHTML=`<div class="sectionHead invCatalogHeader"><h2 id="inventoryCatalogTitle">Elementos de inventario</h2>
 <div class="invToolbar invCatalogTabs" role="group" aria-label="Tipo de criterio de inventario"><button type="button" data-catalog-kind="common" aria-pressed="true">ELEMENTOS COMUNES</button><button type="button" data-catalog-kind="spare" aria-pressed="false">CRITERIOS YT/COLUMNA</button><button type="button" id="inventoryHelpToggle" class="invCatalogInfo" aria-label="Información sobre los criterios de inventario" aria-expanded="false" aria-controls="inventoryCatalogHelp">i</button></div></div>
-<div class="invWarehouseButtons" role="group" aria-label="Editar cantidades por bodega"><button type="button" data-quantity-warehouse="plaza">PLAZA B.</button><button type="button" data-quantity-warehouse="production">PRODUCCIÓN</button></div>
+<div class="invWarehouseButtons" role="group" aria-label="Editar cantidades por bodega">${warehouseOptions()}</div>
 <p id="inventoryCatalogHelp" class="hint" hidden>Elige primero Elemento común o Repuesto YT o Columna. Los repuestos quedan disponibles en Plaza Blending y en Consumo de Producción según su tipo. En Plaza Blending se agrupan automáticamente; cada ítem conserva su existencia.</p><div id="spareCatalogFilter" class="invSpareFilters" role="group" aria-label="Tipo de repuesto" hidden><button type="button" data-spare-filter="YT 29" aria-pressed="false">YT29</button><button type="button" data-spare-filter="YT 28" aria-pressed="false">YT28</button><button type="button" data-spare-filter="Columna 29" aria-pressed="false">COLUMNA 29</button><button type="button" data-spare-filter="Columna 28" aria-pressed="false">COLUMNA 28</button></div><div class="invToolbar"><input id="inventoryItemSearch" type="search" aria-label="Buscar elemento" placeholder="Buscar elemento…" autocomplete="off"><span id="inventoryItemCount" class="invBadge"></span></div><div class="invGrid"><div id="inventoryItemList" class="invList"></div><form id="inventoryItemForm" novalidate><input type="hidden" name="id"><div class="invFormHeading"><h3 id="inventoryFormTitle">Datos del elemento</h3><button type="button" id="newInventoryItem">Limpiar formulario</button></div><p id="inventoryValidationSummary" class="invValidationSummary" role="alert" hidden></p><input name="itemKind" type="hidden" value="common"><input name="isYtSpare" type="checkbox" hidden><input type="hidden" name="spareEquipment" value="YT 29" disabled>
 <div class="invPerms invClassification">${sw('isFixedAsset','ES ACTIVO FIJO','aria-controls="inventoryRequiredInfo"')}${sw('isEpp','ES EPP')}</div>
 <div id="inventoryRequiredInfo" role="group" aria-labelledby="inventoryRequiredHeading" hidden><h3 id="inventoryRequiredHeading">Información requerida</h3><div class="invPerms">${sw('allowAccessories','Permite registrar accesorios')}${sw('usesSerial','Serial')}${sw('usesLength','Largo (ft)')}${sw('usesModel','Modelo')}${sw('usesManufacturer','Fabricante / marca comercial')}${sw('requiresInternalMark','Marca interna')}</div></div>
@@ -403,8 +423,8 @@ function bind(){
  document.querySelectorAll('[data-quantity-warehouse]').forEach(button=>{
   button.addEventListener('click',()=>{
    const warehouse=button.dataset.quantityWarehouse;
-   const itemId=criterionForm.elements.id.value||(warehouse==='production'?lastSavedItemId:'');
-   const query=warehouse==='production'&&!lastSavedItemId?document.querySelector('#inventoryItemSearch').value.trim():'';
+   const itemId=criterionForm.elements.id.value||lastSavedItemId;
+   const query=!itemId?document.querySelector('#inventoryItemSearch').value.trim():'';
    window.SKAdminNav.go('inventoryQuantities',{warehouse,itemId,query,catalogKind,spareType:currentSpareType()});
   });
  });
@@ -422,7 +442,8 @@ function isQuantityCriterion(item){
   item.id!=='SYSTEM-FORM-OPTIONS-V1'&&itemName(item)&&(!quantityFlag(item.isYtSpare)||window.SKAdminAuth.isAdmin());
 }
 function quantityRestriction(item,stock,warehouse){
- if(warehouse==='production'&&quantityFlag(item.isEpp))return 'EPP · Se maneja en Plaza Blending.';
+ if(warehouse!=='plaza'&&quantityFlag(item.isEpp))return 'EPP · Se maneja en Plaza Blending.';
+ if(isSatellite(warehouse)&&quantityFlag(item.isYtSpare))return 'Este repuesto solo se maneja en Plaza Blending y Producción.';
  if(!fixedCriterion(item)&&(stock?.deleted||stock?.active===false))return 'Existencia retirada de esta bodega.';
  return '';
 }
@@ -442,16 +463,17 @@ async function availableFixedQuantity(item,warehouse,assets){
   (asset.criteriaId?String(asset.criteriaId)===String(item.id):names.has(norm(asset.clase))));
  if(!members.length)return 0;
  const tx=db.transaction([...assetEventStores,'personal']);
- const histories=await Promise.all(members.map(asset=>asset.productionMovementRevision||asset.desminMovementRevision?null:assetEventData(tx,asset.id)));
+ const histories=await Promise.all(members.map(asset=>asset.productionMovementRevision||Object.keys(satelliteQuantityCaches).some(key=>asset[key+'MovementRevision'])?null:assetEventData(tx,asset.id)));
  const people=histories.some(data=>data?.blendingDeliveries.length)?await all('personal'):[];
  let count=0;
  for(const [i,asset] of members.entries()){
   const history=histories[i];
-  // El traslado de Producción o DESMIN ya actualizó la ficha central. Cada libro
+  // Un movimiento de bodega ya actualizó la ficha central. Cada libro
   // es independiente del historial de Plaza, que puede contener una entrega anterior.
   const profile=history?window.SKAssetHistory.project(asset,{...history,personal:people}).asset:asset;
   const location=norm(profile.ubicacion),state=norm(profile.estado);
   const inWarehouse=warehouse==='plaza'?location==='bodega de superficie':
+   isSatellite(warehouse)?location===norm('Bodega '+warehouseNames[warehouse]):
    ['produccion','inventario de produccion','bodega de produccion'].includes(location)||
    /^bodega de produccion\s*[-–—]?\s*(?:n\.?|nivel)\s*4$/.test(location);
   if(inWarehouse&&!['no','false','0'].includes(norm(String(asset.disponibleEntrega??'')))&&
@@ -468,9 +490,33 @@ function inventoryTransaction(tables,write){
   tx.onabort=()=>reject(failure||tx.error||new Error('No se pudo guardar el cambio local.'));
  });
 }
-const stockTable=warehouse=>warehouse==='production'?productionQuantityCache:'inventoryStock';
+const stockTable=warehouse=>!warehouse||warehouse==='plaza'?'inventoryStock':
+ warehouse==='production'?productionQuantityCache:satelliteQuantityCaches[warehouse];
+// Un solo libro bajo demanda. Nunca se reemplaza un saldo que ya confirmó un ajuste posterior.
+async function pullWarehouse(warehouse){
+ const snapshot=await window.SKAdminAuth.request('adminWarehouseQuantityV1',{mode:'list',warehouse});
+ if(snapshot?.warehouse!==warehouse||snapshot.protocol!==warehouse+'-balances-v1'||snapshot.enabled!==true||
+    !Number.isFinite(Date.parse(snapshot.sampledAt))||!Array.isArray(snapshot.rows)||snapshot.rows.length!==snapshot.count)
+  throw new Error('El servicio no confirmó los saldos de '+warehouseNames[warehouse]+'. Actualiza Code.gs.');
+ const ids=new Set(),table=stockTable(warehouse),sampledAt=snapshot.sampledAt;
+ for(const row of snapshot.rows){
+  if(!row.itemId||ids.has(row.itemId)||!Number.isFinite(row.quantity)||!row.updatedAt)throw new Error('Saldo sin confirmar en '+warehouseNames[warehouse]+'.');
+  ids.add(row.itemId);
+ }
+ await inventoryTransaction([table],tx=>{
+  const store=tx.objectStore(table),read=store.getAll();
+  read.onsuccess=()=>{
+   const current=new Map(read.result.map(row=>[row.itemId,row]));
+   if(current.get(undefined)?.sampledAt>sampledAt)return;
+   for(const row of read.result)if(row.itemId&&!ids.has(row.itemId)&&row.sampledAt<=sampledAt)store.delete(row.id);
+   for(const row of snapshot.rows)if(!(current.get(row.itemId)?.sampledAt>sampledAt))
+    store.put({id:row.itemId,itemId:row.itemId,updatedAt:row.updatedAt,quantity:row.quantity,sampledAt});
+   store.put({id:productionBalanceMetaKey,enabled:true,sampledAt});
+  };
+ });
+}
 // Las claves anteriores de Plaza siguen siendo válidas después de actualizar la app.
-const queueKey=(warehouse,itemId)=>warehouse==='production'?['production',itemId]:itemId;
+const queueKey=(warehouse,itemId)=>warehouse==='plaza'?itemId:[warehouse,itemId];
 function queueQuantity(warehouse,itemId,quantity,observed,opening=false){
  window.SKAdminAuth?.requireActive?.();
  const table=stockTable(warehouse),id=queueKey(warehouse,itemId);
@@ -484,15 +530,16 @@ function queueQuantity(warehouse,itemId,quantity,observed,opening=false){
    if(!canAdjustQuantity(item.result,current,warehouse))return abort('El criterio ya no permite editar la cantidad.');
    if(existing.result)return abort('Este elemento ya tiene un ajuste pendiente en esta bodega.');
    if(current?.syncState==='pending')return abort('Primero sincroniza los cambios del criterio de este elemento.');
-   const meta=warehouse==='production'&&stocks.result.find(row=>!row.itemId);
+   const meta=warehouse!=='plaza'&&stocks.result.find(row=>!row.itemId);
+   if(isSatellite(warehouse)&&!meta)return abort('Actualiza primero los saldos de '+warehouseNames[warehouse]+'.');
    if(meta?.enabled===false)return abort('La Bodega de Producción aún no está activada.');
-   const newOpening=warehouse==='production'&&!current&&opening&&canOpenProductionQuantity(item.result,meta);
-   if(warehouse==='production'&&!current&&!newOpening)return abort('Sincroniza los saldos de Producción antes de ajustar este elemento.');
+   const newOpening=warehouse!=='plaza'&&!current&&opening&&canOpenProductionQuantity(item.result,meta);
+   if(warehouse!=='plaza'&&!current&&!newOpening)return abort('Sincroniza los saldos de '+warehouseNames[warehouse]+' antes de ajustar este elemento.');
    if(stockRevision(current)!==stockRevision(observed)||current?.quantity!==observed?.quantity)
     return abort('La existencia cambió. Revisa el saldo actualizado y vuelve a guardar.');
    const change=mark();
    const operationId=newOpening?'opening-'+change.id:change.id;
-   queue.put({...change,id,operationId,...(warehouse==='plaza'?{recordedBy:window.SKAdminAuth?.user?.()?.username}:{}),warehouse,itemId,quantity,observedQuantity:Number(current?.quantity||0),stockRevision:newOpening?'0|0':stockRevision(current)});
+   queue.put({...change,id,operationId,recordedBy:window.SKAdminAuth?.user?.()?.username,warehouse,itemId,quantity,observedQuantity:Number(current?.quantity||0),stockRevision:newOpening?'0|0':stockRevision(current)});
   };
  });
 }
@@ -506,7 +553,7 @@ function settleQuantity(adjustment,confirmed,conflict,receipt){
    const stocks=tx.objectStore(table),current=stocks.get(confirmed.id);
    current.onsuccess=()=>{
     const stock=current.result;
-    const isNewer=adjustment.warehouse==='production'?stock?.sampledAt<=confirmed.sampledAt:stockRevision(stock)<=stockRevision(confirmed);
+    const isNewer=adjustment.warehouse&&adjustment.warehouse!=='plaza'?stock?.sampledAt<=confirmed.sampledAt:stockRevision(stock)<=stockRevision(confirmed);
     if(!stock||stock.syncState!=='pending'&&isNewer)stocks.put(confirmed);
     if(receipt)tx.objectStore('warehouseQuantityHistory').put(receipt);
     queue.delete(adjustment.id);
@@ -541,7 +588,7 @@ async function syncQuantities(){
     window.dispatchEvent(new Event('skweb-inventory-refresh'));
     continue;
    }
-   if(/solicitud no válida/i.test(error.message))
+   if(/solicitud (?:de cantidad )?no válida/i.test(error.message))
     throw new Error('El servicio central necesita la versión de Code.gs que admite editar cantidades.');
    throw error;
   }
@@ -555,9 +602,11 @@ async function syncQuantities(){
 }
 let quantityViewVersion=0;
 async function openQuantities(options={}){
- const warehouse=options.warehouse==='production'?'production':'plaza',production=warehouse==='production';
- if(production&&!window.SKAdminAuth.isAdmin())throw new Error('Tu rol no permite editar cantidades de Producción.');
- const warehouseName=production?'Producción':'Plaza Blending',table=stockTable(warehouse);
+ const warehouse=options.warehouse||'plaza';
+ if(!Object.hasOwn(warehouseNames,warehouse))throw new Error('Bodega desconocida.');
+ const warehouseName=warehouseNames[warehouse],external=warehouse!=='plaza',satellite=isSatellite(warehouse);
+ if(external&&!window.SKAdminAuth.isAdmin())throw new Error('Tu rol no permite editar cantidades de '+warehouseName+'.');
+ const table=stockTable(warehouse);
 
  let section=document.querySelector('#inventoryQuantities');
  if(!section){
@@ -578,13 +627,10 @@ async function openQuantities(options={}){
    #inventoryQuantities [hidden]{display:none!important}
    #inventoryQuantities output{font-size:1.35rem;font-weight:700}
    #inventoryQuantities .status:empty{margin:0;padding:0;border:0;min-height:0}
-   #quantityWarehouseSwitch{display:grid;justify-items:center;gap:.25rem;width:fit-content;max-width:100%;margin:clamp(1rem,4vw,2rem) auto .25rem;padding:.35rem .75rem;background:transparent;color:#e7f0f5;border:1px solid transparent;border-radius:12px}
-   #quantityWarehouseSwitch:not(:disabled):hover{background:#183c50;border-color:#7391a2}
-   #quantityWarehouseSwitch:focus-visible{outline:2px solid #f4cb56;outline-offset:2px}
-   #quantityWarehouseSwitch:disabled{opacity:1;cursor:default}
-   #quantityWarehouseSwitch .quantityWarehouseLogo{display:block;width:clamp(8rem,40vw,12rem);max-width:100%;height:auto;object-fit:contain}
+   #inventoryQuantities .quantitySnapshot{display:block;color:#c4dce7;margin:8px 0 12px;text-align:center}
   </style><div class="sectionHead"><h2>Editar cantidades</h2></div>
-
+   <fieldset class="invWarehouseButtons" id="quantityWarehouseSwitch" aria-label="Cambiar de bodega" disabled></fieldset>
+   <small class="quantitySnapshot" role="status" hidden></small>
    <form><div class="quantityPicker">
      <label for="quantityItemSearch">Elemento</label>
      <input id="quantityItemSearch" type="search" autocomplete="off" placeholder="Escribe o elige un elemento…" aria-controls="quantityItems">
@@ -594,8 +640,7 @@ async function openQuantities(options={}){
     <label data-manual-quantity>Cantidad<input name="quantity" type="number" min="0" step="any" required disabled></label>
     <div class="formActions"><button type="submit" disabled>Guardar cantidad</button>
      <button type="button" id="backFromQuantities" class="adminFormCancel">Volver</button></div>
-   </form><p class="status" role="status" aria-live="polite"></p>
-   <button id="quantityWarehouseSwitch" type="button" disabled><img class="quantityWarehouseLogo" width="192" height="192" alt=""><span class="quantitySwitchLabel"></span></button>`;
+   </form><p class="status" role="status" aria-live="polite"></p>`;
   document.querySelector('main').append(section);
   section.querySelector('#backFromQuantities').onclick=()=>window.SKAdminNav?.back();
   const picker=section.querySelector('.quantityPicker'),choices=section.querySelector('#quantityItems');
@@ -603,6 +648,7 @@ async function openQuantities(options={}){
    if(event.relatedTarget&&!picker.contains(event.relatedTarget))choices.hidden=true;
   });
   document.addEventListener('pointerdown',event=>{if(!picker.contains(event.target))choices.hidden=true});
+  window.addEventListener('skweb-synced',()=>{if(section.classList.contains('active'))section._updateSnapshot?.()});
   for(const event of ['skweb-inventory-refresh','skweb-local-change','skweb-production-balances'])
    window.addEventListener(event,()=>section._refreshQuantity?.());
  }
@@ -619,17 +665,14 @@ async function openQuantities(options={}){
  showFixedCount(false);
  const view=++quantityViewVersion;
  section.querySelector('h2').textContent='Cantidades · '+warehouseName;
- const logo=section.querySelector('.quantityWarehouseLogo');
- const warehouseSwitch=section.querySelector('#quantityWarehouseSwitch'),switchLabel=section.querySelector('.quantitySwitchLabel');
- const nextWarehouse=production?'plaza':'production';
+ const warehouseSwitch=section.querySelector('#quantityWarehouseSwitch'),snapshotInfo=section.querySelector('.quantitySnapshot');
  const canSwitch=window.SKAdminAuth.isAdmin()&&window.SKAdminAuth.canView('inventoryQuantities');
- logo.alt=canSwitch?'':'Logo de '+warehouseName;
- logo.src=production?'./produccion/produccion-perforadora-512.png':'./plaza/icon-volqueta.svg';
- switchLabel.textContent=canSwitch?'Cambiar a '+(production?'Plaza Blending':'Producción'):'';
- switchLabel.hidden=!canSwitch;
+ warehouseSwitch.hidden=!canSwitch;
+ warehouseSwitch.innerHTML=canSwitch?warehouseOptions(warehouse,options.catalogKind==='spare'):'';
+ snapshotInfo.hidden=!satellite;snapshotInfo.textContent='';
  warehouseSwitch.disabled=true;warehouseSwitch.onclick=null;
  form.reset();delete button.dataset.saving;search.disabled=true;menu.hidden=true;quantity.disabled=button.disabled=true;
- status.textContent='';section._refreshQuantity=null;form.onsubmit=null;
+ status.textContent='';section._refreshQuantity=section._updateSnapshot=null;form.onsubmit=null;
  if(typeof db==='undefined'||!db){status.textContent='El almacenamiento local todavía está cargando. Vuelve a abrir el módulo.';return}
  let criteria=[],restrictions=new Map(),balances=new Map(),adjustmentsByItem=new Map(),meta,selected,stock,pending,opening=false,selectionVersion=0,listVersion=0;
  const quantityFormat=new Intl.NumberFormat('es-CO',{maximumSignificantDigits:17});
@@ -639,16 +682,16 @@ async function openQuantities(options={}){
   const [catalog,stocks,adjustments]=await Promise.all([all('inventoryCriteria'),all(table),all(quantityAdjustments)]);
   if(view!==quantityViewVersion||version!==listVersion)return;
   balances=new Map(stocks.filter(row=>row.itemId).map(row=>[row.itemId,row]));
-  meta=production&&stocks.find(row=>!row.itemId);
+  meta=external&&stocks.find(row=>!row.itemId);
   adjustmentsByItem=new Map(adjustments.filter(row=>(row.warehouse||'plaza')===warehouse).map(row=>[row.itemId,row]));
   restrictions=new Map();
   criteria=catalog.filter(row=>{
-   if(!isQuantityCriterion(row))return false;
+   if(!isQuantityCriterion(row)||satellite&&quantityFlag(row.isYtSpare))return false;
    if(options.catalogKind==='common'&&quantityFlag(row.isYtSpare))return false;
    if(options.catalogKind==='spare'&&(!quantityFlag(row.isYtSpare)||row.spareEquipment!==options.spareType))return false;
    const reason=quantityRestriction(row,balances.get(row.id),warehouse);
    if(reason)restrictions.set(row.id,reason);
-   return production||!reason||(options.fromWarehouseSwitch&&row.id===options.itemId);
+   return external||!reason||(options.fromWarehouseSwitch&&row.id===options.itemId);
   });
   criteria.sort((a,b)=>{
    if(restrictions.has(a.id)!==restrictions.has(b.id))return restrictions.has(a.id)?1:-1;
@@ -662,8 +705,9 @@ async function openQuantities(options={}){
     const balance=balances.get(saved.id);
     status.textContent=balance?'Saldo de '+itemName(saved)+' en la base sincronizada: '+balance.quantity+'.':'El ajuste ya no está pendiente.';
    }
-  }else if(!selected&&!lastSavedItem&&production){
-   if(!meta)status.textContent='Puedes registrar un saldo inicial. Al sincronizar se comprobarán las existencias de Producción.';
+  }else if(!selected&&!lastSavedItem&&external){
+   if(satellite&&!meta)status.textContent='Conéctate para descargar los saldos de '+warehouseName+' antes del primer ajuste.';
+   else if(!meta)status.textContent='Puedes registrar un saldo inicial. Al sincronizar se comprobarán las existencias de Producción.';
    else if(!meta.enabled)status.textContent='La Bodega de Producción aún no está activada.';
    else status.textContent=balances.size||adjustmentsByItem.size?'':'Elige un elemento del catálogo para ingresar su saldo inicial.';
   }
@@ -687,10 +731,11 @@ async function openQuantities(options={}){
     const balance=balances.get(row.id),adjustment=adjustmentsByItem.get(row.id);
     let value=null;
     if(!reason){
-     value=balance?.quantity??(production?null:0);
+     value=balance?.quantity??(external?null:0);
      if(adjustment?.syncError)aliases.push('Ajuste por revisar');
      else if(adjustment){value=adjustment.quantity;aliases.push('Pendiente de sincronizar')}
-     else if(production&&!balance&&meta?.enabled!==false)
+     else if(satellite&&!meta)aliases.push('Saldo por sincronizar');
+     else if(external&&!balance&&meta?.enabled!==false)
       aliases.push(canOpenProductionQuantity(row,meta)?'Ingresar saldo inicial':'Saldo por sincronizar');
     }
     const amount=document.createElement('span');amount.className='quantityBalance';
@@ -705,7 +750,7 @@ async function openQuantities(options={}){
   menu.hidden=false;
  }
  function hasQuantityEdit(){
-  return !quantity.disabled&&(quantity.validity?.badInput||quantity.value!==String(stock?.quantity??(production?'':0)));
+  return !quantity.disabled&&(quantity.validity?.badInput||quantity.value!==String(stock?.quantity??(external?'':0)));
  }
  async function readSelected(keepInput=false){
   const id=selected?.id,version=++selectionVersion;
@@ -726,22 +771,23 @@ async function openQuantities(options={}){
   }
   showFixedCount(false);
   const eligible=!restriction;
-  const currentMeta=production&&currentStocks.find(row=>!row.itemId);
-  opening=production&&!current&&eligible&&canOpenProductionQuantity(item,currentMeta);
+  const currentMeta=external&&currentStocks.find(row=>!row.itemId);
+  opening=external&&(!satellite||!!currentMeta)&&!current&&eligible&&canOpenProductionQuantity(item,currentMeta);
 
   if(!keepInput||!dirty||pending||!eligible){
    stock=current;
-   quantity.value=pending?.quantity??current?.quantity??(production?'':0);
+   quantity.value=pending?.quantity??current?.quantity??(external?'':0);
   }
-  quantity.disabled=button.disabled=Boolean(pending||!eligible||currentMeta?.enabled===false||production&&!current&&!opening||current?.syncState==='pending');
+  quantity.disabled=button.disabled=Boolean(pending||!eligible||currentMeta?.enabled===false||external&&!current&&!opening||current?.syncState==='pending');
   if(pending?.syncError)status.textContent=pending.syncError+' Puedes descartar el ajuste desde Inicio y volver a registrarlo con el saldo actualizado.';
   else if(pending)status.textContent='Guardado en este equipo · pendiente de sincronizar con '+warehouseName+'.';
   else if(!eligible)status.textContent=restriction;
   else if(current?.syncState==='pending')status.textContent='Primero sincroniza los cambios del criterio de este elemento.';
+  else if(satellite&&!currentMeta)status.textContent='Actualiza los saldos de '+warehouseName+' antes de ajustar este elemento.';
   else if(currentMeta?.enabled===false)status.textContent='La Bodega de Producción aún no está activada.';
   else if(wasPending&&current)status.textContent='Ajuste procesado. Saldo en la base sincronizada: '+quantity.value+'.';
-  else if(opening)status.textContent=currentMeta?'Escribe el saldo inicial de este elemento en Producción.':'Escribe el saldo inicial. Al sincronizar se comprobará si ya hay existencias registradas en Producción.';
-  else if(production&&!current)status.textContent='Sincroniza SK Web Admin para consultar el saldo de este repuesto en Producción.';
+  else if(opening)status.textContent=currentMeta?'Escribe el saldo inicial de este elemento en '+warehouseName+'.':'Escribe el saldo inicial. Al sincronizar se comprobará si ya hay existencias registradas en Producción.';
+  else if(external&&!current)status.textContent='Sincroniza SK Web Admin para consultar el saldo de este repuesto en Producción.';
   else status.textContent='';
  }
  function report(error){if(view===quantityViewVersion)status.textContent=error.message}
@@ -770,7 +816,7 @@ async function openQuantities(options={}){
   lastSavedItem=null;selected=item;search.value=itemName(item);menu.hidden=true;
   showFixedCount(fixedCriterion(item));countOutput.textContent='';status.textContent='';
   stock=pending=null;quantity.value='';quantity.disabled=button.disabled=true;
-  quantity.step=quantityFlag(item.isYtSpare)||production&&!quantityFlag(item.fractionable)?'1':'any';
+  quantity.step=quantityFlag(item.isYtSpare)||external&&!quantityFlag(item.fractionable)?'1':'any';
   await readSelected();
   if(view!==quantityViewVersion||selected!==item)return;
   if(focusQuantity&&!quantity.disabled&&section.classList.contains('active'))quantity.focus();
@@ -820,15 +866,37 @@ async function openQuantities(options={}){
   else {search.value=options.query;drawItems()}
  }else if(options.itemId)status.textContent='Este elemento se controla por ficha o no admite ajuste de cantidad en '+warehouseName+'.';
  if(view!==quantityViewVersion||!canSwitch)return;
+ async function updateSnapshot(){
+  if(!satellite||view!==quantityViewVersion||!window.SKAdminAuth.isAdmin())return;
+  let message='';
+  snapshotInfo.textContent='Consultando '+warehouseName+'…';
+  try{
+   if(!navigator.onLine)throw new Error('Sin conexión.');
+   await pullWarehouse(warehouse);
+  }catch(error){
+   message=/solicitud (?:de cantidad )?no válida/i.test(error.message)?'Actualiza la implementación de Code.gs para habilitar esta bodega.':error.message;
+  }
+  if(view!==quantityViewVersion)return;
+  await loadList();
+  if(view!==quantityViewVersion)return;
+  await readSelected(true);
+  if(view!==quantityViewVersion)return;
+  const stamp=meta?.sampledAt?new Date(meta.sampledAt).toLocaleString('es-CO',{timeZone:'America/Bogota'}):'';
+  snapshotInfo.textContent=[message,stamp?'Saldos de '+warehouseName+' · '+stamp:''].filter(Boolean).join(' ');
+ }
+ section._updateSnapshot=satellite?()=>updateSnapshot().catch(report):null;
+ if(satellite)void updateSnapshot().catch(report);
  warehouseSwitch.disabled=false;
- warehouseSwitch.onclick=async()=>{
+ warehouseSwitch.onclick=async event=>{
+  const nextWarehouse=event.target.closest('[data-switch-warehouse]')?.dataset.switchWarehouse;
+  if(!nextWarehouse||warehouse===nextWarehouse)return;
   if(warehouseSwitch.disabled||!window.SKAdminAuth.isAdmin()||!window.SKAdminAuth.canView('inventoryQuantities'))return;
-  if(hasQuantityEdit()&&!window.confirm('Hay una cantidad sin guardar en '+warehouseName+'. ¿Descartar ese cambio y pasar a la otra bodega?'))return;
+  if(hasQuantityEdit()&&!window.confirm('Hay una cantidad sin guardar en '+warehouseName+'. ¿Descartar ese cambio y pasar a '+warehouseNames[nextWarehouse]+'?'))return;
   const itemId=(selected||lastSavedItem)?.id;
   await openQuantities({...options,warehouse:nextWarehouse,itemId,query:itemId?'':search.value.trim(),fromWarehouseSwitch:true});
-  if(document.activeElement===document.body&&section.classList.contains('active'))warehouseSwitch.focus({preventScroll:true});
+  if(document.activeElement===document.body&&section.classList.contains('active'))warehouseSwitch.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
  };
 }
-window.SKInventoryAdmin={mount,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity};window.addEventListener('load',()=>setTimeout(mount,120));
+window.SKInventoryAdmin={mount,warehouseNames,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity};window.addEventListener('load',()=>setTimeout(mount,120));
 })();
 

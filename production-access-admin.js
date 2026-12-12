@@ -19,12 +19,17 @@ function mount(){
  obras.type='button';obras.id='obrasUsersBtn';obras.className='homeAccessBtn';
  obras.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE OBRAS CIVILES</span><img class="adminAccessLogo" src="obras-civiles/icon-192.png?v=20261212-101602" width="34" height="34" alt="">';
  desmin.after(obras);
+ const selectivos=document.createElement('button');
+ selectivos.type='button';selectivos.id='selectivosUsersBtn';selectivos.className='homeAccessBtn';
+ selectivos.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE SELECTIVOS</span><img class="adminAccessLogo" src="selectivos/icon-192.png?v=20261212-182716" width="34" height="34" alt="">';
+ obras.after(selectivos);
 }
 
 const apps={
  labor:{name:'Labor',roles:{reporter:'Registro de reportes',admin:'Administrador'}},
  admin:{name:'SK Web Admin',roles:{assistant:'Auxiliar administrativo',admin:'Administrador'}},
  plaza:{name:'Plaza Blending',roles:{assistant:'Auxiliar',operator:'Bodeguero/a',admin:'Administrador',supervisor:'Supervisor/a'}},
+ selectivos:{name:'Selectivos',roles:{warehouse:'Bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}},
  obras:{name:'Obras Civiles',roles:{warehouse:'Bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}},
  desmin:{name:'DESMIN',roles:{warehouse:'Bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}},
  production:{name:'Producción',roles:{mechanic:'Mecánico',warehouse:'Bodeguero/a',mechanic_warehouse:'Mecánico y bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}}
@@ -43,7 +48,7 @@ function button(label,action){
 let dialog;
 async function open(scope){
  if(!auth()?.isAdmin()||dialog?.open)return;
- const app=apps[scope],satellite=['desmin','obras'].includes(scope);
+ const app=apps[scope],satellite=['desmin','obras','selectivos'].includes(scope);
  if(!dialog){
   dialog=document.createElement('dialog');
   dialog.className='appAccessDialog';
@@ -150,9 +155,10 @@ async function open(scope){
    result.replaceChildren();
    const data=await request('appRolesForPerson',{personId:row.personId});
    if(!current()||selected!==row)return;
-   if(data.personId!==row.personId||!Object.keys(apps).every(key=>Array.isArray(data.roles?.[key])))throw new Error('Actualiza la implementación de Code.gs para consultar los roles.');
+   if(data.personId!==row.personId||!Object.keys(apps).every(key=>key==='selectivos'&&data.roles?.[key]===undefined||Array.isArray(data.roles?.[key])))throw new Error('Actualiza la implementación de Code.gs para consultar los roles.');
    for(const [key,app] of Object.entries(apps)){
     const entry=document.createElement('p'),roles=data.roles[key];
+    if(!roles){entry.textContent=app.name+' · Actualiza Code.gs para consultar el acceso.';result.append(entry);continue}
     entry.textContent=app.name+' · '+(roles.length?roles.map(role=>labels(key,{role})).join(' + '):'Sin acceso activo vinculado a este documento');
     result.append(entry);
    }
@@ -161,7 +167,7 @@ async function open(scope){
     hint.textContent='Las cuentas principales creadas con un nombre de usuario se consultan en Usuarios de Web Admin.';
     result.append(hint);
    }
-   status.textContent='Roles confirmados por la base central.';
+   status.textContent=data.roles.selectivos?'Roles confirmados por la base central.':'Para incluir Selectivos, actualiza la implementación de Code.gs.';
   })),result);
  }
  function choose(row,existing){
@@ -221,7 +227,7 @@ async function open(scope){
    role.onchange=()=>{saveRole.hidden=role.value===row.role};
    manage.append(saveRole);
   }
-  if(existing&&row.personId&&['admin','production','desmin','obras'].includes(scope)){
+  if(existing&&row.personId&&['admin','production','desmin','obras','selectivos'].includes(scope)){
    const previous=()=>scope==='production'?productionSelection(row):row.role;
    const save=button('Guardar rol',()=>run('Guardando rol…',async()=>{
     const requested=role.value;
@@ -475,12 +481,12 @@ async function open(scope){
  });
 }
 document.addEventListener('click',event=>{
- const trigger=event.target.closest('#adminUsersBtn,.plazaAccessBtn,#productionUsersBtn,#desminUsersBtn,#obrasUsersBtn,#laborUsersBtn');
+ const trigger=event.target.closest('#adminUsersBtn,.plazaAccessBtn,#productionUsersBtn,#desminUsersBtn,#obrasUsersBtn,#selectivosUsersBtn,#laborUsersBtn');
  if(!trigger||!auth()?.isAdmin())return;
  event.preventDefault();event.stopImmediatePropagation();
- open(trigger.id==='obrasUsersBtn'?'obras':trigger.id==='desminUsersBtn'?'desmin':trigger.id==='laborUsersBtn'?'labor':trigger.id==='adminUsersBtn'?'admin':trigger.id==='productionUsersBtn'?'production':'plaza');
+ open(trigger.id==='selectivosUsersBtn'?'selectivos':trigger.id==='obrasUsersBtn'?'obras':trigger.id==='desminUsersBtn'?'desmin':trigger.id==='laborUsersBtn'?'labor':trigger.id==='adminUsersBtn'?'admin':trigger.id==='productionUsersBtn'?'production':'plaza');
 },true);
-function permissions(){mount();for(const id of ['productionUsersBtn','desminUsersBtn','obrasUsersBtn']){const button=document.getElementById(id);if(!button)continue;button.hidden=!auth()?.isAdmin();if(button.hidden)button.style.setProperty('display','none','important');else button.style.removeProperty('display')}}
+function permissions(){mount();for(const id of ['productionUsersBtn','desminUsersBtn','obrasUsersBtn','selectivosUsersBtn']){const button=document.getElementById(id);if(!button)continue;button.hidden=!auth()?.isAdmin();if(button.hidden)button.style.setProperty('display','none','important');else button.style.removeProperty('display')}}
 window.addEventListener('skadmin-permissions',permissions);
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',permissions);else permissions();
 })();

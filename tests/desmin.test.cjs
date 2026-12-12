@@ -265,21 +265,22 @@ test('Obras Civiles usa accesos aislados y conserva sus pendientes con un protoc
  assert.equal((await open('obras').read('100')).pending[0].id,pending.id);
  assert.equal((await a.read('100')).pending.length,1);
 });
-test('Obras Civiles tiene su propia identidad instalable y todos los recursos para abrir offline',()=>{
- const dir='obras-civiles/',root=new URL('https://example.test/SK-Web/'+dir);
+for(const [id,dir,name] of [['obras','obras-civiles/','Obras Civiles'],['selectivos','selectivos/','Selectivos']])
+test(name+' tiene su propia identidad instalable y todos los recursos para abrir offline',()=>{
+ const root=new URL('https://example.test/SK-Web/'+dir);
  const js=readFileSync(dir+'sw.js','utf8');
  const {files,CACHE}=vm.runInNewContext(js+';({files,CACHE})',{self:{addEventListener(){}}});
- assert.match(CACHE,/^sk-obras-shell-/);
+ assert.ok(CACHE.startsWith('sk-'+id+'-shell-'));
  assert.doesNotMatch(js,/sk-desmin-shell/);
  const paths=new Set(files.map(s=>new URL(s,root).href));
  const html=readFileSync(dir+'index.html','utf8');
- assert.match(html,/data-warehouse="obras"/);
+ assert.ok(html.includes('data-warehouse="'+id+'"'));
  for(const [,link] of html.matchAll(/(?:src|href)="([^"]+)"/g)){
   assert.ok(paths.has(new URL(link,root).href),link);
   assert.ok(require('node:fs').existsSync(dir+link.split('?')[0]),link);
  }
  const manifest=JSON.parse(readFileSync(dir+'manifest.webmanifest','utf8'));
- assert.equal(manifest.id,'/SK-Web/obras-civiles/');
+ assert.equal(manifest.id,'/SK-Web/'+dir);
  assert.equal(new URL(manifest.start_url,root).href,root.href);
  for(const {src,sizes} of manifest.icons){
   assert.ok(paths.has(new URL(src,root).href),src);
@@ -287,6 +288,144 @@ test('Obras Civiles tiene su propia identidad instalable y todos los recursos pa
   assert.equal(png.toString('ascii',1,4),'PNG');
   assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),sizes);
  }
- assert.match(readFileSync('index.html','utf8'),/href="obras-civiles\/"[^>]*>Obras Civiles/);
- assert.match(readFileSync('plaza/index.html','utf8'),/data-exit-view="obrasTransfer"/);
+ assert.ok(readFileSync('index.html','utf8').includes('href="'+dir+'"'));
+ assert.ok(readFileSync('plaza/index.html','utf8').includes('data-exit-view="'+id+'Transfer"'));
+});
+
+function selectivosFixture(){
+ const r=obrasFixture();
+ const invite=r.c.accessInvitationCreate_({scope:'selectivos',personId:'p1',selectivosRole:'warehouse'});
+ assert.equal(invite.selectivosRole,'warehouse');
+ assert.throws(()=>r.c.accessInvitationAccept_({...r.credentials,invitation:invite.token,expectedScope:'obras'}),/no corresponde/);
+ r.c.accessInvitationAccept_({...r.credentials,invitation:invite.token,expectedScope:'selectivos'});
+ const token=r.call('selectivosLogin',r.credentials).token;
+ assert.ok(token);
+ const syncSelectivos=(shiftMovements=[],extra={})=>r.call('selectivosWarehouseSync',{token,protocol:'selectivos-warehouse-v1',shiftMovements,...extra});
+ return {...r,selectivosToken:token,syncSelectivos,toSelectivos:extra=>transfer({destinationWarehouseId:'selectivos',...extra})};
+}
+test('Selectivos recibe de Plaza y devuelve la misma ficha, sin duplicados incluso ante fallas de Drive',()=>{
+ const r=selectivosFixture(),fixed={itemId:'fixed',assetId:'af',quantity:1};
+ const send=r.toSelectivos(fixed),other=r.toSelectivos({quantity:2});
+ const first=r.plaza(send,other);
+ assert.equal(first.capabilities.selectivosWarehouseV1,true);
+ assert.deepEqual(first.acknowledgements.blendingDeliveries.map(x=>x.status),['accepted','accepted']);
+ assert.equal(r.plaza(send).acknowledgements.blendingDeliveries[0].status,'already-applied');
+ assert.equal(r.files.get(central).inventoryStock[0].quantity,8);
+ const data=r.syncSelectivos();
+ assert.equal(data.protocol,'selectivos-warehouse-v1');
+ assert.equal(balance(data,'fixed'),1);
+ assert.equal(balance(data),2);
+ assert.equal(data.rows.length,2);
+ assert.equal(r.syncSelectivos([],{cursor:data.cursor}).rows.length,0);
+ assert.equal(r.files.get(central).assets[0].ubicacion,'Bodega Selectivos');
+ for(const read of [r.sync,r.syncObras,m=>r.call('productionWarehouseSync',{token:r.prodToken,shiftMovements:m})]){
+  assert.equal(balance(read([]),'fixed'),0);
+  assert.match(read([op('income',1,fixed)]).receipts[0].error,/otra bodega/);
+ }
+ assert.throws(()=>r.c.adminReverseMovement_({type:'delivery',movementId:send.id,reversalRequestedBy:'Prueba'}),/Selectivos/);
+ const back=op('transfer_out',1,fixed);r.fail(central);
+ assert.equal(r.syncSelectivos([back]).ok,false);
+ assert.equal(r.keys.get('SK_SELECTIVOS_BRIDGE'),'pending');
+ assert.equal(r.syncSelectivos([back]).receipts[0].status,'already-applied');
+ const book=r.files.get(central);
+ assert.equal(book.assets.length,1);assert.equal(book.assets[0].id,'af');
+ assert.equal(book.assets[0].ubicacion,'Bodega de Superficie');
+ assert.equal(book.assets[0].selectivosMovementRevision,3);
+ assert.equal(book.blendingIncomes.length,1);
+ assert.equal(book.blendingIncomes[0].sourceWarehouseId,'selectivos');
+ assert.equal(balance(r.syncSelectivos(),'fixed'),0);
+ assert.equal(r.plaza(r.send(fixed)).acknowledgements.blendingDeliveries[0].status,'accepted');
+ assert.equal(balance(r.syncObras(),'fixed'),1);
+ assert.equal(balance(r.syncSelectivos(),'fixed'),0);
+});
+test('Selectivos separa las cuentas, roles, sesiones y pendientes de las otras bodegas',async()=>{
+ const r=selectivosFixture();
+ assert.deepEqual(r.c.appRolesForPerson_({personId:'p1'}).roles.selectivos,['warehouse']);
+ assert.equal(r.syncSelectivos([],{token:r.obrasToken}).ok,false);
+ assert.equal(r.syncSelectivos([],{protocol:'obras-warehouse-v1'}).ok,false);
+ assert.equal(r.syncObras([],{token:r.selectivosToken}).ok,false);
+ assert.equal(r.call('selectivosUsers',{token:r.selectivosToken}).ok,false);
+ assert.equal(r.c.productionAccessAdmin_({action:'selectivosUsers'},'selectivos').users.length,1);
+ const admin={role:'admin',username:'web'};
+ const role=r.c.changeAppActiveRole_({scope:'selectivos',personId:'p1',role:'assistant',previousRole:'warehouse'},admin);
+ assert.equal(role.role,'assistant');
+ assert.equal(r.syncSelectivos().ok,false);
+ assert.equal(r.call('selectivosLogin',r.credentials).user.role,'assistant');
+ r.c.productionAccessAdmin_({action:'selectivosDisable',document:'100'},'selectivos');
+ assert.equal(r.call('selectivosLogin',r.credentials).ok,false);
+ assert.equal(r.syncObras().ok,true);assert.equal(r.sync().ok,true);
+ const {IDBFactory}=require('fake-indexeddb'),indexedDB=new IDBFactory();
+ const open=scope=>{
+  const window={SKWarehouseScope:scope};
+  vm.runInNewContext(readFileSync('produccion/warehouse-store.js','utf8'),{window,indexedDB});
+  return window.SKProductionWarehouseStore;
+ };
+ const store=open('selectivos'),pending=op('income');
+ await store.queue('100',pending);
+ assert.equal((await open('obras').read('100')).pending.length,0);
+ await assert.rejects(store.reconcile('100',r.syncObras(),[pending]),/incompleta/);
+ assert.equal((await open('selectivos').read('100')).pending[0].id,pending.id);
+});
+test('Admin ajusta el mismo elemento en las cinco bodegas con revisión independiente y reintentos seguros',()=>{
+ const r=selectivosFixture(),admin={role:'admin',username:'ana',name:'Ana Prueba'};
+ const quantity=(q,auth=admin)=>r.c.adminWarehouseQuantity_(q,auth);
+ const read=warehouse=>quantity({warehouse,mode:'get',itemId:'item'}).stock;
+ r.plaza(r.toSelectivos({quantity:2}),r.send({quantity:1}),transfer({quantity:2}));
+ const warehouses=['plaza','production','desmin','obras','selectivos'];
+ assert.deepEqual(warehouses.map(k=>read(k).quantity),[5,0,2,1,2]);
+ for(const [i,warehouse] of warehouses.entries()){
+  const stock=read(warehouse),initial=warehouses.map(k=>read(k).quantity);
+  const req={warehouse,itemId:'item',mode:'set',quantity:21+i,operationId:randomUUID(),observedQuantity:stock.quantity,stockRevision:stock.updatedAt};
+  const set=quantity(req);
+  assert.equal(set.status,'accepted');assert.equal(set.stock.quantity,req.quantity);
+  assert.equal(quantity(req).status,'already-applied');
+  assert.throws(()=>quantity({...req,operationId:randomUUID()}),/cantidad cambió/);
+  assert.throws(()=>quantity({...req,quantity:200}),/identificador/);
+  initial[i]=req.quantity;
+  assert.deepEqual(warehouses.map(k=>read(k).quantity),initial);
+  assert.throws(()=>quantity({...req,itemId:'fixed'}),/no permite/);
+  if(i<2)continue;
+  const list=quantity({warehouse,mode:'list'});
+  assert.equal(list.protocol,warehouse+'-balances-v1');
+  assert.equal(list.rows.length,1);assert.equal(list.rows[0].quantity,req.quantity);
+  assert.equal(list.rows[0].updatedAt,set.stock.updatedAt);
+  assert.throws(()=>quantity({warehouse,mode:'list'},{role:'assistant'}),/rol/);
+  assert.throws(()=>quantity(req,{role:'assistant'}),/rol/);
+  for(const itemId of ['gloves','yt','col'])assert.throws(()=>quantity({...req,itemId}),/no permite/);
+  assert.throws(()=>quantity({...req,quantity:2.5}),/entera/);
+  const rows=r.files.get('sk-web-'+warehouse+'.json').warehouseMovements.filter(x=>x.kind==='quantity_adjustment');
+  assert.equal(rows.length,1);assert.equal(rows[0].recordedBy,'ana');
+  assert.equal(rows[0].balanceBefore,stock.quantity);assert.equal(rows[0].balanceAfter,req.quantity);
+ }
+ assert.equal(balance(r.syncSelectivos()),25);assert.equal(balance(r.syncObras()),24);assert.equal(balance(r.sync()),23);
+ assert.throws(()=>quantity({warehouse:'otro',mode:'list'}),/no válida/);
+});
+test('El primer ajuste de Selectivos verifica los traslados de Plaza antes de aceptar la cantidad',()=>{
+ const r=selectivosFixture(),admin={role:'owner',username:'ana'};
+ const call=q=>r.c.adminWarehouseQuantity_({warehouse:'selectivos',...q},admin);
+ assert.equal(call({mode:'list'}).count,0);
+ const initial={mode:'set',quantity:9,itemId:'item',operationId:randomUUID(),observedQuantity:0,stockRevision:'0|0'};
+ r.plaza(r.toSelectivos({quantity:2}));
+ assert.throws(()=>call(initial),/cantidad cambió/);
+ assert.equal(call({mode:'list'}).rows[0].quantity,2);
+ assert.equal(balance(r.syncSelectivos()),2);
+ for(const itemId of ['gloves','yt','col']){
+  assert.equal(r.plaza(r.toSelectivos({itemId})).acknowledgements.blendingDeliveries[0].status,'rejected');
+  assert.equal(r.syncSelectivos([op('income',1,{itemId})]).receipts[0].status,'rejected');
+ }
+});
+
+test('La apertura indicada desde SK Web no se vuelve a sumar al usar la cuenta principal en Selectivos',()=>{
+ const r=selectivosFixture();
+ r.keys.set('SK_ADMIN_USERS',JSON.stringify([{id:'owner',enabled:true,role:'owner',username:'owner'}]));
+ r.keys.set('SK_ENTRY_PRINCIPAL',JSON.stringify({ownerId:'owner',personId:'p1',document:'100',revision:'rev',passwordHash:r.c.hashPin_('principal:admin','local-pass')}));
+ const login=r.call('selectivosLogin',{document:'admin',password:'local-pass'});
+ assert.equal(login.scope,'selectivos');assert.equal(login.user.role,'admin');
+ const admin=r.call('adminLogin',{username:'admin',password:'local-pass'});
+ const adjust=r.call('adminWarehouseQuantityV1',{token:admin.token,warehouse:'selectivos',mode:'set',quantity:9,itemId:'item',operationId:'opening-'+randomUUID(),observedQuantity:0,stockRevision:'0|0'});
+ assert.equal(adjust.status,'accepted',adjust.error);
+ assert.equal(r.call('selectivosUsers',{token:admin.token}).users.length,1);
+ const retry=r.syncSelectivos([op('opening',9)],{token:login.token});
+ assert.equal(retry.receipts[0].status,'rejected');assert.match(retry.receipts[0].error,/apertura/);
+ assert.equal(balance(retry),9);
 });

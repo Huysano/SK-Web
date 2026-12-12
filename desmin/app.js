@@ -1,5 +1,7 @@
 'use strict';
-const warehouseApp=document.documentElement.dataset.warehouse==='obras'?{id:'obras',name:'Obras Civiles'}:{id:'desmin',name:'DESMIN'};
+const warehouseId=document.documentElement.dataset.warehouse||'desmin';
+const warehouseApp={id:warehouseId,name:{desmin:'DESMIN',obras:'Obras Civiles',selectivos:'Selectivos'}[warehouseId]};
+if(!warehouseApp.name)throw new Error('Bodega no configurada.');
 window.SKWarehouseScope=warehouseApp.id;
 const byId=id=>document.getElementById(id);
 const status=message=>{byId('status').textContent=message};

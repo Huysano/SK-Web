@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192">
+  <title>Pepitas de oro de Selectivos</title>
+  <defs>
+    <linearGradient id="fondo" x2="100%" y2="100%"><stop stop-color="#173d59"/><stop offset="1" stop-color="#081a2a"/></linearGradient>
+    <radialGradient id="halo"><stop stop-color="#ffe58a" stop-opacity=".65"/><stop offset=".5" stop-color="#f7c536" stop-opacity=".25"/><stop offset="1" stop-color="#f7c536" stop-opacity="0"/></radialGradient>
+    <linearGradient id="oro" x1=".25" x2=".74" y2="1">
+      <stop stop-color="#fff6b2"/><stop offset=".24" stop-color="#ffde57"/><stop offset=".56" stop-color="#ffbe14"/><stop offset="1" stop-color="#c27b0c"/>
+    </linearGradient>
+    <linearGradient id="brillo" x2=".55" y2="1"><stop stop-color="#fffce3"/><stop offset="1" stop-color="#ffdb4d"/></linearGradient>
+    <g id="destello">
+      <circle r="23" fill="url(#halo)"/>
+      <path d="M0-21C2-4 3-3 16 0 3 2 2 4 0 21-2 4-3 2-16 0-3-3-2-4 0-21Z" fill="#fffce3"/>
+    </g>
+  </defs>
+  <rect width="192" height="192" rx="32" fill="url(#fondo)"/>
+  <rect x="7" y="7" width="178" height="178" rx="26" fill="none" stroke="#375671" stroke-width="2"/>
+  <ellipse cx="97" cy="99" rx="86" ry="74" fill="url(#halo)"/>
+  <ellipse cx="96" cy="153" rx="65" ry="8" fill="#041724" opacity=".72"/>
+  <g stroke-linecap="round" stroke-linejoin="round">
+    <path d="M51 105 54 85Q55 80 61 77L72 72 77 59Q79 55 84 54L106 48Q111 47 115 51L126 63 136 65Q141 66 143 73L149 91Q150 97 144 103L117 128 73 126Z" fill="url(#oro)" stroke="#102c40" stroke-width="4"/>
+    <path d="M54 86 74 74 79 59 109 50 101 66 87 73 78 89Z" fill="url(#brillo)"/>
+    <path d="M78 89 87 73 101 66 120 76 106 88 96 105Z" fill="#ffce2c"/>
+    <path d="M102 65 110 50 125 65 138 69 120 76Z" fill="#eea014"/>
+    <path d="M54 86 78 89 96 105 108 122 61 110Z" fill="#cc7d0d"/>
+    <path d="M106 88 120 76 138 69 132 87 144 98 114 115Z" fill="#db8b0a"/>
+    <path d="M59 80 74 73 79 60 86 56 107 50M93 69 101 66 109 69M124 65 137 69 140 74" fill="none" stroke="#fff9cb" stroke-width="3"/>
+    <path d="M87 128 96 109 110 103 119 92Q121 90 127 91L147 94Q151 95 152 100L164 113Q167 118 164 123L160 138Q159 142 153 144L132 153Q128 155 121 153L101 148Z" fill="url(#oro)" stroke="#102c40" stroke-width="4"/>
+    <path d="M96 111 112 104 122 93 146 97 129 115 109 120Z" fill="url(#brillo)"/>
+    <path d="M109 120 129 115 135 131 125 145 107 139Z" fill="#f6b513"/>
+    <path d="M135 131 151 119 162 116 158 137 151 142 130 151Z" fill="#cc7e0c"/>
+    <path d="M129 115 147 98 144 110 152 119 135 131Z" fill="#ffcd29"/>
+    <path d="M111 105 122 94 145 97M126 118 134 115 138 110" stroke="#fff9ca" stroke-width="3" fill="none"/>
+    <path d="M26 124Q25 119 30 114L41 102 56 99 67 88Q71 85 77 88L90 96 97 110 107 118Q111 122 108 129L101 145 85 148 75 155Q71 158 63 156L47 151 32 145Z" fill="url(#oro)" stroke="#102c40" stroke-width="4"/>
+    <path d="M30 119 43 105 57 101 70 89 83 96 72 112 58 116 47 130Z" fill="url(#brillo)"/>
+    <path d="M71 112 84 95 95 112 85 123 64 125Z" fill="#f8b617"/>
+    <path d="M47 130 59 116 71 112 64 125 79 138 65 152Z" fill="#ffce2e"/>
+    <path d="M65 152 79 138 85 123 106 122 99 143 83 146 73 154Z" fill="#c77b0c"/>
+    <path d="M86 123 95 112 106 122 95 132 78 139Z" fill="#ec9e11"/>
+    <path d="M31 125 47 130 65 153 47 148 34 143Z" fill="#e89910"/>
+    <path d="M34 114 43 105 57 102 69 90 75 90M56 119 62 115 70 113" stroke="#fffbd4" stroke-width="3" fill="none"/>
+  </g>
+  <use href="#destello" transform="translate(49 61) scale(.8)"/>
+  <use href="#destello" transform="translate(135 45) scale(.92)"/>
+  <use href="#destello" transform="translate(86 35) scale(.37)"/>
+  <use href="#destello" transform="translate(160 83) scale(.4)"/>
+  <use href="#destello" transform="translate(66 102) scale(.65)"/>
+  <use href="#destello" transform="translate(138 109) scale(.44)"/>
+</svg>

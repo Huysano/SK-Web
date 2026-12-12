@@ -2,7 +2,7 @@
 (()=>{
  'use strict';
  const scope=window.SKWarehouseScope;
- const satellite={desmin:'DESMIN',obras:'Obras Civiles'}[scope];
+ const satellite={desmin:'DESMIN',obras:'Obras Civiles',selectivos:'Selectivos'}[scope];
  const protocol=(satellite?scope:'production')+'-warehouse-v1';
  const database=new Promise((resolve,reject)=>{
   const request=indexedDB.open('sk-'+protocol,1);

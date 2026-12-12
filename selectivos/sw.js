@@ -1,0 +1,59 @@
+const CACHE='sk-selectivos-shell-20261212-182716';
+const files=[
+ "../login.css?v=20261212-125457",
+ "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
+ "../desmin/logo-desmin.webp?v=20261212-114858",
+ "./",
+ "./index.html",
+ "./icon-512.png?v=20261212-182716",
+ "./icon.svg?v=20261212-182716",
+ "manifest.webmanifest?v=20261212-182716",
+ "icon-192.png?v=20261212-182716",
+ "../styles.css?v=obras-20261211",
+ "../app-update-icon.css?v=obras-20261211",
+ "../inventory-reference.css?v=obras-20261211",
+ "../date-calendar.css?v=obras-20261211",
+ "../produccion/warehouse.css?v=obras-20261211",
+ "../desmin/app.css?v=20261212-125457",
+ "../sync-config.js",
+ "../app-entry.js?v=20261212-182716",
+ "../record-text-limits.js?v=obras-20261211",
+ "../movement-time.js?v=obras-20261211",
+ "../inventory-reference.js?v=obras-20261211",
+ "../asset-record-rules.js?v=obras-20261211",
+ "../asset-field-compat.js?v=obras-20261211",
+ "../asset-search.js?v=obras-20261211",
+ "../spare-groups.js?v=obras-20261211",
+ "../plaza/spare-picker.js?v=obras-20261211",
+ "../date-calendar.js?v=obras-20261211",
+ "../consumption-query-v2.js?v=obras-20261211",
+ "../desmin/app.js?v=20261212-182716",
+ "../produccion/warehouse-store.js?v=20261212-182716",
+ "../produccion/warehouse.js?v=20261212-182716",
+ "../produccion/install-ui.js?v=20261212-182716"
+];
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+ const cache=await caches.open(CACHE);
+ await cache.addAll(files.map(file=>new Request(file,{cache:'reload'})));
+ await self.skipWaiting();
+})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{
+ const keys=await caches.keys();
+ await Promise.all(keys.filter(key=>key.startsWith('sk-selectivos-shell-')&&key!==CACHE).map(key=>caches.delete(key)));
+ await self.clients.claim();
+})()));
+self.addEventListener('fetch',event=>{
+ const request=event.request,url=new URL(request.url);
+ if(request.method!=='GET'||url.origin!==self.location.origin)return;
+ event.respondWith((async()=>{
+  const cache=await caches.open(CACHE);
+  const key=request.mode==='navigate'?'./index.html':request;
+  try{
+   const response=await fetch(request,{cache:'no-cache'});
+   if(response.ok)return response;
+   return await cache.match(key)||response;
+  }catch{
+   return await cache.match(key)||Response.error();
+  }
+ })());
+});

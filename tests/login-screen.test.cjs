@@ -9,6 +9,7 @@ const apps=[
   ['plaza/','PLAZA BLENDING','document','pin'],
   ['produccion/','PRODUCCIÓN','document','password'],
   ['desmin/','DESMIN','document','password'],
+  ['selectivos/','SELECTIVOS','document','password'],
   ['obras-civiles/','OBRAS CIVILES','document','password'],
   ['frentes/','LABOR','identity','password']
 ];
