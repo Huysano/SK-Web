@@ -284,14 +284,14 @@ body:has(>main>.skLoginCard:not([hidden])) :is(#installProduction,#installAppBtn
 
 /* Maqueta de acero: variante exclusiva del acceso de SK Web Admin. */
 #adminAuthGate:not([hidden]){
-  --admin-card-width:clamp(400px,68dvh,736px);
+  --admin-card-width:450px;
   --brand-gap:clamp(12px,2.4vw,36px);
   display:grid;
   grid-template-columns:minmax(0,1fr) min(var(--admin-card-width),55%) minmax(0,1fr);
   grid-template-areas:"sk acceso desmin";
   gap:var(--brand-gap);
   place-items:center;
-  align-content:safe center;
+  place-content:safe center;
   padding:var(--login-space);
   background:
     radial-gradient(ellipse 84% 92% at 7% -9%,#12374d 0%,#0d3046 26%,#072336 58%,transparent 87%),
@@ -336,10 +336,8 @@ body:has(>main>.skLoginCard:not([hidden])) :is(#installProduction,#installAppBtn
   container-type:inline-size;
   grid-area:acceso;
   width:100%;
-  max-width:736px;
   --card-padding:0px;
   border:1px solid #a6a9ad;
-  border-radius:4px;
   padding:0;
   background:linear-gradient(158deg,#f7f5f3,#f2efed);
   box-shadow:0 18px 42px #0007,0 1px 4px #0008;
@@ -349,13 +347,11 @@ body:has(>main>.skLoginCard:not([hidden])) :is(#installProduction,#installAppBtn
 #adminAuthGate .adminAuthCard::after,
 #adminAuthGate .skLoginHero::after{content:none}
 #adminAuthGate .skLoginHero{
-  --icon-size:44%;
   margin:0;
   padding:3.7cqw 0 4.7cqw;
 }
 #adminAuthGate .skLoginHero::before{
   inset:0;
-  border-radius:3px 3px 0 0;
   border:0;
   border-bottom:clamp(6px,1.65cqw,12px) solid transparent;
   background:
