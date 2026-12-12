@@ -46,12 +46,12 @@ async function open(scope){
  const app=apps[scope],satellite=['desmin','obras'].includes(scope),warehouseScope=satellite?scope:'production';
  if(!dialog){
   dialog=document.createElement('dialog');
-  dialog.style.cssText='width:min(680px,94vw);max-height:90dvh;border:0;border-radius:14px;padding:16px;color:#102f45';
+  dialog.className='appAccessDialog';
+  dialog.setAttribute('aria-labelledby','appAccessTitle');
   document.body.append(dialog);
  }
- dialog.classList.toggle('laborAccessDialog',scope==='labor');
  dialog.innerHTML=`
-  <div class="sectionHead"><h2></h2><button type="button" data-close>Cerrar</button></div>
+  <div class="sectionHead"><h2 id="appAccessTitle"></h2><button type="button" data-close>Cerrar</button></div>
   <section class="plazaAccessPeople">
    <h3>Nuevo acceso</h3>
    <div class="accessPersonField">
@@ -67,15 +67,11 @@ async function open(scope){
   <section data-manage class="plazaAccessPeople" hidden></section>
   <p role="status" aria-live="polite"></p><div data-copy></div>
   <section class="plazaAccessPeople">
-   <h3>Accesos activos</h3><div data-active class="list" style="max-height:34vh"></div>
+   <h3>Usuarios e invitaciones</h3><div data-active class="list"></div>
   </section>`;
  const find=selector=>dialog.querySelector(selector);
  const active=find('[data-active]'),results=find('[data-results]'),manage=find('[data-manage]'),search=find('#accessPersonSearch'),status=find('[role=status]'),copy=find('[data-copy]'),info=find('[data-person-info]');
  find('h2').textContent='Accesos a '+app.name;
- if(scope==='labor'){
-  active.previousElementSibling.textContent='Usuarios e invitaciones';
-  active.style.removeProperty('max-height');
- }
  find('[data-close]').onclick=()=>dialog.close();
  const request=(action,data)=>auth().request(action,data);
  const current=()=>dialog.open&&dialog.querySelector('[data-active]')===active&&auth()?.isAdmin();
@@ -84,7 +80,7 @@ async function open(scope){
  let people=[],selected=null,inviteUrl='',busy=false,adminRoles=['assistant'],warehouseV1=false;
  const access={admin:null,plaza:null,production:null,desmin:null,obras:null,labor:null};
  function clearInvite(){inviteUrl='';copy.replaceChildren()}
- function identity(p){return [personName(p)||'Sin nombre',doc(p),p.cargo].filter(Boolean).join(' · ')}
+ function identity(p){return [personName(p)||p.username||'Sin nombre',doc(p),p.cargo].filter(Boolean).join(' · ')}
  function showResults(show){results.hidden=!show;search.setAttribute('aria-expanded',String(show))}
  function showPerson(row){
   const person=people.find(p=>same({personId:p.id,document:doc(p)},row));
@@ -107,16 +103,19 @@ async function open(scope){
   if(!rows.length){active.textContent=scope==='labor'?'Todavía no hay usuarios ni invitaciones de Labor.':'No hay accesos activos.';return}
   for(const row of rows){
    const card=document.createElement('div');
-   card.className='plazaAccessPeople';
+   card.className=row.pending?'accessInviteCard':'accessUserCard';
    const name=document.createElement('b'),roles=document.createElement('p');
    name.textContent=identity(row);roles.textContent=row.pending?'Invitación pendiente de activar · '+labels(scope,row):[...new Set(rolesFor(row))].join(' · ');
    card.append(name,roles);
-   if(scope==='labor')card.classList.add(row.pending?'laborInviteCard':'laborUserCard');
    if(row.role!=='owner'){
-    const actions=scope==='labor'?document.createElement('div'):card;
-    if(scope==='labor'){actions.className='laborCardActions';card.append(actions)}
-    actions.append(button(row.pending?'Renovar enlace':'Restablecer acceso',()=>generate(row,scope==='production'?productionSelection(row):row.role)),button('Gestionar accesos',()=>choose(row,true)));
-    if(scope==='labor')actions.append(button(row.pending?'Cancelar invitación':'Quitar acceso',()=>disable(row)));
+    const actions=document.createElement('div');
+    actions.className='accessCardActions';
+    actions.append(
+     button(row.pending?'Renovar enlace':'Restablecer acceso',()=>generate(row,scope==='production'?productionSelection(row):row.role)),
+     button('Gestionar accesos',()=>choose(row,true)),
+     button(row.pending?'Cancelar invitación':'Quitar acceso',()=>disable(row))
+    );
+    card.append(actions);
    }
    active.append(card);
   }
@@ -327,10 +326,7 @@ async function open(scope){
    }
    if(!current())return;
    access[scope]=access[scope].filter(other=>other!==row);
-   if(selected===row){
-    if(scope==='labor')clearSelection();
-    else{selected=null;manage.hidden=true}
-   }
+   if(selected===row)clearSelection();
    renderActive();renderSearch();status.textContent=cancelInvite?'Invitación cancelada.':'Acceso retirado.';
   });
  }
@@ -374,7 +370,7 @@ async function open(scope){
    adminRoles=Array.isArray(admin.value.adminRoles)?admin.value.adminRoles:['assistant'];
    access.admin=(admin.value.users||[]).filter(row=>row.enabled).map(row=>{
     const person=people.find(p=>same({personId:p.id,document:doc(p)},row));
-    return {...row,personId:row.personId||person?.id};
+    return {...row,personId:row.personId||person?.id,document:doc(row)||doc(person),cargo:row.cargo||person?.cargo};
    });
   }
   if(production.status==='fulfilled')warehouseV1=production.value.warehouseV1===true;
@@ -450,7 +446,7 @@ async function open(scope){
   applyUsers(admin,production);
   renderActive();renderSearch();
   if(scope==='production'){
-   const section=document.createElement('section');section.className='plazaAccessPeople';section.append(Object.assign(document.createElement('h3'),{textContent:'Bodega de Producción'}));
+   const section=document.createElement('section');section.className='plazaAccessPeople accessWarehouse';section.append(Object.assign(document.createElement('h3'),{textContent:'Bodega de Producción'}));
    const settings=production.status==='fulfilled'?production.value.warehouseSettings:null;
    const settingsReady=warehouseV1&&typeof settings?.enabled==='boolean';
    const note=document.createElement('p');section.append(note);
@@ -464,7 +460,7 @@ async function open(scope){
    }));
    const label=document.createElement('label'),toggle=document.createElement('input');toggle.type='checkbox';toggle.checked=settings?.allowSpareDelivery===true;toggle.disabled=!settingsReady;label.append(toggle,document.createTextNode('Permitir entregar repuestos YT y Columna desde Bodega de Producción'));section.append(label);
    toggle.onchange=()=>{const value=toggle.checked;run('Guardando permiso…',async()=>{try{const result=await request('productionWarehouseConfigure',{allowSpareDelivery:value});toggle.checked=result.warehouseSettings.allowSpareDelivery;status.textContent='Permiso actualizado. Producción lo recibirá al sincronizar.';}catch(error){toggle.checked=!value;throw error}})};
-   active.closest('section').before(section);
+   dialog.append(section);
   }
   const failures=new Map();
   for(const [name,result] of [['Personal local',local],[apps.admin.name,admin],[apps[warehouseScope].name,production]]){
