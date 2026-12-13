@@ -7,7 +7,7 @@ const parts=new Intl.DateTimeFormat('en-GB',{
  hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
 }).formatToParts(new Date());
 const {year,month,day,hour,minute,second}=Object.fromEntries(parts.map(part=>[part.type,part.value]));
-const visible=day+'/'+month+'/'+year+' · '+hour+':'+minute+':'+second;
+const visible=day+'/'+month+'/'+year+' · '+hour+':'+minute;
 const iso=year+'-'+month+'-'+day+'T'+hour+':'+minute+':'+second+'-05:00';
 const version=year+month+day+'-'+hour+minute+second;
 function replacement(file,pattern,value){
