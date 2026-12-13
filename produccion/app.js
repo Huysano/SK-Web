@@ -1315,6 +1315,7 @@ byId('logout').onclick=()=>closeSession(false);
 function closeSession(forced,message=''){
  if(!forced&&countSaving)return;
  if(!forced&&countDirty&&!confirm('El conteo tiene cambios sin guardar. ¿Cerrar la sesión?'))return;
+ if(!forced)sessionPolicy.signedOut?.();
  window.SKProductionWarehouse?.close?.();
  countAccount='';countSelection='';countValues=new Map();countReport=null;countDirty=false;countEditRevision='';
  fields.responsableId.value='';personSearch.value='';responsibleOptions.hidden=true;

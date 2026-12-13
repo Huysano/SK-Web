@@ -150,7 +150,13 @@ function checkDirectRecordText_(q){
  }
 }
 
-function doPost(e){try{const q=JSON.parse(e.postData.contents||'{}');checkDirectRecordText_(q);if(q.action==='laborLogin')return laborLogin_(q);if(q.action==='laborRoleDirectory')return laborRoleDirectory_(q);if(q.action==='workFrontSync')return workFrontSync_(q);if(q.action==='selectivosLogin')return productionLogin_(q,'selectivos');if(q.action==='selectivosWarehouseSync')return productionWarehouseSync_(q,SELECTIVOS_);if(q.action==='obrasLogin')return productionLogin_(q,'obras');if(q.action==='obrasWarehouseSync')return productionWarehouseSync_(q,OBRAS_);if(q.action==='desminLogin')return productionLogin_(q,'desmin');if(q.action==='desminWarehouseSync')return productionWarehouseSync_(q,DESMIN_);if(q.action==='productionLogin')return productionLogin_(q);if(q.action==='productionSync')return productionSync_(q);if(q.action==='productionWarehouseSync')return productionWarehouseSync_(q);if(q.action==='plazaLogin')return plazaLogin_(q);if(q.action==='plazaSync')return plazaSync_(q);if(q.action==='plazaCollaborator')return plazaCollaborator_(q);if(q.action==='adminStatus')return adminStatus_();if(q.action==='adminLogin')return adminLogin_(q);if(q.action==='accessInvitationInfo')return accessInvitationInfo_(q);if(q.action==='accessInvitationAccept')return accessInvitationAccept_(q);const expected=PropertiesService.getScriptProperties().getProperty('SK_SYNC_KEY');if(q.action==='adminBootstrap'){if(!expected||q.key!==expected)throw new Error('Acceso no autorizado');return adminBootstrap_(q)}const configured=adminUsers_().length>0,auth=configured?verifyAdminToken_(q.token):{username:'legacy-owner',name:'Administrador principal',role:'owner'};if(!configured&&(!expected||q.key!==expected))throw new Error('Acceso no autorizado');if(q.action==='entryConfigure')return entryConfigure_(q,auth);if(q.action==='adminCargoSearch')return adminCargoSearch_(q,auth);if(q.action==='adminCargoAdd')return adminCargoAdd_(q,auth);if(q.action==='adminProductionMovements')return adminProductionMovements_(q);if(q.action==='adminWhoAmI')return json_({ok:true,user:{username:auth.username,name:auth.name,role:auth.role,...(auth.document?{document:auth.document}:{})}});if(['desminUsers','desminDisable','obrasUsers','obrasDisable','selectivosUsers','selectivosDisable'].includes(q.action)){requireAdmin_(auth);return productionAccessAdmin_(q,q.action.replace(/(Users|Disable)$/,''))}if(q.action==='productionWarehouseConfigure'){requireAdmin_(auth);return productionWarehouseConfigure_(q)}if(q.action==='productionUsers'||q.action==='productionDisable'){requireAdmin_(auth);return productionAccessAdmin_(q)}if(q.action==='changeAppActiveRole'){requireAdmin_(auth);return changeAppActiveRole_(q)}if(q.action==='appRolesForPerson'){requireAdmin_(auth);return appRolesForPerson_(q)}if(q.action==='laborChangeActiveRole'){requireAdmin_(auth);return laborChangeActiveRole_(q)}if(q.action==='laborUsers'||q.action==='laborDisable'){requireAdmin_(auth);return laborAccessAdmin_(q)}if(q.action==='adminUsersList'){requireAdmin_(auth);return adminUsersList_()}if(q.action==='accessInvitationCreate'){requireAdmin_(auth);return accessInvitationCreate_(q)}if(q.action==='adminUserSave'){requireAdmin_(auth);return adminUserSave_(q)}if(q.action==='adminUserDisable'){requireAdmin_(auth);return adminUserDisable_(q)}if(q.action==='plazaUserAdmin'){requireAdmin_(auth);return plazaUserAdmin_(q)}if(q.action==='plazaChangeActiveRole'){requireAdmin_(auth);return plazaChangeActiveRole_(q)}if(q.action==='adminWarehouseQuantityV1')return adminWarehouseQuantity_(q,auth);if(q.action==='adminSetInventoryQuantity')return adminSetInventoryQuantity_(q,auth);if(q.action==='adminReleaseLegacyMark')return adminReleaseLegacyMark_(q,auth);if(q.action==='adminCorrectAssetMark')return adminCorrectAssetMark_(q,auth);if(q.action==='adminReverseMovement'||q.action==='adminReverseMovementV2'){requireAdmin_(auth);return adminReverseMovement_(q)}if(q.action==='adminEditNovelty')return adminEditNovelty_(q,auth);if(q.action==='adminDeleteMovement'){requireAdmin_(auth);return adminDeleteMovement_(q)}if(!['sync','syncDatedNovelties','syncNoveltyChanges','syncPersonDeletion','syncLegacyAssets'].includes(q.action)||!q.data)throw new Error('Solicitud no válida');return adminSyncAuthorized_(q.data,q.since,auth,q.productionBalanceVersions)}catch(e){return json_({ok:false,error:String(e&&e.message||e)})}}
+function doPost(e){try{const q=JSON.parse(e.postData.contents||'{}');checkDirectRecordText_(q);
+if(q.action==='sessionPulse'||q.action==='sessionLogout')return presenceSignal_(q);
+if(q.action==='sessionReport'||q.action==='delegatedAccessReport'){
+ const actor=verifyAdminToken_(q.token);
+ return q.action==='sessionReport'?presenceReport_(q,actor):delegatedAccessReport_(actor);
+}
+if(q.action==='laborLogin')return laborLogin_(q);if(q.action==='laborRoleDirectory')return laborRoleDirectory_(q);if(q.action==='workFrontSync')return workFrontSync_(q);if(q.action==='selectivosLogin')return productionLogin_(q,'selectivos');if(q.action==='selectivosWarehouseSync')return productionWarehouseSync_(q,SELECTIVOS_);if(q.action==='obrasLogin')return productionLogin_(q,'obras');if(q.action==='obrasWarehouseSync')return productionWarehouseSync_(q,OBRAS_);if(q.action==='desminLogin')return productionLogin_(q,'desmin');if(q.action==='desminWarehouseSync')return productionWarehouseSync_(q,DESMIN_);if(q.action==='productionLogin')return productionLogin_(q);if(q.action==='productionSync')return productionSync_(q);if(q.action==='productionWarehouseSync')return productionWarehouseSync_(q);if(q.action==='plazaLogin')return plazaLogin_(q);if(q.action==='plazaSync')return plazaSync_(q);if(q.action==='plazaCollaborator')return plazaCollaborator_(q);if(q.action==='adminStatus')return adminStatus_();if(q.action==='adminLogin')return adminLogin_(q);if(q.action==='accessInvitationInfo')return accessInvitationInfo_(q);if(q.action==='accessInvitationAccept')return accessInvitationAccept_(q);const expected=PropertiesService.getScriptProperties().getProperty('SK_SYNC_KEY');if(q.action==='adminBootstrap'){if(!expected||q.key!==expected)throw new Error('Acceso no autorizado');return adminBootstrap_(q)}const configured=adminUsers_().length>0,auth=configured?verifyAdminToken_(q.token):{username:'legacy-owner',name:'Administrador principal',role:'owner'};if(!configured&&(!expected||q.key!==expected))throw new Error('Acceso no autorizado');if(q.action==='entryConfigure')return entryConfigure_(q,auth);if(q.action==='adminCargoSearch')return adminCargoSearch_(q,auth);if(q.action==='adminCargoAdd')return adminCargoAdd_(q,auth);if(q.action==='adminProductionMovements')return adminProductionMovements_(q);if(q.action==='adminWhoAmI')return json_({ok:true,user:{username:auth.username,name:auth.name,role:auth.role,...(auth.document?{document:auth.document}:{})}});if(['desminUsers','desminDisable','obrasUsers','obrasDisable','selectivosUsers','selectivosDisable'].includes(q.action)){requireAdmin_(auth);return productionAccessAdmin_(q,q.action.replace(/(Users|Disable)$/,''))}if(q.action==='productionWarehouseConfigure'){requireAdmin_(auth);return productionWarehouseConfigure_(q)}if(q.action==='productionUsers'||q.action==='productionDisable'){requireAdmin_(auth);return productionAccessAdmin_(q)}if(q.action==='changeAppActiveRole'){requireAdmin_(auth);return changeAppActiveRole_(q,auth)}if(q.action==='appRolesForPerson'){requireAdmin_(auth);return appRolesForPerson_(q)}if(q.action==='laborChangeActiveRole'){requireAdmin_(auth);return laborChangeActiveRole_(q,auth)}if(q.action==='laborUsers'||q.action==='laborDisable'){requireAdmin_(auth);return laborAccessAdmin_(q)}if(q.action==='adminUsersList'){requireAdmin_(auth);return adminUsersList_()}if(q.action==='accessInvitationCreate'){requireAdmin_(auth);return accessInvitationCreate_(q,auth)}if(q.action==='adminUserSave'){requireAdmin_(auth);return adminUserSave_(q,auth)}if(q.action==='adminUserDisable'){requireAdmin_(auth);return adminUserDisable_(q)}if(q.action==='plazaUserAdmin'){requireAdmin_(auth);return plazaUserAdmin_(q,auth)}if(q.action==='plazaChangeActiveRole'){requireAdmin_(auth);return plazaChangeActiveRole_(q,auth)}if(q.action==='adminWarehouseQuantityV1')return adminWarehouseQuantity_(q,auth);if(q.action==='adminSetInventoryQuantity')return adminSetInventoryQuantity_(q,auth);if(q.action==='adminReleaseLegacyMark')return adminReleaseLegacyMark_(q,auth);if(q.action==='adminCorrectAssetMark')return adminCorrectAssetMark_(q,auth);if(q.action==='adminReverseMovement'||q.action==='adminReverseMovementV2'){requireAdmin_(auth);return adminReverseMovement_(q)}if(q.action==='adminEditNovelty')return adminEditNovelty_(q,auth);if(q.action==='adminDeleteMovement'){requireAdmin_(auth);return adminDeleteMovement_(q)}if(!['sync','syncDatedNovelties','syncNoveltyChanges','syncPersonDeletion','syncLegacyAssets'].includes(q.action)||!q.data)throw new Error('Solicitud no válida');return adminSyncAuthorized_(q.data,q.since,auth,q.productionBalanceVersions)}catch(e){return json_({ok:false,error:String(e&&e.message||e)})}}
 
 // Frentes de trabajo: la ficha nueva y su reporte se confirman en la misma escritura.
 function frontDocument_(value){
@@ -263,6 +269,122 @@ function entryConfigure_(q,auth){
   return json_({ok:true,username:'admin',name:matches[0].nombre||document});
  }finally{lock.releaseLock()}
 }
+// Sólo el servicio crea entradas a partir de credenciales verificadas. Ninguna
+// contraseña, invitación o credencial reutilizable forma parte del historial.
+const PRESENCE_PREFIX_='SK_PRESENCE_1_', PRESENCE_TTL_=72*3600000, PRESENCE_LIVE_=5*60000;
+function presenceKey_(scope,token){
+ return PRESENCE_PREFIX_+invitationKey_(scope+'|'+token).slice('SK_INVITE_'.length);
+}
+const GRANT_PREFIX_='SK_GRANT_EVENT_', GRANT_TTL_=30*24*3600000;
+// Solo estas dos familias caducan. Nunca se devuelven los datos del otro registro.
+function activityRows_(now,requested){
+ const props=PropertiesService.getScriptProperties(),values=props.getProperties(),rows=[];
+ for(const key of Object.keys(values)){
+  const prefix=key.startsWith(PRESENCE_PREFIX_)?PRESENCE_PREFIX_:key.startsWith(GRANT_PREFIX_)?GRANT_PREFIX_:'';
+  if(!prefix)continue;
+  const row=JSON.parse(values[key]);
+  const until=prefix===PRESENCE_PREFIX_?row.start+PRESENCE_TTL_:row.at+GRANT_TTL_;
+  if(until<=now){props.deleteProperty(key);continue}
+  if(requested===prefix)rows.push(row);
+ }
+ return rows;
+}
+// También se puede programar por tiempo para limpiar durante paradas de la mina.
+function limpiarSesionesSK(){
+ activityRows_(Date.now());
+}
+function presenceRow_(scope,user,start,expiry,now){
+ const subject=String(user.documento||user.document||user.username||user.id);
+ return {scope,name:String(user.nombre||user.name||subject).slice(0,160),
+  person:invitationKey_('person|'+subject).slice(-32),roles:user.roles||[user.role],
+  start,last:now,expiry};
+}
+function presenceLogin_(scope,result){
+ try{
+  const now=Date.now(),props=PropertiesService.getScriptProperties();
+  const expiry=typeof result.expiresAt==='number'?result.expiresAt:Date.parse(result.expiresAt);
+  activityRows_(now);
+  props.setProperty(presenceKey_(scope,result.token),JSON.stringify(presenceRow_(scope,result.user,now,expiry,now)));
+ }catch(_){console.warn('No se pudo registrar el inicio de sesión.')}
+ return json_(result);
+}
+// Al publicar con sesiones abiertas, validar las credenciales anteriores una
+// sola vez. Todas las sesiones de estas apps tienen 12 horas de vigencia.
+function presenceRestore_(scope,token,now){
+ let user,expiry;
+ if(token.startsWith('sk2.')){
+  const claims=entryRead_(token,scope);
+  user=entryVerifySession_(token,scope);
+  expiry=claims.expiresAt;
+  if(scope==='admin'||scope==='plaza'||scope==='labor')user.roles=[user.role];
+ }else{
+  const bits=token.split('.');
+  if(bits.length!==2)return null;
+  const payload=Utilities.newBlob(Utilities.base64DecodeWebSafe(bits[0])).getDataAsString();
+  if(!safeEqual_(bits[1],sign_(payload)))return null;
+  if(scope==='admin'){
+   const auth=verifyAdminToken_(token);
+   user=adminUsers_().find(account=>account.username===auth.username);
+  }else{
+   const cloud=readFile_(findFile_());
+   const auth=scope==='plaza'?verifyToken_(token,cloud):
+    scope==='labor'?verifyLaborToken_(token,cloud):verifyProductionToken_(token,cloud,scope);
+   const person=entryPerson_(cloud,auth.document,auth.personId);
+   if(!person)return null;
+   user={document:auth.document,name:person.nombre,role:auth.role,roles:auth.roles};
+  }
+  expiry=scope==='admin'||scope==='plaza'?Number(payload.split('|')[2]):JSON.parse(payload)[3];
+ }
+ if(!Number.isFinite(expiry)||expiry<=now||expiry>now+12*3600000)return null;
+ return presenceRow_(scope,user,expiry-12*3600000,expiry,now);
+}
+function presenceSignal_(q){
+ const token=String(q.token||''),scope=q.scope;
+ if(!token||token.length>4096||!['admin','plaza','labor','production','desmin','obras','selectivos'].includes(scope))
+  throw new Error('Señal no válida.');
+ // La huella asocia la señal sólo con un token expedido por este servidor.
+ // El bloqueo del usuario de ejecución no ocupa el bloqueo de inventarios.
+ const lock=LockService.getUserLock();
+ lock.waitLock(5000);
+ try{
+  const now=Date.now(),key=presenceKey_(scope,token),props=PropertiesService.getScriptProperties();
+  const raw=props.getProperty(key);
+  let row;
+  try{row=raw?JSON.parse(raw):presenceRestore_(scope,token,now)}
+  catch(_){return json_({ok:true,tracked:false})}
+  if(!row||row.closed||!(row.expiry>now)||row.scope!==scope)return json_({ok:true,tracked:false});
+  if(q.action==='sessionLogout')row.closed=now;
+  else if(raw&&now-row.last<45000)return json_({ok:true,tracked:true});
+  row.last=now;
+  props.setProperty(key,JSON.stringify(row));
+  // Una pasada por hora mientras siga habiendo señales, incluso si nadie abre el panel.
+  if(Number(props.getProperty('SK_LAST_SESSION_SWEEP')||0)<=now-3600000){
+   activityRows_(now);
+   props.setProperty('SK_LAST_SESSION_SWEEP',String(now));
+  }
+  return json_({ok:true,tracked:true});
+ }finally{lock.releaseLock()}
+}
+function presenceReport_(q,auth){
+ requireAdmin_(auth);
+ const now=Date.now(),online=new Set(),sessions=[],recent=new Map();
+ for(const row of activityRows_(now,PRESENCE_PREFIX_)){
+  const live=!row.closed&&row.expiry>now&&now-row.last<PRESENCE_LIVE_;
+  if(live)online.add(row.person);
+  if(q.details!==true)continue;
+  const summary={scope:row.scope,name:row.name,roles:row.roles,
+   start:row.start,last:row.last,closed:row.closed||0,live};
+  if(q.currentOnly!==true)sessions.push(summary);
+  else if(live){
+   const key=row.person+'|'+row.scope;
+   if(!recent.has(key)||recent.get(key).last<row.last)recent.set(key,summary);
+  }
+ }
+ sessions.push(...recent.values());
+ sessions.sort((a,b)=>b.last-a.last);
+ return json_({ok:true,now,count:online.size,sessions});
+}
+
 function entrySeal_(claims){
  const payload=JSON.stringify(claims);
  return 'sk2.'+Utilities.base64EncodeWebSafe(payload)+'.'+sign_('sk2|'+payload);
@@ -304,14 +426,14 @@ function entryLogin_(scope,password){
  if(scope==='admin')user={username:'admin',name:account.name,role:'owner',personId:account.personId,document};
  else if(scope==='production'||satelliteWarehouse_(scope))user={username:'admin',name:account.name,role:'admin',roles:['admin'],personId:account.personId,document};
  else user={username:'admin',nombre:account.name,role:scope==='plaza'?'plaza_admin':'admin',id:account.personId,documento:document};
- return json_({ok:true,scope,user,token,expiresAt,warehouseV1:scope==='production'||Boolean(satelliteWarehouse_(scope))});
+ return presenceLogin_(scope,{ok:true,scope,user,token,expiresAt,warehouseV1:scope==='production'||Boolean(satelliteWarehouse_(scope))});
 }
 function laborRole_(role){return role==='admin'?'admin':'reporter'}
 function assignableLaborRole_(role){
  if(!['reporter','admin'].includes(role))throw new Error('Selecciona un rol de Labor válido.');
  return role;
 }
-function laborChangeActiveRole_(q){
+function laborChangeActiveRole_(q,auth){
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   const role=assignableLaborRole_(q.role),document=String(q.document||'').trim();
@@ -322,7 +444,8 @@ function laborChangeActiveRole_(q){
    if(previous!==q.previousRole)throw new Error('El rol de Labor cambió. Vuelve a consultar los accesos.');
    revokeInvitations_('labor',document);
    account.role=role;
-   PropertiesService.getScriptProperties().setProperty(laborAccessKey_(document),JSON.stringify(account));
+   grantCommit_(grantActor_(auth),laborPerson_(account,cloud),'labor','role',[role],
+    ()=>PropertiesService.getScriptProperties().setProperty(laborAccessKey_(document),JSON.stringify(account)),{previous:[previous]});
   }
   return json_({ok:true,scope:'labor',personId:account.personId,role});
  }finally{lock.releaseLock()}
@@ -338,7 +461,7 @@ function laborRoleDirectory_(q){
  }
  return json_({ok:true,scope:'labor',users});
 }
-function changeAppActiveRole_(q){
+function changeAppActiveRole_(q,auth){
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   const cloud=readFile_(findFile_(),lock),person=(cloud.personal||[]).find(p=>p.id===q.personId&&!p.deleted);
@@ -352,7 +475,9 @@ function changeAppActiveRole_(q){
    if(user.role!==role){
     if(user.role!==q.previousRole)throw new Error('El rol cambió. Vuelve a consultar los accesos.');
     revokeInvitations_('admin',document);
-    user.role=role;user.updatedAt=new Date().toISOString();saveAdminUsers_(users);
+    const previous=user.role;
+    user.role=role;user.updatedAt=new Date().toISOString();
+    grantCommit_(grantActor_(auth),person,'admin','role',[role],()=>saveAdminUsers_(users),{previous:[previous]});
    }
    return json_({ok:true,scope:'admin',personId:person.id,role});
   }
@@ -362,7 +487,8 @@ function changeAppActiveRole_(q){
    if(role!==account.role){
     if(account.role!==q.previousRole)throw new Error('El rol cambió. Vuelve a consultar los accesos.');
     revokeInvitations_(scope,document);
-    saveProductionAccess_(person,account.passwordHash,role,scope);
+    grantCommit_(grantActor_(auth),person,scope,'role',[role],
+     ()=>saveProductionAccess_(person,account.passwordHash,role,scope),{previous:[account.role]});
    }
    return json_({ok:true,scope,personId:person.id,role,roles:[role]});
   }
@@ -375,7 +501,8 @@ function changeAppActiveRole_(q){
   if(!match(previous,roles)){
    if(!match(previous,selection(q.previousRole)))throw new Error('El rol cambió. Vuelve a consultar los accesos.');
    revokeInvitations_('production',document);
-   saveProductionAccess_(person,user.passwordHash,roles);
+   grantCommit_(grantActor_(auth),person,'production','role',roles,
+    ()=>saveProductionAccess_(person,user.passwordHash,roles),{previous});
   }
   return json_({ok:true,scope:'production',personId:person.id,role:productionPrimaryRole_(roles),roles});
  }finally{lock.releaseLock()}
@@ -431,7 +558,7 @@ function laborLogin_(q){
  if(!person)throw new Error('Usuario no habilitado para Labor.');
  const expiresAt=Date.now()+12*60*60*1000;
  const payload=JSON.stringify(['labor',document,account.revision,expiresAt]);
- return json_({ok:true,scope:'labor',expiresAt,token:Utilities.base64EncodeWebSafe(payload)+'.'+sign_(payload),
+ return presenceLogin_('labor',{ok:true,scope:'labor',expiresAt,token:Utilities.base64EncodeWebSafe(payload)+'.'+sign_(payload),
   user:{id:person.id,documento:document,nombre:person.nombre||document,role:laborRole_(account.role)}});
 }
 function verifyLaborToken_(token,cloud){
@@ -452,7 +579,49 @@ function verifyLaborToken_(token,cloud){
 function invitationKey_(token){return 'SK_INVITE_'+hex_(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,String(token),Utilities.Charset.UTF_8))}
 function assignableAdminRole_(role){if(!['assistant','admin'].includes(role))throw new Error('Rol de Web Admin no válido');return role}
 function isAdmin_(auth){return Boolean(auth&&['owner','admin'].includes(auth.role))}
-function accessInvitationCreate_(q){
+// Bitácora privada del titular. Se separa del inventario, de las invitaciones
+// y de las sesiones temporales. Todas las altas ya poseen el bloqueo de script.
+function grantActor_(auth){
+ if(auth?.role!=='admin')return null;
+ return {username:String(auth.username),name:String(auth.name||auth.username).slice(0,160)};
+}
+function grantRoles_(invite){
+ return invite.productionRoles||[invite[invite.scope+'Role']||'assistant'];
+}
+function invitationActor_(invite){
+ if(!invite.grantId)return null;
+ const raw=PropertiesService.getScriptProperties().getProperty(GRANT_PREFIX_+invite.grantId);
+ const event=raw&&JSON.parse(raw);
+ if(!event||event.kind!=='invite'||event.scope!==invite.scope||event.document!==invite.document||!event.actor)
+  throw new Error('No se pudo confirmar el origen del enlace. Solicita uno nuevo.');
+ return event.actor;
+}
+function grantCommit_(actor,person,scope,kind,roles,write,extra={}){
+ if(!actor)return write();
+ const props=PropertiesService.getScriptProperties();
+ activityRows_(Date.now());
+ const row={id:kind==='invite'?extra.grantId:Utilities.getUuid(),at:Date.now(),actor,scope,kind,roles,
+  name:String(person.nombre||person.name||person.documento).slice(0,160),
+  document:String(person.documento||person.document||'').trim(),...extra};
+ const key=GRANT_PREFIX_+row.id;
+ // Reservar el asiento ANTES de otorgar el permiso. Una interrupción entre
+ // escrituras queda identificada y nunca se presenta como un alta confirmada.
+ props.setProperty(key,JSON.stringify({...row,unconfirmed:true}));
+ let result;
+ try{result=write()}catch(error){props.deleteProperty(key);throw error}
+ props.setProperty(key,JSON.stringify(row));
+ return result;
+}
+function delegatedAccessReport_(auth){
+ if(auth.role!=='owner')throw new Error('Solo el administrador maestro puede consultar estos accesos.');
+ const lock=LockService.getScriptLock();lock.waitLock(10000);
+ try{
+  const rows=activityRows_(Date.now(),GRANT_PREFIX_).sort((a,b)=>b.at-a.at);
+  return json_({ok:true,rows});
+ }finally{lock.releaseLock()}
+}
+
+function accessInvitationCreate_(q,auth){
  const scope=['plaza','admin','production','labor','desmin','obras','selectivos'].includes(q.scope)?q.scope:'';
  if(!scope)throw new Error('Aplicación no válida');
  const personId=String(q.personId||'').trim(),lock=LockService.getScriptLock();lock.waitLock(30000);
@@ -477,7 +646,11 @@ function accessInvitationCreate_(q){
   const plazaAccess=scope==='plaza'?{plazaRole}:{};
   const productionRoles=scope==='production'?productionRoles_({roles:q.productionRoles,role:q.productionRole||productionAccess_(document)?.role}):[];
   const productionAccess=scope==='production'?{productionRole:productionPrimaryRole_(productionRoles),productionRoles}:{};
-  props.setProperty(invitationKey_(secret),JSON.stringify({scope:scope,personId:person.id,document:document,expires:expires,...plazaAccess,...productionAccess,...warehouseAccess,...adminAccess,...laborAccess}));
+  const invite={scope,personId:person.id,document,expires,...plazaAccess,...productionAccess,...warehouseAccess,...adminAccess,...laborAccess};
+  const actor=grantActor_(auth);
+  if(actor)invite.grantId=Utilities.getUuid();
+  grantCommit_(actor,person,scope,'invite',grantRoles_(invite),
+   ()=>props.setProperty(invitationKey_(secret),JSON.stringify(invite)),{grantId:invite.grantId,expires});
   return json_({ok:true,scope,token:secret,document:document,name:person.nombre||'',...plazaAccess,...productionAccess,...warehouseAccess,...adminAccess,...laborAccess,expiresAt:new Date(expires).toISOString()});
  }finally{lock.releaseLock()}
 }
@@ -488,6 +661,7 @@ function accessInvitationAccept_(q){const password=String(q.password||'');if(pas
  try{const invite=invitationRecord_(q),row=invite.row,document=String(q.document||'').trim();if(q.expectedScope&&q.expectedScope!==row.scope)throw new Error('El enlace no corresponde a esta aplicación.');if(document!==row.document)throw new Error('El documento no corresponde a la invitación');
   const fileId=findFile_(),cloud=fileId?readFile_(fileId,lock):{},person=(cloud.personal||[]).find(x=>x&&x.id===row.personId&&!x.deleted&&String(x.documento||'').trim()===document);
   if(!person)throw new Error('El colaborador ya no está disponible en Personal');const now=new Date().toISOString();
+  grantCommit_(invitationActor_(row),person,row.scope,'activate',grantRoles_(row),()=>{
   if(row.scope==='plaza'){(cloud.personal||[]).filter(x=>x&&!x.deleted&&String(x.documento||'').trim()===document).forEach(x=>{x.pinHash=hashPin_(document,password);x.plazaEnabled=true;x.plazaRole=['assistant','supervisor','admin'].includes(row.plazaRole)?row.plazaRole:'operator';x.updatedAt=now});cloud.updatedAt=nextRevision_(cloud.updatedAt);writeFile_(fileId,cloud)}
   else if(row.scope==='labor'){
    if(person.active===false)throw new Error('El funcionario está inactivo.');
@@ -500,7 +674,10 @@ function accessInvitationAccept_(q){const password=String(q.password||'');if(pas
   }
   else if(row.scope==='production'){saveProductionAccess_(person,hashPin_(document,password),row.productionRoles||row.productionRole)}
   else if(row.scope==='admin'){const area=String(person.area||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').trim().toLowerCase().replace(/\s+/g,' ');if(area!=='seguridad fisica')throw new Error('El colaborador ya no pertenece a Seguridad física');const users=adminUsers_();if(users.some(x=>x.role==='owner'&&(x.personId===person.id||x.document===document||x.username===document)))throw new Error('No se puede reemplazar el acceso principal');const adminRole=assignableAdminRole_(row.adminRole??'assistant');let user=users.find(x=>x.role!=='owner'&&(x.personId===person.id||x.document===document));if(!user){if(users.some(x=>x.username===document))throw new Error('El documento ya está registrado como otro usuario');user={id:'ADMIN-'+Utilities.getUuid(),createdAt:now};users.push(user)}user.personId=person.id;user.document=document;user.username=document;user.name=person.nombre||document;user.role=adminRole;user.enabled=true;user.passwordHash=hashPin_(document,password);user.updatedAt=now;saveAdminUsers_(users)}
-  else throw new Error('Aplicación no válida');PropertiesService.getScriptProperties().deleteProperty(invite.key);return json_({ok:true,scope:row.scope});
+  else throw new Error('Aplicación no válida');
+  PropertiesService.getScriptProperties().deleteProperty(invite.key);
+  },{grantId:row.grantId});
+  return json_({ok:true,scope:row.scope});
  }finally{lock.releaseLock()}}
 function adminUsers_(){const raw=PropertiesService.getScriptProperties().getProperty('SK_ADMIN_USERS');if(!raw)return[];try{const rows=JSON.parse(raw);return Array.isArray(rows)?rows:[]}catch(e){throw new Error('La configuración de usuarios Web Admin está dañada')}}
 function saveAdminUsers_(rows){PropertiesService.getScriptProperties().setProperty('SK_ADMIN_USERS',JSON.stringify(rows))}
@@ -515,7 +692,7 @@ function adminLogin_(q){
  if(!user||user.enabled===false||!password||!safeEqual_(String(user.passwordHash||''),hashPin_(user.username,password)))throw new Error('Usuario o contraseña incorrectos.');
  return adminSession_(user);
 }
-function adminSession_(user){const expires=Date.now()+12*60*60*1000,payload=[user.username,['owner','admin'].includes(user.role)?user.role:'assistant',expires].join('|'),token=Utilities.base64EncodeWebSafe(payload)+'.'+sign_(payload);return json_({ok:true,token:token,user:publicAdminUser_(user),expiresAt:new Date(expires).toISOString()})}
+function adminSession_(user){const expires=Date.now()+12*60*60*1000,payload=[user.username,['owner','admin'].includes(user.role)?user.role:'assistant',expires].join('|'),token=Utilities.base64EncodeWebSafe(payload)+'.'+sign_(payload);return presenceLogin_('admin',{ok:true,token:token,user:publicAdminUser_(user),expiresAt:new Date(expires).toISOString()})}
 function verifyAdminToken_(token){
  if(String(token||'').startsWith('sk2.'))return entryVerifySession_(token,'admin');
 const bits=String(token||'').split('.');if(bits.length!==2)throw new Error('Inicia sesión en Web Admin');const payload=Utilities.newBlob(Utilities.base64DecodeWebSafe(bits[0])).getDataAsString(),parts=payload.split('|');if(parts.length!==3||!safeEqual_(bits[1],sign_(payload))||Number(parts[2])<Date.now())throw new Error('La sesión de Web Admin venció');const user=adminUsers_().find(x=>x.username===parts[0]&&x.enabled!==false);if(!user||!['owner','admin','assistant'].includes(parts[1])||parts[1]!==user.role)throw new Error('La cuenta ya no tiene acceso a Web Admin');return{username:user.username,name:user.name||user.username,role:user.role}}
@@ -523,7 +700,7 @@ function canManageAssets_(auth){return Boolean(auth&&['owner','admin','assistant
 function requireAssetManager_(auth){if(!canManageAssets_(auth))throw new Error('Inicia sesión en Web Admin para administrar activos fijos')}
 function requireAdmin_(auth){if(!isAdmin_(auth))throw new Error('Esta operación requiere el rol Administrador')}
 function adminUsersList_(){return json_({ok:true,users:adminUsers_().map(publicAdminUser_),adminRoles:['assistant','admin']})}
-function adminUserSave_(q){
+function adminUserSave_(q,auth){
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   const rows=adminUsers_(),id=String(q.id||''),now=new Date().toISOString();
@@ -547,9 +724,14 @@ function adminUserSave_(q){
   if(!user){if(password.length<8)throw new Error('La contraseña debe tener al menos 8 caracteres');user={id:'ADMIN-'+Utilities.getUuid(),createdAt:now};rows.push(user)}
   else if(password&&password.length<8)throw new Error('La contraseña debe tener al menos 8 caracteres');
   if(previousUsername&&previousUsername!==username&&!password)throw new Error('Al cambiar el usuario también debes asignar una contraseña nueva');
+  const previous=id&&user.enabled!==false?[user.role]:[];
+  const changed=previous[0]!==adminRole||previousUsername!==username||password;
   user.username=username;user.name=name;user.personId=personId;user.document=document;user.role=adminRole;user.enabled=q.enabled!==false;
   if(password)user.passwordHash=hashPin_(username,password);
-  user.updatedAt=now;saveAdminUsers_(rows);return json_({ok:true,user:publicAdminUser_(user)});
+  user.updatedAt=now;
+  grantCommit_(user.enabled&&changed&&grantActor_(auth),person,'admin',
+   !previous.length?'enable':previous[0]!==adminRole?'role':'reset',[adminRole],()=>saveAdminUsers_(rows),{previous});
+  return json_({ok:true,user:publicAdminUser_(user)});
  }finally{lock.releaseLock()}
 }
 function adminUserDisable_(q){const lock=LockService.getScriptLock();lock.waitLock(30000);try{const rows=adminUsers_(),user=rows.find(x=>x.id===String(q.id||''));if(!user)throw new Error('El usuario no existe');if(user.role==='owner')throw new Error('No se puede desactivar al Administrador principal');user.enabled=false;user.updatedAt=new Date().toISOString();revokeInvitations_('admin',user.document);saveAdminUsers_(rows);return json_({ok:true,user:publicAdminUser_(user)})}finally{lock.releaseLock()}}
@@ -1509,7 +1691,7 @@ function plazaAccessRole_(role){
   }
 }
 function plazaSessionRole_(person){return 'plaza_'+plazaAccessRole_(person.plazaRole)}
-function plazaChangeActiveRole_(q){
+function plazaChangeActiveRole_(q,auth){
   if(!['operator','assistant','admin'].includes(q.role))throw new Error('Selecciona un rol de Plaza válido.');
   const lock=LockService.getScriptLock();lock.waitLock(30000);
   try{
@@ -1525,7 +1707,8 @@ function plazaChangeActiveRole_(q){
       revokeInvitations_('plaza',document);
       (cloud.personal||[]).filter(p=>!p.deleted&&p.plazaEnabled&&p.pinHash&&String(p.documento||'').trim()===document)
         .forEach(p=>{p.plazaRole=q.role;p.updatedAt=now});
-      cloud.updatedAt=now;writeFile_(file,cloud);
+      cloud.updatedAt=now;
+      grantCommit_(grantActor_(auth),person,'plaza','role',[q.role],()=>writeFile_(file,cloud),{previous:[role]});
     }
     return json_({ok:true,personId:person.id,plazaRole:q.role,updatedAt:person.updatedAt});
   }finally{lock.releaseLock()}
@@ -1537,7 +1720,7 @@ function plazaAccount_(cloud,auth){
 }
 function plazaLogin_(q){
  if(String(q.document||'').trim().toLowerCase()==='admin')return entryLogin_('plaza',q.pin);
-const document=String(q.document||'').trim(),pin=String(q.pin||'');if(!document||!pin)throw new Error('Documento y contraseña son obligatorios');const id=findFile_(),cloud=id?readFile_(id):{},person=(cloud.personal||[]).find(x=>String(x.documento||'').trim()===document&&!x.deleted);if(!person||person.plazaEnabled!==true||!person.pinHash)throw new Error('Usuario no habilitado para Plaza Blending');if(!safeEqual_(String(person.pinHash),hashPin_(document,pin)))throw new Error('Contraseña incorrecta');const role=plazaSessionRole_(person),expires=Date.now()+12*60*60*1000,payload=[document,role,expires].join('|'),token=Utilities.base64EncodeWebSafe(payload)+'.'+sign_(payload);return json_({ok:true,token,user:{id:person.id,documento:document,nombre:person.nombre||'',role:role},expiresAt:new Date(expires).toISOString()})}
+const document=String(q.document||'').trim(),pin=String(q.pin||'');if(!document||!pin)throw new Error('Documento y contraseña son obligatorios');const id=findFile_(),cloud=id?readFile_(id):{},person=(cloud.personal||[]).find(x=>String(x.documento||'').trim()===document&&!x.deleted);if(!person||person.plazaEnabled!==true||!person.pinHash)throw new Error('Usuario no habilitado para Plaza Blending');if(!safeEqual_(String(person.pinHash),hashPin_(document,pin)))throw new Error('Contraseña incorrecta');const role=plazaSessionRole_(person),expires=Date.now()+12*60*60*1000,payload=[document,role,expires].join('|'),token=Utilities.base64EncodeWebSafe(payload)+'.'+sign_(payload);return presenceLogin_('plaza',{ok:true,token,user:{id:person.id,documento:document,nombre:person.nombre||'',role:role},expiresAt:new Date(expires).toISOString()})}
 function applyPlazaLoanReturn_(row,asset,movements,cloud,auth){
   const valid=entry=>entry&&!entry.deleted&&!entry.reversed&&!entry.reversado;
   const loan=movements.find(entry=>valid(entry)&&entry.id===row.loanId&&entry.movementType!=='DEVOLUCIÓN');
@@ -1814,7 +1997,11 @@ const bits=String(token||'').split('.');if(bits.length!==2)throw new Error('Sesi
 function safeEqual_(a,b){a=String(a);b=String(b);if(a.length!==b.length)return false;let n=0;for(let i=0;i<a.length;i++)n|=a.charCodeAt(i)^b.charCodeAt(i);return n===0}
 function hex_(bytes){return bytes.map(x=>(x<0?x+256:x).toString(16).padStart(2,'0')).join('')}
 function enablePlazaUser(document,pin,role){document=String(document||'').trim();pin=String(pin||'');if(!document||!pin)throw new Error('Documento y contraseña son obligatorios');const lock=LockService.getScriptLock();lock.waitLock(30000);try{const id=findFile_(),cloud=id?readFile_(id,lock):{},matches=(cloud.personal||[]).filter(x=>String(x.documento||'').trim()===document&&!x.deleted),person=matches[0];if(!person)throw new Error('El documento no existe en Personal');const now=nextRevision_(cloud.updatedAt),pinHash=hashPin_(document,pin),plazaRole=plazaAccessRole_(role??person.plazaRole);matches.forEach(x=>{x.plazaEnabled=true;x.plazaRole=plazaRole;x.pinHash=pinHash;x.updatedAt=now});cloud.personal=dedupePersonal_(cloud.personal||[]);cloud.updatedAt=now;writeFile_(id,cloud);return 'Usuario de Plaza Blending habilitado: '+document}finally{lock.releaseLock()}}
-function plazaUserAdmin_(q){const document=String(q.document||'').trim(),enabled=q.enabled===true,pin=String(q.pin||'');if(!document)throw new Error('Selecciona un colaborador');const lock=LockService.getScriptLock();lock.waitLock(30000);try{const id=findFile_(),cloud=id?readFile_(id,lock):{},matches=(cloud.personal||[]).filter(x=>String(x.documento||'').trim()===document&&!x.deleted),person=matches[0];if(!person)throw new Error('El colaborador no existe en la base central');const now=nextRevision_(cloud.updatedAt),role=plazaAccessRole_(q.role??person.plazaRole),existingHash=matches.map(x=>x.pinHash).find(Boolean),pinHash=pin?hashPin_(document,pin):existingHash;if(enabled&&!pinHash)throw new Error('Escribe una contraseña para habilitar el acceso');matches.forEach(x=>{if(enabled){x.pinHash=pinHash;x.plazaEnabled=true;x.plazaRole=role}else{x.plazaEnabled=false;delete x.pinHash;delete x.plazaRole}x.updatedAt=now});if(!enabled)revokeInvitations_('plaza',document);cloud.personal=dedupePersonal_(cloud.personal||[]);const saved=(cloud.personal||[]).find(x=>String(x.documento||'').trim()===document&&!x.deleted)||person;cloud.updatedAt=now;writeFile_(id,cloud);return json_({ok:true,user:{id:saved.id,documento:document,nombre:saved.nombre||'',plazaEnabled:saved.plazaEnabled===true,plazaRole:saved.plazaRole||''}})}finally{lock.releaseLock()}}
+function plazaUserAdmin_(q,auth){const document=String(q.document||'').trim(),enabled=q.enabled===true,pin=String(q.pin||'');if(!document)throw new Error('Selecciona un colaborador');const lock=LockService.getScriptLock();lock.waitLock(30000);try{const id=findFile_(),cloud=id?readFile_(id,lock):{},matches=(cloud.personal||[]).filter(x=>String(x.documento||'').trim()===document&&!x.deleted),person=matches[0];if(!person)throw new Error('El colaborador no existe en la base central');const now=nextRevision_(cloud.updatedAt),role=plazaAccessRole_(q.role??person.plazaRole),existingHash=matches.map(x=>x.pinHash).find(Boolean),pinHash=pin?hashPin_(document,pin):existingHash;if(enabled&&!pinHash)throw new Error('Escribe una contraseña para habilitar el acceso');const previous=person.plazaEnabled&&existingHash?[plazaAccessRole_(person.plazaRole)]:[];
+matches.forEach(x=>{if(enabled){x.pinHash=pinHash;x.plazaEnabled=true;x.plazaRole=role}else{x.plazaEnabled=false;delete x.pinHash;delete x.plazaRole}x.updatedAt=now});if(!enabled)revokeInvitations_('plaza',document);cloud.personal=dedupePersonal_(cloud.personal||[]);const saved=(cloud.personal||[]).find(x=>String(x.documento||'').trim()===document&&!x.deleted)||person;cloud.updatedAt=now;
+grantCommit_(enabled&&(pin||previous[0]!==role)&&grantActor_(auth),saved,'plaza',
+ !previous.length?'enable':previous[0]!==role?'role':'reset',[role],()=>writeFile_(id,cloud),{previous});
+return json_({ok:true,user:{id:saved.id,documento:document,nombre:saved.nombre||'',plazaEnabled:saved.plazaEnabled===true,plazaRole:saved.plazaRole||''}})}finally{lock.releaseLock()}}
 function plazaCollaborator_(q){const input=q.collaborator||{},document=String(input.documento||'').trim(),primerNombre=String(input.primerNombre||'').trim(),segundoNombre=String(input.segundoNombre||'').trim(),primerApellido=String(input.primerApellido||'').trim(),segundoApellido=String(input.segundoApellido||'').trim(),nombre=[primerNombre,segundoNombre,primerApellido,segundoApellido].filter(Boolean).join(' '),empresa=String(input.empresa||'').trim(),area=String(input.area||'').trim(),cargo=String(input.cargo||'No informado').trim()||'No informado',telefono=String(input.telefono||'').trim();if(!document||!primerNombre||!primerApellido||!empresa||!area)throw new Error('Documento, primer nombre, primer apellido, empresa y área son obligatorios');const lock=LockService.getScriptLock();lock.waitLock(30000);try{const id=findFile_(),cloud=id?readFile_(id,lock):{},auth=verifyToken_(q.token,cloud),rows=Array.isArray(cloud.personal)?cloud.personal:(cloud.personal=[]),existing=rows.find(x=>String(x.documento||'').trim()===document&&!x.deleted);if(q.update&&rows.some(row=>row.deleted&&row.id===input.id))throw new Error('Este funcionario ya fue eliminado. Actualiza Personal.');if(existing&&!q.update)return json_({ok:true,exists:true,user:publicPerson_(existing)});const now=nextRevision_(cloud.updatedAt),person=existing||{id:'PERSONAL-PLAZA-'+Utilities.getUuid(),createdAt:now};Object.assign(person,{documento:document,primerNombre:primerNombre,segundoNombre:segundoNombre,primerApellido:primerApellido,segundoApellido:segundoApellido,nombre:nombre,empresa:empresa,area:area,cargo:cargo,telefono:telefono,deleted:false,updatedAt:now,syncState:'synced',registeredBy:auth.document});if(!existing)rows.push(person);cloud.personal=dedupePersonal_(rows);cloud.updatedAt=now;writeFile_(id,cloud);return json_({ok:true,exists:false,user:publicPerson_(person)})}finally{lock.releaseLock()}}
 function publicPerson_(x){return{id:x.id,createdAt:x.createdAt||'',updatedAt:x.updatedAt||'',documento:x.documento||'',primerNombre:x.primerNombre||'',segundoNombre:x.segundoNombre||'',primerApellido:x.primerApellido||'',segundoApellido:x.segundoApellido||'',nombre:x.nombre||'',empresa:x.empresa||'',area:x.area||'',cargo:x.cargo||'No informado',telefono:x.telefono||'',deleted:!!x.deleted}}
 function withFirstSync_(name,chosen,central){
@@ -1872,7 +2059,7 @@ function productionLogin_(q,scope='production'){
  const id=findFile_(),cloud=id?readFile_(id):{},person=(cloud.personal||[]).find(row=>row.id===user.personId&&!row.deleted&&String(row.documento).trim()===document);
  if(!person||satelliteWarehouse_(scope)&&person.active===false)throw new Error('Colaborador no disponible');
  const expires=Date.now()+12*60*60*1000,payload=JSON.stringify([scope,document,user.revision,expires]);
- return json_({ok:true,token:Utilities.base64EncodeWebSafe(payload)+'.'+sign_(payload),expiresAt:expires,user:{document:document,name:person.nombre||document,personId:person.id,role:productionRole_(user.role),roles:productionRoles_(user)},warehouseV1:true});
+ return presenceLogin_(scope,{ok:true,token:Utilities.base64EncodeWebSafe(payload)+'.'+sign_(payload),expiresAt:expires,user:{document:document,name:person.nombre||document,personId:person.id,role:productionRole_(user.role),roles:productionRoles_(user)},warehouseV1:true});
 }
 function verifyProductionToken_(token,cloud,expected='production'){
  const satellite=satelliteWarehouse_(expected),label=satellite?.label||'Producción';

@@ -31,6 +31,28 @@
   const prefix='sk:offline-session:v1:'+scope+':',notice=prefix+'notice';
   const key=token=>prefix+token.split('.').at(-1);
   let timer,scheduled=0;
+  // Una señal sólo informa presencia. Nunca renueva la sesión, marca como
+  // sincronizado ni toca la cola de inventarios. Salir puede recargar la página.
+  let announced='',lastSignal=0;
+  async function signal(token,closing=false){
+   const url=window.SK_SYNC_CONFIG?.apiUrl;
+   if(!url||!token||navigator.onLine===false||(!closing&&document.hidden))return;
+   if(!closing&&announced===token&&Date.now()-lastSignal<110000)return;
+   announced=token;lastSignal=Date.now();
+   try{
+    await fetch(url,{method:'POST',cache:'no-store',credentials:'omit',keepalive:closing,
+     headers:{'Content-Type':'text/plain;charset=utf-8'},
+     body:JSON.stringify({action:closing?'sessionLogout':'sessionPulse',scope,token})});
+   }catch{} // Sin red, el panel conserva la última señal recibida.
+  }
+  function signedOut(){
+   const token=current();
+   if(token&&allows(token))void signal(token,true);
+   announced='';lastSignal=0;
+  }
+  if(typeof window.setInterval==='function'){
+   window.setInterval(()=>{if(!document.hidden&&current())check()},120000);
+  }
   function end(token){return tokenExpiry(token,scope);}
   function deadline(token){
    if(!token)return 0;
@@ -57,6 +79,7 @@
     sessionStorage.setItem(notice,'1');
     onExpired(loginMessage);
    }
+   if(next)void signal(token);
    return Boolean(next);
   }
   function requireActive(token){
@@ -66,6 +89,7 @@
    if(!(end(token)>Date.now()))throw new Error(loginMessage);
    localStorage.setItem(key(token),String(Date.now()));
    sessionStorage.removeItem(notice);
+   announced=token;lastSignal=Date.now();
    // Retirar comprobantes antiguos al recibir credenciales nuevas.
    for(const entry of Object.keys(localStorage)){
     if(entry.startsWith(prefix)&&entry!==key(token)){
@@ -88,7 +112,7 @@
   for(const name of ['focus','pageshow','online','storage'])window.addEventListener(name,check);
   document.addEventListener('visibilitychange',check);
   for(const name of ['submit','click'])window.addEventListener(name,guardEvent,true);
-  return {allows,check,signedIn,synced,reject,requireActive,loginMessage,notice:()=>sessionStorage.getItem(notice)?loginMessage:''};
+  return {allows,check,signedIn,signedOut,synced,reject,requireActive,loginMessage,notice:()=>sessionStorage.getItem(notice)?loginMessage:''};
  }
  const rejected=message=>/sesi[oó]n.*(?:venci[oó]|vencida|no v[aá]lida|revocada)|inicia sesi[oó]n|(?:cuenta|equipo).*no tiene acceso/i.test(String(message||''));
  window.SKEntry={sessionPolicy,rejected};

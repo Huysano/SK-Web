@@ -34,6 +34,7 @@ const apps={
  desmin:{name:'DESMIN',roles:{warehouse:'Bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}},
  production:{name:'Producción',roles:{mechanic:'Mecánico',warehouse:'Bodeguero/a',mechanic_warehouse:'Mecánico y bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}}
 };
+window.SKAccessCatalog=apps;
 const normalize=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
 const doc=person=>String(person?.documento??person?.document??'').trim();
 const personName=person=>String(person?.nombre||person?.name||[person?.primerNombre,person?.segundoNombre,person?.primerApellido,person?.segundoApellido].filter(Boolean).join(' ')).trim();

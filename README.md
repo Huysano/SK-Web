@@ -151,3 +151,15 @@ No se copian inventarios ni accesos de DESMIN. Comparte Personal, criterios y la
 4. En **Criterios de inventario → Elementos comunes**, el administrador elige la bodega e ingresa el saldo final contado. Un ajuste corrige ese saldo, mientras que un traslado mueve existencias entre bodegas. Los activos fijos se cuentan por ficha y ubicación. Los EPP se gestionan en Plaza y los repuestos YT/Columna en Plaza y Producción.
 
 Al abrir DESMIN, Obras Civiles o Selectivos en Cantidades, Admin pide solo los saldos de esa bodega. Tras la primera consulta se pueden guardar cambios sin conexión. La sincronización comprueba la revisión del saldo y evita repetir ajustes. Si otro movimiento cambió la cantidad, revisar el ajuste pendiente, consultar de nuevo la bodega y confirmar el conteo antes de volver a guardar.
+
+## Sesiones y accesos otorgados
+
+En el inicio de SK Admin, los administradores pueden tocar **En línea** para ver la actividad de SK Admin, Plaza Blending, Producción, DESMIN, Obras Civiles, Selectivos y Labor. El número cuenta personas distintas. Si alguien abre varias apps se muestra una fila por aplicación. Las horas corresponden a Colombia.
+
+- **En línea** indica que llegó una señal en los últimos cinco minutos y la sesión sigue vigente. Una app visible con conexión envía una señal aproximadamente cada dos minutos. El contador del inicio se consulta cada minuto.
+- **Historial · 72 h** muestra los ingresos, la última señal o el cierre confirmado al pulsar Salir. Una pestaña cerrada, un equipo sin cobertura o una app en segundo plano pueden dejar de enviar señales. El historial describe la actividad confirmada por la central. Las señales no renuevan las credenciales ni intervienen en la sincronización de pendientes.
+- **Accesos** es exclusivo del administrador maestro. Identifica al administrador delegado, el funcionario, la app, el momento y los roles. La generación del enlace y su activación son eventos distintos. También se anotan las habilitaciones directas, las reactivaciones, los cambios de rol y las actualizaciones de credenciales. La atribución se obtiene de la cuenta verificada que emitió el enlace, incluso cuando se acepta más tarde. Los enlaces anteriores al cambio carecen de ese dato.
+
+La central elimina sesiones desde las 72 horas del ingreso al consultar, al iniciar sesión y durante la actividad regular. Si se desea mantener la limpieza física durante cierres prolongados sin actividad, se puede programar la función **limpiarSesionesSK** con un activador horario en Apps Script. Cada evento de acceso delegado se borra a los 30 días de su registro, con la misma rutina de limpieza. La eliminación de una entrada de la bitácora no revoca el acceso concedido. Estos datos quedan fuera de los inventarios, las descargas de sincronización y las colas locales.
+
+Para activar el cambio, copiar el archivo completo `backend/apps-script/Code.gs` a SK Web Base Central y publicar una nueva versión de la implementación web actual conservando la URL. Después usar **Actualizar app** con internet en cada aplicación. No se requiere reinstalar ni borrar almacenamiento.

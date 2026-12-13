@@ -77,6 +77,7 @@ async function api(action,data={}){
 const login=byId('login'),feedback=byId('accessStatus');
 function closeSession(forced,message=''){
  if(!forced&&!window.SKProductionWarehouse.leaveCurrent())return;
+ if(!forced&&!message)sessionPolicy.signedOut?.();
  if(forced&&session)deviceAccess.revokeToken(session.token);
  try{
   if(JSON.parse(localStorage.getItem(sessionKey)||'null')?.token===session?.token)localStorage.removeItem(sessionKey);

@@ -284,7 +284,7 @@ function logout(){
   state=FrontStore.empty();reset();$('rows').replaceChildren();message('account','');$('laborRoles').open=false;$('laborRoles').hidden=true;$('laborRoleList').replaceChildren();
   $('sessionActions').hidden=$('workspace').hidden=true;$('login').hidden=false;login.elements.password.value='';message('loginMessage','');
 }
-$('logout').onclick=logout;
+$('logout').onclick=()=>{sessionPolicy.signedOut?.();logout()};
 
 async function synchronize(s,signal){
   const account=owner(s);

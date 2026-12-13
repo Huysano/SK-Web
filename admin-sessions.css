@@ -1,0 +1,34 @@
+#sessionBadge[hidden],#sessionPanel [hidden]{display:none!important}
+#sessionBadge{grid-column:1;grid-row:1;justify-self:start;align-self:center;margin-left:57px;min-height:30px;min-width:0;width:max-content;padding:4px 9px;white-space:nowrap;font-size:12px;font-weight:600;color:#e5edf2;background:#102f45;border:1px solid #7591a4;border-radius:16px;box-shadow:none}
+#sessionBadge.current::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:#59df97;margin-right:6px}
+#adminHomeUser:has(#sessionBadge:not([hidden])){grid-template-columns:151px minmax(0,1fr) 151px}
+#adminHomeUser:has(#sessionBadge:not([hidden])) #adminUpdateAppHome{grid-row:1}
+#sessionPanel{width:min(620px,95vw);max-height:90vh;max-height:90dvh;padding:0;border:1px solid #c5d3df;border-radius:18px;color:#163950;background:#f3f6fa;box-shadow:0 24px 70px #06182755;text-align:left}
+#sessionPanel[open]{display:flex;flex-direction:column;gap:12px}
+#sessionPanel::backdrop{background:#041a2ecc}
+#sessionPanel button{margin:0;min-height:38px;font-size:14px;line-height:1.2;padding:6px 11px;width:auto;min-width:0;box-shadow:none;text-transform:none;letter-spacing:normal}
+#sessionPanel .skToolbar{display:flex;gap:9px;align-items:center;padding:13px 15px;background:#10344e;border-bottom:3px solid #f3bd3e;color:white}
+#sessionTitle{font-size:18px;font-weight:700;margin-right:auto}
+#sessionPanel .skToolbar button{color:white;background:#204762;border:1px solid #66829a;border-radius:10px}
+#sessionPanel #sessionClose{font-size:24px;padding:0 10px}
+#sessionPanel .skTabs{display:flex;margin:0 14px;gap:6px}
+#sessionPanel .skTabs button{flex:1;color:#234763;background:#fff;border:1px solid #bdcdda;border-radius:9px;font-weight:600}
+#sessionPanel .skTabs button[aria-pressed=true]{color:white;background:#174564;border-color:#174564}
+#sessionPanel #sessionSearch{margin:0 14px;width:calc(100% - 28px);padding:9px 12px;min-height:39px;font:inherit;color:#163950;background:white;border:1px solid #bdcdda;border-radius:9px}
+#sessionFeedback{font-size:13px;margin:0 16px;line-height:1.35;color:#405a6f}
+#sessionList{overflow:auto;overscroll-behavior:contain;min-height:0;display:grid;gap:8px;padding:0 14px 14px;list-style:none;margin:0}
+#sessionList li{background:white;border:1px solid #d9e4ec;border-radius:11px;display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 10px;padding:12px;overflow-wrap:anywhere;font-size:14px;font-weight:400}
+#sessionList .skSubject{font-weight:650}
+#sessionList .skState{font-size:12px;color:#425b70;background:#e9f0f5;border-radius:12px;padding:4px 8px;justify-self:start}
+#sessionList .live{color:#11613e;background:#dbf5e8}
+#sessionList .skDetail,#sessionList .skMeta{grid-column:1/-1}
+#sessionList .skMeta{font-variant-numeric:tabular-nums;color:#51697e;font-size:13px}
+@media(max-width:650px){
+ #adminHomeUser:has(#sessionBadge:not([hidden])){grid-template-columns:50px minmax(0,1fr) 50px;row-gap:2px}
+ #sessionBadge{grid-row:2;grid-column:1/-1;justify-self:center;margin:0}
+ #sessionPanel .skTabs button{font-size:13px;padding:5px 3px}
+ #sessionPanel .skToolbar{gap:6px;padding:10px}
+ #sessionTitle{font-size:16px}
+ #sessionList li{grid-template-columns:1fr;gap:5px}
+ #sessionList .skState{grid-row:1}
+}
