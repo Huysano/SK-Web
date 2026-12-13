@@ -98,7 +98,7 @@
     row.days.set(day,(row.days.get(day)||0)+qty);
    }
   }
-  for(const row of incomeMovements(state))if(row.kind==='income'||row.kind==='warehouse-return')count({...row,origen:movementOrigin(row)},true);
+  for(const row of incomeMovements(state))if(row.source!=='admin-quantity'&&(row.kind==='income'||row.kind==='warehouse-return'))count({...row,origen:movementOrigin(row)},true);
   for(const row of consumptionMovements(state))count(row,false);
   return Array.from(rows.values()).sort((a,b)=>compareParts(a.part,b.part));
  }

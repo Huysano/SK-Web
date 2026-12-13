@@ -137,7 +137,7 @@ test('IndexedDB de DESMIN conserva pendientes separados del mismo usuario en Pro
  assert.equal((await a.read('100')).pending.length,1);
 });
 
-test('El administrador principal abre DESMIN y el saldo inicial se suma a los traslados sin duplicarlos',()=>{
+test('El administrador principal opera DESMIN y ajusta saldos solamente desde SK Web',()=>{
  const r=fixture();
  r.keys.set('SK_ADMIN_USERS',JSON.stringify([{id:'owner',enabled:true,role:'owner',username:'owner'}]));
  r.keys.set('SK_ENTRY_PRINCIPAL',JSON.stringify({ownerId:'owner',personId:'p1',document:'100',revision:'rev',passwordHash:r.c.hashPin_('principal:admin','local-pass')}));
@@ -148,8 +148,11 @@ test('El administrador principal abre DESMIN y el saldo inicial se suma a los tr
  const opening=op('opening',3);
  assert.equal(r.sync([opening]).receipts[0].status,'rejected');
  const first=r.sync([opening],{token:login.token});
- assert.equal(first.receipts[0].status,'accepted');assert.equal(balance(first),7);
- assert.equal(r.sync([opening],{token:login.token}).receipts[0].status,'already-applied');
+ assert.equal(first.receipts[0].status,'rejected');assert.match(first.receipts[0].error,/SK Web/);assert.equal(balance(first),4);
+ const auth={role:'owner',username:'owner'},stock=r.c.adminWarehouseQuantity_({warehouse:'desmin',mode:'get',itemId:'item'},auth).stock;
+ const adjustment={warehouse:'desmin',mode:'set',itemId:'item',quantity:7,observedQuantity:stock.quantity,stockRevision:stock.updatedAt,operationId:randomUUID()};
+ assert.equal(r.c.adminWarehouseQuantity_(adjustment,auth).status,'accepted');
+ assert.equal(r.c.adminWarehouseQuantity_(adjustment,auth).status,'already-applied');
  assert.equal(r.sync([op('opening',9)],{token:login.token}).receipts[0].status,'rejected');
  assert.equal(balance(r.sync()),7);
 });
@@ -392,7 +395,7 @@ test('Admin ajusta el mismo elemento en las cinco bodegas con revisión independ
   assert.throws(()=>quantity({warehouse,mode:'list'},{role:'assistant'}),/rol/);
   assert.throws(()=>quantity(req,{role:'assistant'}),/rol/);
   for(const itemId of ['gloves','yt','col'])assert.throws(()=>quantity({...req,itemId}),/no permite/);
-  assert.throws(()=>quantity({...req,quantity:2.5}),/entera/);
+  assert.throws(()=>quantity({...req,operationId:randomUUID(),quantity:2.5}),/entera/);
   const rows=r.files.get('sk-web-'+warehouse+'.json').warehouseMovements.filter(x=>x.kind==='quantity_adjustment');
   assert.equal(rows.length,1);assert.equal(rows[0].recordedBy,'ana');
   assert.equal(rows[0].balanceBefore,stock.quantity);assert.equal(rows[0].balanceAfter,req.quantity);
@@ -426,6 +429,6 @@ test('La apertura indicada desde SK Web no se vuelve a sumar al usar la cuenta p
  assert.equal(adjust.status,'accepted',adjust.error);
  assert.equal(r.call('selectivosUsers',{token:admin.token}).users.length,1);
  const retry=r.syncSelectivos([op('opening',9)],{token:login.token});
- assert.equal(retry.receipts[0].status,'rejected');assert.match(retry.receipts[0].error,/apertura/);
+ assert.equal(retry.receipts[0].status,'rejected');assert.match(retry.receipts[0].error,/SK Web/);
  assert.equal(balance(retry),9);
 });

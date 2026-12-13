@@ -63,7 +63,7 @@ test('discarding reviewed rejections preserves unsent work, newer conflicts and 
 test('header shows the latest downloaded data while still identifying unresolved work',()=>{
  const app=fs.readFileSync('produccion/app.js','utf8'),nodes=new Map();
  const byId=id=>{if(!nodes.has(id))nodes.set(id,{classList:{toggle(){}},setAttribute(){}});return nodes.get(id)};
- const c=vm.createContext({window:context.window,state:{lastSyncAt:'2026-11-10T23:04:00Z',lastFetchedAt:'2026-11-11T10:36:00Z',incomeChanges:[{syncRejected:true}]},session:{user:{role:'admin'}},syncing:false,syncFailed:true,byId,paintOfflineEntry(){}});
+ const c=vm.createContext({window:context.window,state:{lastSyncAt:'2026-11-10T23:04:00Z',lastFetchedAt:'2026-11-11T10:36:00Z',incomeChanges:[{syncRejected:true}]},session:{user:{role:'admin'}},syncing:false,syncFailed:true,byId,paintInventoryPending(){},paintOfflineEntry(){}});
  vm.runInContext(app.slice(app.indexOf('function paintSync('),app.indexOf('let syncRequested=false')),c);c.paintSync();
  assert.match(byId('headerLastSync').textContent,/Datos: 11\/11\/2026/);
  assert.match(byId('pendingBadge').title,/0 por enviar · 1 requieren revisión/);

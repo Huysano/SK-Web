@@ -31,7 +31,7 @@ test('EPP is excluded only from Production catalog, balances, imports and new mo
  assert.deepEqual(Array.from(first.balances,row=>row.itemId),['tool']);assert.equal(first.rows.length,0);
  for(const kind of ['income','opening','delivery','loan','return','transfer_out']){
   const result=r.sync([op(kind,1,{itemId:'epp'})],{token:'admin'});
-  assert.equal(result.receipts[0].status,'rejected');assert.match(result.receipts[0].error,/EPP/);
+  assert.equal(result.receipts[0].status,'rejected');assert.match(result.receipts[0].error,kind==='opening'?/SK Web/:/EPP/);
  }
  const plaza=r.c.plazaSync_({token:'plaza',data:{},syncProtocol:'plaza-receipts-v1'});
  assert.ok(plaza.data.inventoryCriteria.some(row=>row.id==='epp'&&row.isEpp===true));
@@ -66,10 +66,10 @@ test('partial loan returns cannot exceed the outstanding quantity; repeated retu
  assert.equal(r.sync([op('return',5,{loanId:loan.id})]).receipts[0].status,'rejected');
  assert.equal(r.sync([op('return',4,{loanId:loan.id})]).balances[0].quantity,10);
 });
-test('new warehouse is disabled by default and only admin can save opening quantities',()=>{
+test('warehouse openings require SK Web even for an operational administrator',()=>{
  const r=runtime({enabled:false});assert.equal(r.sync([op('income')]).receipts[0].status,'rejected');
  const active=runtime();assert.equal(active.sync([op('opening',5)]).receipts[0].status,'rejected');
- assert.equal(active.sync([op('opening',5)],{token:'admin'}).balances[0].quantity,5);
+ const denied=active.sync([op('opening',5)],{token:'admin'});assert.equal(denied.receipts[0].status,'rejected');assert.match(denied.receipts[0].error,/SK Web/);assert.equal(denied.balances[0].quantity,0);
  assert.equal(active.sync([op('opening',4)],{token:'admin'}).receipts[0].status,'rejected');
 });
 test('Plaza credentials and mechanic-only credentials cannot read warehouse quantities',()=>{
@@ -89,10 +89,11 @@ test('spares have one stock shared with mechanics and outgoing stock is blocked 
  const result=r.c.productionSync_({token:'mechanic',pending:[],warehouseV1:true});assert.equal(result.incomes.filter(row=>row.kind==='warehouse-out').length,1);assert.equal(result.warehouseMovements,undefined);
  assert.throws(()=>r.c.productionSync_({token:'mechanic',pending:[]}),/Actualiza/);
 });
-test('sending to Plaza survives a lost central write and recovers once before Plaza reads',()=>{
+test('sending to Plaza survives a lost write and recovers once during the next locked sync',()=>{
  const r=runtime();r.sync([op('income',10)]);const out=op('transfer_out',4);
  r.fail('central');assert.throws(()=>r.sync([out]),/Drive/);assert.equal(r.production.warehouseMovements.at(-1).bridgePending,true);
- const central=r.c.readFile_('central');assert.equal(central.inventoryStock[0].quantity,7);assert.equal(central.blendingIncomes.length,1);
+ const unchanged=r.c.readFile_('central');assert.equal(unchanged.inventoryStock[0].quantity,3);assert.equal((unchanged.blendingIncomes||[]).length,0);
+ const central=r.c.plazaSync_({token:'plaza',data:{}}).data;assert.equal(central.inventoryStock[0].quantity,7);assert.equal(central.blendingIncomes.length,1);
  const retry=r.sync([out]);assert.equal(retry.receipts[0].status,'already-applied');assert.equal(retry.balances[0].quantity,6);assert.equal(r.central.inventoryStock[0].quantity,7);
 });
 test('failure after central commit replays the durable bridge without incrementing Plaza twice',()=>{
@@ -121,11 +122,11 @@ test('new external fixed asset gets one global identity and repeated sync does n
  r.sync([incoming]);assert.equal(r.central.assets.length,1);assert.equal(r.central.assetMarkRegistry.length,1);
  assert.equal(r.sync([op('income',1,{itemId:fixed.id,newAsset:{id:randomUUID(),serial:'SERIAL-NEW',modelo:'Modelo A'}})]).receipts[0].status,'rejected');
 });
-test('fixed asset opening allows multiple different assets of the same class',()=>{
+test('fixed assets are counted by their identity without editable warehouse openings',()=>{
  const fixed={id:'machine-criterion',name:'Taladro',isFixedAsset:true};
  const r=runtime({central:{inventoryCriteria:[fixed],assets:['a','b'].map(id=>({id,clase:'Taladro',estado:'Operativo',ubicacion:'Producción'}))}});
  const result=r.sync(['a','b'].map(assetId=>op('opening',1,{itemId:fixed.id,assetId})),{token:'admin'});
- assert.equal(result.receipts.filter(row=>row.status==='accepted').length,2);assert.equal(result.balances[0].quantity,2);
+ assert.equal(result.receipts.filter(row=>row.status==='rejected').length,2);assert.equal(result.balances[0].quantity,2);assert.equal(result.rows.length,0);
 });
 test('Plaza loan returned by Production closes the original loan and restores Plaza only once',()=>{
  const original=transfer('loan-source',{deliveryType:'PRÉSTAMO'}),r=runtime({central:{blendingDeliveries:[original]}});r.sync();
@@ -380,7 +381,6 @@ test('Bodega distingue las aperturas nativas y de Admin de los ingresos y los aj
  const ids=view=>{ui.view=view;return rows.filter(row=>ui.movementInView(ui.movementKind(row))).map(row=>row.id)};
  assert.deepEqual(ids('income'),['receipt','from-plaza']);
  assert.deepEqual(ids('openingHistory'),['native','local','previous','opening-new']);
- assert.deepEqual(ids('opening'),ids('openingHistory'));
  assert.deepEqual(ids('delivery'),['out']);assert.deepEqual(ids('history'),[]);
  assert.deepEqual(ids('ownIncomeHistory'),['receipt']);assert.deepEqual(ids('plazaIncomeHistory'),['from-plaza']);
  assert.deepEqual(ids('deliveryHistory'),['out']);

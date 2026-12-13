@@ -4,11 +4,11 @@ Producción conserva sus propias cantidades y movimientos en `sk-web-production.
 
 ## Puesta en marcha
 
-1. En el proyecto de Google Apps Script que actualmente atiende las tres apps, reemplazar `Code.gs` por `backend/apps-script/Code.gs` de esta versión y guardar.
+1. En el proyecto central de Google Apps Script, reemplazar `Code.gs` por `backend/apps-script/Code.gs` de esta versión y guardar.
 2. En **Implementar → Administrar implementaciones → Editar**, elegir **Nueva versión** y actualizar la implementación existente. Conservar la URL y sus propiedades actuales.
 3. Actualizar SK Web Admin, Plaza Blending y Producción con el engranaje de cada app. No borrar sus datos ni descartar pendientes.
 4. En SK Web Admin, abrir **USUARIOS DE PRODUCCIÓN → Bodega de Producción → ACTIVAR BODEGA DE PRODUCCIÓN**.
-5. Registrar en Producción los saldos de apertura de los elementos por cantidad presentes al momento de activar. Los activos fijos ya ubicados en Bodega de Producción-N. 4 aparecen por su ficha, sin otra apertura ni ingreso. Los repuestos mantienen sus aperturas e inventarios anteriores en Mecánica; no se vuelven a cargar.
+5. En SK Web → Hacer registros → Inventario de bodega → Producción, registrar las cantidades físicas o diferencias. Solo los administradores pueden ajustar saldos. Los activos fijos se cuentan por ficha y ubicación. Se conservan los inventarios anteriores de repuestos.
 6. Asignar **Bodeguero/a**, **Mecánico** o **Mecánico y bodeguero/a** mediante el enlace de acceso del funcionario. La activación del enlace aplica sus roles. Una cuenta de Administrador puede entrar a ambos módulos.
 
 La actualización del repositorio no actualiza automáticamente la implementación de Apps Script. La bodega permanece desactivada hasta el paso 4. La fecha de activación queda registrada: solo se incorporan salidas de Plaza creadas desde ese momento, para no duplicar lo ya incluido en las aperturas. Sincronizar los pendientes de Plaza antes de establecer esa apertura.
@@ -22,7 +22,7 @@ La actualización del repositorio no actualiza automáticamente la implementaci�
 - Los ingresos externos permiten recibir activos registrados o dar de alta uno nuevo, incluidos ingresos para reparación. Se conserva una identidad global para cada activo.
 - Los préstamos internos permiten reintegros parciales y consulta de pendientes, devueltos o todos.
 - **ENVIAR A PLAZA** descuenta en Producción y registra el ingreso en Plaza. Si corresponde a un préstamo recibido desde Plaza, seleccionarlo: su devolución es completa, conforme al flujo actual de Plaza. Para activos fijos se identifica automáticamente el préstamo importado pendiente del mismo activo.
-- Entregas y préstamos de repuestos desde Bodega quedan bloqueados por defecto. El administrador puede habilitarlos en Web Admin. Mecánica y Bodega utilizan las mismas existencias de repuestos; las salidas de Bodega aparecen separadas de los consumos en el conteo físico.
+- Entregas y préstamos de repuestos desde Bodega quedan bloqueados por defecto. El administrador puede habilitarlos en Web Admin. Mecánica y Bodega utilizan las mismas existencias de repuestos; las salidas de Bodega aparecen separadas de los consumos en las consultas.
 
 Los botones de Bodega abren sus pantallas aunque falte la activación o haya una sincronización en curso. El registro de movimientos requiere activación y un catálogo descargado; el aviso indica dónde activarla. La sincronización actualiza los selectores sin borrar los datos que se están escribiendo.
 
@@ -40,7 +40,7 @@ Se requiere una primera sincronización con conexión para descargar criterios y
 
 La sincronización de Bodega usa un cursor de movimientos y una revisión de catálogo. El servicio actual de Apps Script sigue siendo el mediador; no se añade una cuarta app. El archivo privado en Drive aún se lee y escribe como JSON completo, y la sincronización previa de Mecánica mantiene su funcionamiento. Esta versión no afirma resolver todos los posibles límites futuros de tamaño de Drive/Apps Script.
 
-Si falla una escritura entre Producción y la base central, un diario persistente recupera el traslado por su identificador antes de servir la siguiente lectura. Los registros confirmados son inmutables. Las salidas de Plaza ya importadas no se revierten por separado: se devuelven desde Producción. Un movimiento de repuestos no puede fecharse antes del último inventario cerrado.
+Si falla una escritura entre Producción y la base central, un diario persistente recupera el traslado por su identificador durante la siguiente sincronización con bloqueo. Los registros confirmados son inmutables. Las salidas de Plaza ya importadas no se revierten por separado: se devuelven desde Producción. Un movimiento de repuestos no puede fecharse antes del último inventario cerrado.
 
 Las pantallas muestran la última copia sincronizada más los pendientes de Bodega del equipo. Otros dispositivos pueden tener trabajo sin enviar: la validación central resuelve las cantidades al sincronizar y conserva como rechazados los movimientos que superen la disponibilidad.
 

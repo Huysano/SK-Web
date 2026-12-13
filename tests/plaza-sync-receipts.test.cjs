@@ -3,10 +3,10 @@ const {test}=require('node:test');
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8'),clone=x=>JSON.parse(JSON.stringify(x));
 const source=read('backend/apps-script/Code.gs');
-function backend(seed={}){
+function backend(seed={},role='plaza_operator'){
  let cloud={assets:[],personal:[{id:'recipient',documento:'123'}],inventoryCriteria:[{id:'gloves',name:'Guantes'}],inventoryStock:[{id:'stock-gloves',itemId:'gloves',quantity:100}],blendingIncomes:[],blendingDeliveries:[],...clone(seed)},writes=0,locked=false;
  const ctx=vm.createContext({Utilities:{getUuid:()=>require('node:crypto').randomUUID()},LockService:{getScriptLock:()=>({waitLock(){assert.equal(locked,false);locked=true},releaseLock(){locked=false}})}});
- vm.runInContext(source,ctx);ctx.findFile_=()=> 'file';ctx.readFile_=()=>clone(cloud);ctx.writeFile_=(_,data)=>{assert.ok(locked);cloud=clone(data);writes++};ctx.json_=clone;ctx.verifyToken_=()=>({document:'operator',role:'plaza_operator'});
+ vm.runInContext(source,ctx);ctx.findFile_=()=> 'file';ctx.readFile_=()=>clone(cloud);ctx.writeFile_=(_,data)=>{assert.ok(locked);cloud=clone(data);writes++};ctx.json_=clone;ctx.verifyToken_=()=>({document:'operator',role});
  return {ctx,cloud:()=>clone(cloud),writes:()=>writes,sync:(data,protocol='plaza-receipts-v1')=>ctx.plazaSync_({token:'test',syncProtocol:protocol,data:clone(data)})};
 }
 function client(){
@@ -197,7 +197,7 @@ test('ARIS recipient company is rejected outside loans and persists on a loan th
  assert.equal(b.cloud().blendingDeliveries[0].recipientId,'recipient');assert.equal(b.cloud().personal[0].empresa,'SK 3.7');
 });
 test('editar desde dos Plazas invalida las copias de otros dispositivos y de Admin',()=>{
- const b=backend({updatedAt:'2026-10-21T00:00:00.000Z',personal:[collaborator]});
+ const b=backend({updatedAt:'2026-10-21T00:00:00.000Z',personal:[collaborator]},'plaza_assistant');
  const cached=b.ctx.plazaSync_({token:'test',data:{}}).updatedAt;
  b.ctx.plazaCollaborator_({token:'test',update:true,collaborator:{...collaborator,telefono:'222'}});
  const first=b.ctx.plazaSync_({token:'test',since:cached,data:{}});
@@ -214,14 +214,14 @@ test('Plaza descarga colaboradores aunque un servidor antiguo no cambie su fecha
  assert.equal(await c.api.sync(true),true);assert.equal(c.api.get().personal[0].telefono,'999');
 });
 test('Plaza conserva una edición local que se hace mientras confirma la anterior',async()=>{
- const c=client(),b=backend({personal:[collaborator]});
+ const c=client(),b=backend({personal:[collaborator]},'plaza_assistant');
  c.api.set({...snapshot([]),personal:[{...collaborator,telefono:'222',syncState:'pending',pendingOperation:'update'}]});
  c.api.post(async q=>{if(q.action==='plazaCollaborator'){const result=b.ctx.plazaCollaborator_(q);c.api.get().personal[0].telefono='333';return result}return b.ctx.plazaSync_(q)});
  assert.equal(await c.api.sync(true),false);assert.equal(c.api.get().personal[0].telefono,'333');assert.equal(c.api.get().personal[0].syncState,'pending');assert.equal(b.cloud().personal[0].telefono,'222');
 });
 
 test('la revisión del servidor crece incluso cuando dos ediciones comparten el mismo milisegundo',()=>{
- const future='2099-01-01T00:00:00.000Z',b=backend({updatedAt:future,personal:[collaborator]});
+ const future='2099-01-01T00:00:00.000Z',b=backend({updatedAt:future,personal:[collaborator]},'plaza_assistant');
  b.ctx.plazaCollaborator_({token:'test',update:true,collaborator:{...collaborator,telefono:'222'}});const first=b.cloud().updatedAt;
  b.ctx.plazaCollaborator_({token:'test',update:true,collaborator:{...collaborator,telefono:'333'}});
  assert.ok(Date.parse(first)>Date.parse(future));assert.ok(Date.parse(b.cloud().updatedAt)>Date.parse(first));

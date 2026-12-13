@@ -160,7 +160,7 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 .productionToolbar button,.productionViews button{font-size:.85rem;line-height:1.2;text-transform:uppercase;padding-inline:6px}
 .productionHeaderLogo{transform:scale(1.45);transform-origin:left center}
 #record .productionSaveText{display:inline-block;transform:scale(1.4)}
-#countTable{min-width:1050px}#countTable input{width:100%;min-width:85px}#countForm button{grid-column:auto}#physicalCount label{min-width:0}
+#countTable{min-width:1050px}#countHistoryPanel label{min-width:0}
 #offlineEntry{max-width:560px;margin:8px auto;padding:22px;background:#fff;color:#172033;border:1px solid #cbd7df;border-radius:16px}
 #offlineEntry h2{margin:12px 0}#offlineEntry p{line-height:1.5}
 .offlineSyncDetails{margin:18px 0;padding:14px;background:#edf4f9;border-radius:10px}
@@ -169,11 +169,6 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 .offlineEntryActions{display:grid;gap:10px}.offlineEntryActions button{min-height:44px;white-space:normal}
 #continueOffline{background:#173d59;color:#fff}#refreshOfflineData{background:#edf4f9;color:#173d59;border:1px solid #b7c8d5}
 #offlineEntryStatus:empty{display:none}
-#stockEditPanel [data-stock-balance]{grid-column:1/-1;white-space:pre-line;font-size:.875rem;line-height:1.5}
-#stockEditPanel [data-stock-balance]>span{display:block}
-@media(min-width:640px){
- #stockEditPanel [data-stock-balance]:has(>span){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:1rem}
-}
 [data-stock-status]{grid-column:1/-1;margin:0;color:#173d59;font-weight:650}
 [data-stock-status].stockError{background:#fff0e8;color:#8a290e;border:1px solid #e2aa8c}
 #incomeQueries td:last-child{min-width:170px}
@@ -192,8 +187,8 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 #incomeChangePending span{display:block;margin:8px 0}
 </style>
 <link rel="stylesheet" href="warehouse.css?v=20261122-consultas-movimientos"><script defer src="../movement-time.js?v=1"></script><script defer src="warehouse-store.js?v=20261211-094057"></script>
-<script defer src="../sync-config.js"></script><script defer src="../spare-catalog.js"></script><script defer src="../spare-groups.js?v=20261124-otros-nombres"></script><script defer src="sync-protocol.js?v=4"></script><link rel="stylesheet" href="consumption-reports.css?v=4-cabecera"><script defer src="purchase-workbook.js?v=20261120-codigo-elemento"></script><script defer src="consumption-reports.js?v=20261120-compras-1"></script><script defer src="../asset-record-rules.js?v=20261126-series-por-mina"></script><script defer src="../asset-field-compat.js?v=2"></script><script defer src="../asset-search.js?v=20261126-activos-baja"></script><script defer src="../app-entry.js?v=20261213-100906"></script><script defer src="app.js?v=20261213-100906"></script><script defer src="consumption-pdf.js?v=1"></script><script defer src="../consumption-query-v2.js?v=20261201-registrado-por"></script>
-<script defer src="install-ui.js?v=20261211-094057"></script><script defer src="../plaza/spare-picker.js?v=20261124-ver-buscadores"></script><script defer src="warehouse.js?v=20261211-094057"></script>
+<script defer src="../sync-config.js"></script><script defer src="../spare-catalog.js"></script><script defer src="../spare-groups.js?v=20261124-otros-nombres"></script><script defer src="sync-protocol.js?v=4"></script><link rel="stylesheet" href="consumption-reports.css?v=4-cabecera"><script defer src="purchase-workbook.js?v=20261120-codigo-elemento"></script><script defer src="consumption-reports.js?v=20261213-162256"></script><script defer src="../asset-record-rules.js?v=20261126-series-por-mina"></script><script defer src="../asset-field-compat.js?v=2"></script><script defer src="../asset-search.js?v=20261126-activos-baja"></script><script defer src="../app-entry.js?v=20261213-100906"></script><script defer src="app.js?v=20261213-162256"></script><script defer src="consumption-pdf.js?v=1"></script><script defer src="../consumption-query-v2.js?v=20261201-registrado-por"></script>
+<script defer src="install-ui.js?v=20261211-094057"></script><script defer src="../plaza/spare-picker.js?v=20261124-ver-buscadores"></script><script defer src="warehouse.js?v=20261213-162256"></script>
 <link rel="stylesheet" href="../date-calendar.css?v=4"><script defer src="../date-calendar.js?v=4"></script><link rel="stylesheet" href="../inventory-reference.css?v=20261124-nombres-alineados"><script src="../inventory-reference.js?v=20261124-ver-buscadores"></script><link rel="stylesheet" href="../app-update-icon.css?v=20261127-version-visible"><script src="../record-text-limits.js?v=texto150-20261204-092549"></script><link rel="stylesheet" href="../login.css?v=20261212-125457">
 </head>
 <body>
@@ -240,7 +235,7 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 <button id="updateProduction" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" width="42" height="42" viewBox="-3 -3 34 34" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="appUpdateArrows" stroke="#214b63" stroke-width="2.1" d="M14 0a14 14 0 0 0-14 14m0 0-1.5-4m1.5 4 4-2.8m11 16a14 14 0 0 0 14-14m0 0-4 2.8m4-2.8 1.5 4"/><g class="appUpdateGear"><path fill="#416a89" d="M12 5h4l.5 2.4 1.6.9 2.4-.8 2 3.5-1.8 1.7v2.6l1.8 1.7-2 3.5-2.4-.8-1.6.9-.5 2.4h-4l-.5-2.4-1.6-.9-2.4.8-2-3.5 1.8-1.7v-2.6L5.5 11l2-3.5 2.4.8 1.6-.9z"/><circle cx="14" cy="14" r="4" fill="#eef4f8" stroke="#214b63"/></g></svg></button>
 <div id="operator"><strong id="operatorName"></strong><span id="operatorRole"></span></div>
 <button id="logout" type="button" aria-label="Cerrar sesión"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></button>
-</div><div class="appVersionStamp">Versión <time datetime="2026-12-13T10:09:06-05:00">13/12/2026 · 10:09:06</time></div>
+</div><div class="appVersionStamp">Versión <time datetime="2026-12-13T16:22:56-05:00">13/12/2026 · 16:22:56</time></div>
 <div class="productionToolbar"></div>
 <h2 id="mechanicTitle" tabindex="-1">MECÁNICA</h2>
 <div id="mechanicMenu">
@@ -249,10 +244,16 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 <button type="button" id="showRecord" aria-controls="recordPanel" aria-pressed="false"><span aria-hidden="true">−</span> CONSUMOS</button>
 <button type="button" id="showConsumptionQueries" aria-controls="productionQueries" aria-pressed="false"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true" stroke="#172033" stroke-width="1.6" stroke-linejoin="round"><path d="m8 15-5.5 6a1.7 1.7 0 0 1-2.4-2.4l5.5-6" fill="#ff783b" transform="translate(1 0)"/><circle cx="14" cy="10" r="8.6" fill="#076ab4"/><circle cx="14" cy="10" r="6.9" fill="#9ce6f7"/><path d="M11 6h3.5l2.5 2.5V14h-6z" fill="#fff"/><path d="M14.5 6v2.5H17m-4.5 3.5v-2m2 2v-1" fill="none"/></svg> CONSULTAS</button>
 <button type="button" id="showStockLookup" aria-controls="stockLookupPanel" aria-pressed="false">EXISTENCIAS</button>
-<button type="button" id="showStockEdit" aria-controls="stockEditPanel" aria-pressed="false" hidden><svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><g stroke="#111" stroke-width="1.8" stroke-linejoin="round"><rect x="2" y="6" width="15.5" height="16" rx="2" fill="#eee"/><path d="m6 18 2-6 10-10 4 4-10 10z" fill="#ffa823"/><path d="m6 18 2-6 4 4z" fill="#ffe184"/><path d="m16 4 2-2q1-1 2 0l2 2q1 1 0 2l-2 2z" fill="#f43c31"/></g></svg> SALDO DE APERTURA</button>
-<button type="button" id="showPhysicalCount" aria-controls="physicalCount" aria-pressed="false" hidden>INVENTARIO FÍSICO</button>
+
+<button type="button" id="showCountHistory" aria-controls="countHistoryPanel" aria-pressed="false" hidden>INVENTARIOS CERRADOS</button>
 </div>
 <button id="reviewIncomeConflicts" type="button" aria-controls="incomeChangeLog" hidden>REVISAR CAMBIOS RECHAZADOS</button>
+<details id="inventoryPendingReview" hidden>
+<summary id="inventoryPendingSummary">INVENTARIOS POR REVISAR</summary>
+<p class="hint">Administración de inventarios en SK Web.</p>
+<div class="tableWrap"><table><thead><tr><th>REGISTRO</th><th>INVENTARIO</th><th>FECHA</th><th>ELEMENTO</th><th>CANTIDAD</th><th>ESTADO</th><th></th></tr></thead><tbody id="inventoryPendingRows"></tbody></table></div>
+<button type="button" id="exportInventoryPending">EXPORTAR PENDIENTES</button>
+</details>
 </div>
 <section id="incomePanel" aria-labelledby="mechanicTitle" hidden>
 <form id="productionIncome">
@@ -275,40 +276,11 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 <div class="tableWrap"><table id="stockLookupTable"><thead><tr><th scope="col">Repuesto</th><th scope="col">Existencia</th><th scope="col" data-reference-heading></th></tr></thead><tbody></tbody></table></div>
 <p id="lookupStatus" class="hint" role="status" hidden></p>
 </section>
-<section id="stockEditPanel" aria-labelledby="mechanicTitle" hidden>
-<form id="productionStockEdit">
-<label>Inventario<select name="origen"><option>YT29</option><option>YT28</option><option>Columna29</option><option>Columna28</option></select></label>
-<label>Fecha del saldo de apertura<input name="fechaISO" type="text" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" required></label>
-<div class="productionField"><label>Seleccionar repuesto<input name="search" type="search" placeholder="Ítem o nombre del repuesto" autocomplete="off" aria-controls="stockPartOptions"></label>
-<div id="stockPartOptions" class="machineOptions partOptions spareResults" hidden></div>
-<input type="hidden" name="partId"></div>
-<label>Saldo de apertura<input name="cantidad" type="number" min="0" step="1" placeholder="0" required></label>
-<p data-stock-balance class="hint"></p>
-<p data-stock-status class="hint" role="status" aria-live="polite" hidden></p>
-<button type="submit">GUARDAR SALDO DE APERTURA</button>
-<button id="reviewStockAdjustment" type="button" hidden>REVISAR REGISTRO RECHAZADO</button>
-</form>
-<p class="hint">El saldo esperado se calcula con el saldo de apertura más los ingresos menos los consumos. El inventario físico compara ese saldo con el conteo para obtener las diferencias.</p>
-<div class="tableWrap"><table><thead><tr><th>Inventario</th><th>Fecha de apertura</th><th># DE ÍTEM</th><th>Repuesto</th><th>Saldo de apertura</th><th>Existencia actual</th></tr></thead><tbody data-stock-rows></tbody></table></div>
-<h3>HISTORIAL DE AJUSTES</h3>
-<div class="tableWrap"><table><thead><tr><th>FECHA</th><th>REPUESTO</th><th>ANTES</th><th>DESPUÉS</th><th>AJUSTE</th><th>REGISTRÓ</th></tr></thead><tbody data-adjustment-rows></tbody></table></div>
-</section>
-<section id="physicalCount" aria-labelledby="mechanicTitle" hidden>
-<form id="countForm">
-<label>INVENTARIO<select name="origin"><option>YT29</option><option>YT28</option><option>Columna29</option><option>Columna28</option></select></label>
-<label>FECHA DE INVENTARIO<input name="date" inputmode="numeric" placeholder="dd/mm/aaaa" required></label>
-<label>REGISTRO<select name="record"></select></label>
-<label>BUSCAR REPUESTO<input name="search" type="search" placeholder="Ítem o nombre del repuesto"></label>
-<button type="submit">GUARDAR BORRADOR</button>
-<button id="submitCount" type="button">SOLICITAR AUTORIZACIÓN</button>
-<button id="approveCount" type="button" hidden>APROBAR Y CERRAR</button>
-<button id="returnCount" type="button" hidden>DEVOLVER PARA CORRECCIÓN</button>
-<button id="discardCount" type="button" hidden>DESCARTAR CAMBIO LOCAL PENDIENTE</button>
-</form>
+<section id="countHistoryPanel" aria-labelledby="mechanicTitle" hidden>
+
 <p id="countStatus" class="hint" role="status"></p>
 <div class="tableWrap"><table id="countTable"><caption hidden></caption><thead></thead><tbody></tbody></table></div>
 <div class="productionViews" aria-label="Informes de inventario">
-<button id="newPhysicalCount" type="button">NUEVO CONTEO</button>
 <button id="loadCountHistory" type="button">CONSULTAR CIERRES</button>
 <button id="countExcel" type="button" disabled>EXPORTAR EXCEL</button>
 <button id="countPdf" type="button" disabled>EXPORTAR PDF</button>

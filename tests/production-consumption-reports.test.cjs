@@ -38,6 +38,24 @@ test('consecutive cuts use effective date and original recording time, including
  assert.equal(rows(closed)[0].consumed,7);assert.equal(rows(closed)[0].income,12);
  assert.equal(rows(open)[0].consumed,8);assert.equal(rows(open)[0].income,0);
 });
+test('SK Web inventory references delimit reports without replacing physical opening snapshots',()=>{
+ const reference={id:'admin-inventory.YT29',origin:'YT29',date:'2026-12-10',closedAt:'2026-12-10T18:00:00.000Z',source:'sk-web'};
+ const oldOpening={...second,status:'closed',rows:[{partId:'pin',physical:8}]};
+ const {context,report,rows}=runtime({inventoryClosures:[first,second,reference],inventoryLatest:[oldOpening],
+  warehouseInventories:[{id:'partial',recordedAt:'2026-12-11T18:00:00Z',rows:[{itemId:'criterion',physical:4}]}],
+  consumptions:[movement('before',reference.date,3,{recordedAt:reference.closedAt}),movement('after',reference.date,2,{recordedAt:'2026-12-10T18:00:00.001Z'})]});
+ const cuts=report.periods(context.state,'YT29','2026-12-12');
+ assert.equal(cuts.length,3);assert.equal(cuts[0].start.id,reference.id);assert.equal(cuts[0].end,undefined);
+ assert.equal(cuts[1].start.id,second.id);assert.equal(cuts[1].end.id,reference.id);
+ assert.equal(rows(cuts[0])[0].consumed,2);assert.equal(rows(cuts[1])[0].consumed,3);
+ assert.equal(context.state.inventoryLatest.length,1);assert.equal(context.state.inventoryLatest[0].rows[0].physical,8);
+});
+test('stock differences registered by SK Web do not appear as operational income',()=>{
+ const {rows}=runtime({incomes:[movement('real-income','2026-12-10',5,{kind:'income'}),movement('real-return','2026-12-10',2,{kind:'warehouse-return'}),
+  movement('positive-count','2026-12-10',8,{kind:'warehouse-return',source:'admin-quantity'}),movement('negative-count','2026-12-10',4,{kind:'warehouse-out',source:'admin-quantity'})]});
+ const result=rows({from:'2026-12-01',to:'2026-12-31'});
+ assert.equal(result[0].income,7);assert.equal(result[0].consumed,0);
+});
 test('rolling three-month ranking retains zero-stock consumed parts and omits unconsumed items',()=>{
  const {report,rows}=runtime({consumptions:[movement('outside','2026-08-17',100),movement('first','2026-08-18',30),
   movement('last','2026-11-17',6,{partId:'spring'}),movement('future','2026-11-18',99)]});

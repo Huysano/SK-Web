@@ -211,6 +211,43 @@ test('la cola offline conserva ajustes simultáneos por bodega y cada recibo act
  const remaining=await h.ctx.all('inventoryQuantityAdjustments');assert.equal(remaining.length,1);assert.match(remaining[0].syncError,/cambió/);
 });
 
+test('un ajuste antiguo confirmado conserva movimientos posteriores al reintentar',async()=>{
+ const h=await harness();h.ctx.window.SKAdminAuth={isAdmin:()=>true,user:()=>({username:'principal'}),request:async()=>({
+  warehouse:'plaza',operationId:'legacy-operation-1',status:'already-applied',stock:{id:'stock-item',itemId:'item',quantity:12,updatedAt:'3'},
+  adjustment:{id:'legacy-operation-1',itemId:'item',balanceAfter:10}
+ })};
+ await h.ctx.put('inventoryCriteria',{id:'item',name:'Brocas'});
+ await h.ctx.put('inventoryStock',{id:'stock-item',itemId:'item',quantity:8,updatedAt:'1'});
+ await h.ctx.put('inventoryQuantityAdjustments',{id:'item',itemId:'item',quantity:10,operationId:'old-local-id',stockRevision:'1',createdAt:'2026-12-13T18:00:00Z'});
+ await h.api.syncQuantities();
+ assert.equal((await h.ctx.all('inventoryQuantityAdjustments')).length,0);
+ assert.equal((await h.ctx.all('inventoryStock'))[0].quantity,12);
+ assert.equal((await h.ctx.all('warehouseQuantityHistory'))[0].balanceAfter,10);
+});
+
+test('un auxiliar conserva ajustes antiguos rechazados y no los envía al servidor',async()=>{
+ const h=await harness();h.ctx.window.SKAdminAuth={isAdmin:()=>false,user:()=>({username:'auxiliar'}),request:()=>assert.fail('No debe enviar saldos')};
+ await h.ctx.put('inventoryCriteria',{id:'item',name:'Brocas'});
+ await h.ctx.put('inventoryQuantityAdjustments',{id:'item',itemId:'item',quantity:10,operationId:'old-local-id',recordedBy:'auxiliar'});
+ await h.api.syncQuantities();
+ const [pending]=await h.ctx.all('inventoryQuantityAdjustments');
+ assert.equal(pending.quantity,10);assert.match(pending.syncError,/Solo un administrador/);
+});
+
+test('el editor individual acepta diferencia negativa y guarda el saldo final',async()=>{
+ const h=await harness();h.ctx.window.SKAdminAuth={isAdmin:()=>true,canView:()=>true,user:()=>({username:'principal'})};
+ const item={id:'item',name:'Brocas'};
+ await h.ctx.put('inventoryCriteria',item);await h.ctx.put('inventoryStock',{id:'stock-item',itemId:'item',quantity:8,updatedAt:'1'});
+ const section=h.node('#inventoryQuantities'),form=h.node('form'),field={value:'',focus(){}};
+ section.querySelector=form.querySelector=h.node;section.classList={contains:()=>true};
+ form.reset=()=>{};form.reportValidity=()=>true;form.elements={quantity:field};
+ await h.api.openQuantities({warehouse:'plaza',itemId:'item'});
+ const mode=h.node('[name=quantityMode]');mode.value='difference';mode.onchange();assert.equal(field.value,'0');
+ field.value='-3';field.oninput();assert.match(h.node('[data-quantity-summary]').textContent,/Saldo final: 5/);
+ await form.onsubmit({preventDefault(){}});
+ const [pending]=await h.ctx.all('inventoryQuantityAdjustments');assert.equal(pending.quantity,5);assert.equal(pending.observedQuantity,8);
+});
+
 test('un criterio nuevo se abre desde PRODUCCIÓN y se encuentra por su alias antes del primer movimiento',async()=>{
  const h=await harness(),w=h.ctx.window,doc=h.ctx.document;
  const productionButton=h.node('[data-quantity-warehouse=production]');

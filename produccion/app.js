@@ -165,14 +165,13 @@ const partPicker=byId('partPicker');
 document.addEventListener('click',event=>{
  if(!partCards.hidden&&!partPicker.contains(event.target))closeParts();
 },true);
-const incomeForm=byId('productionIncome'),stockEditForm=byId('productionStockEdit');
+const incomeForm=byId('productionIncome');
 const mechanicMenu=byId('mechanicMenu'),mechanicButtons=mechanicMenu.querySelectorAll('.productionViews button');
 const stockViews=[
- {form:incomeForm,panel:byId('incomePanel'),button:byId('showIncome'),kind:'income'},
- {form:stockEditForm,panel:byId('stockEditPanel'),button:byId('showStockEdit'),kind:'initial'}
+ {form:incomeForm,panel:byId('incomePanel'),button:byId('showIncome'),kind:'income'}
 ];
 function canSaveStock(kind,role){
- return role==='admin'||(kind==='income'&&role==='assistant');
+ return kind==='income'&&['admin','assistant'].includes(role);
 }
 const trailingParts=['tapon lubricador','lubricador','funda de revestimiento'];
 function partOrder(part){
@@ -197,9 +196,6 @@ const incomeMovements=(snapshot=state)=>{
  return Array.from(rows.values());
 };
 const partMatches=(row,part,origin,snapshot=state)=>row.origen===origin&&(row.partId===part.id||row.partId===part.criterionId||(snapshot.inventoryCriteria||[]).some(item=>item.id===row.partId&&item.productionPartId===part.id&&window.SKSpareCatalog.equipment(item)===origin.toLowerCase()));
-const openingMovements=(origin,snapshot)=>incomeMovements(snapshot).filter(row=>row.kind==='initial'&&!row.deleted&&row.origen===origin).reverse();
-const initialFor=(part,origin,snapshot=state,openings=openingMovements(origin,snapshot))=>
- openings.find(row=>partMatches(row,part,origin,snapshot));
 function countTotals(origin,date,parts){
  const through=date||today();
  const closed=(state.inventoryLatest||[]).filter(row=>row.status==='closed'&&row.origin===origin&&row.date<=through&&(!date||row.date<date)).sort((a,b)=>b.date.localeCompare(a.date)||String(b.closedAt||'').localeCompare(String(a.closedAt||'')))[0];
@@ -255,73 +251,6 @@ function stockFor(part,origin){
 function currentProductionStock(part,origin){
  return Array.isArray(state.incomes)?stockFor(part,origin):null;
 }
-let stockSummaryState,stockSummaryDay,stockSummaryCache=new Map();
-function stockPeriodSummary(part,origin,previewDate){
- const day=today();
- if(stockSummaryState!==state||stockSummaryDay!==day){stockSummaryState=state;stockSummaryDay=day;stockSummaryCache=new Map();}
- const key=origin+'|'+part.id+'|'+(previewDate||'');
- if(stockSummaryCache.has(key))return stockSummaryCache.get(key);
- const closed=(state.inventoryLatest||[]).filter(row=>row.origin===origin&&row.status==='closed'&&row.date<=day)
-  .sort((a,b)=>b.date.localeCompare(a.date)||String(b.closedAt||'').localeCompare(String(a.closedAt||'')))[0];
- const aliases=new Set([part.id,part.criterionId].filter(Boolean));
- for(const row of state.inventoryCriteria||[])if(row.productionPartId===part.id&&window.SKSpareCatalog.equipment(row)===origin.toLowerCase())aliases.add(row.id);
- const opening=closed?.rows?.find(row=>(row.aliases||[row.partId]).some(id=>aliases.has(id)));
- for(const id of opening?.aliases||[])aliases.add(id);
- const rows=new Map([...incomeMovements({...state,pending:[]}),...(state.consumptions||[])].map(row=>[row.id,row]));
- const pendingIds=new Set();
- for(const row of state.pending||[])if(!row.syncRejected&&!rows.has(row.id)){rows.set(row.id,row);pendingIds.add(row.id);}
- const initial=initialFor(part,origin);
- const fromDate=opening?'':previewDate||(initial?.openingFromDate&&initial.fechaISO<=day?initial.fechaISO:'');
- const result={closed,fromDate,opening:opening?.physical,incomes:0,consumptions:0,adjustments:0,outgoings:0,pending:0};
- for(const row of rows.values()){
-  if(row.deleted||row.origen!==origin||!aliases.has(row.partId)||!row.fechaISO||row.fechaISO>day||row.fechaISO<fromDate)continue;
-  if(closed&&(row.fechaISO<closed.date||row.fechaISO===closed.date&&!(Date.parse(row.recordedAt||row.createdAt)>Date.parse(closed.closedAt))))continue;
-  if(row.kind==='initial')continue;
-  if(['income','warehouse-return'].includes(row.kind))result.incomes+=row.cantidad;
-  else if(row.kind==='warehouse-out')result.outgoings+=row.cantidad;
-  else if(!row.kind)result.consumptions+=row.cantidad;
-  else if(row.kind==='adjustment'&&row.target!=null&&!pendingIds.has(row.id))result.adjustments+=row.cantidad;
-  if(pendingIds.has(row.id))result.pending++;
- }
- stockSummaryCache.set(key,result);return result;
-}
-const stockRegistrationDate=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'});
-function openingRegistrationDate(initial){
- if(!initial)return 'SIN REGISTRAR';
- const original=(state.incomes||[]).find(row=>row.id===initial.id)||initial;
- const stamp=Date.parse(original.recordedAt||original.createdAt);
- return Number.isFinite(stamp)?stockRegistrationDate.format(stamp):'SIN DATO';
-}
-function stockSummaryText(part,origin,value,date){
- const totals=stockPeriodSummary(part,origin),current=stockFor(part,origin),initial=initialFor(part,origin);
- const lines=[totals.closed?'PERÍODO: DESDE EL INVENTARIO DEL '+displayDate(totals.closed.date)+'.':totals.fromDate?'PERÍODO: DESDE LA APERTURA DEL '+displayDate(totals.fromDate)+'.':'PERÍODO: TODOS LOS MOVIMIENTOS · SIN INVENTARIO CERRADO.',
-  initial?'SALDO DE APERTURA REGISTRADO: '+initial.cantidad+(initial.fechaISO?' · '+displayDate(initial.fechaISO):'')+'.':'SALDO DE APERTURA: SIN REGISTRAR.',
-  'FECHA DE REGISTRO: '+openingRegistrationDate(initial)+'.',
-  'INGRESOS: '+totals.incomes+' · CONSUMOS: '+totals.consumptions+'.'+(totals.outgoings?' · SALIDAS DE BODEGA: '+totals.outgoings+'.':''),
-  'SALDO ESPERADO ACTUAL: '+current+'.'];
- const pending=(state.pending||[]).find(row=>['initial','adjustment'].includes(row.kind)&&partMatches(row,part,origin));
- if(pending)lines.push(pending.syncRejected?'CANTIDAD RECHAZADA: '+pending.cantidad+' · REQUIERE REVISIÓN.':(pending.kind==='initial'?'APERTURA GUARDADA: ':'AJUSTE ANTERIOR: ')+pending.cantidad+' · PENDIENTE DE CONFIRMACIÓN.');
- if(totals.closed)lines.push('El período actual parte del último inventario cerrado: '+totals.opening+'.');
- else if(value==='')lines.push('ESCRIBE LA CANTIDAD DE APERTURA.');
- else{
-  const opening=Number(value);
-  const period=date&&date!==initial?.fechaISO?stockPeriodSummary(part,origin,date):totals;
-  lines.push(Number.isSafeInteger(opening)&&opening>=0?'SALDO ESPERADO CON ESTA APERTURA: '+(opening+period.incomes-period.consumptions-period.outgoings)+' (VISTA PREVIA).':'INGRESA UNA CANTIDAD ENTERA DESDE CERO.');
- }
- if(totals.pending)lines.push('MOVIMIENTOS DEL PERÍODO PENDIENTES DE SINCRONIZAR: '+totals.pending+'.');
- return lines.join('\n');
-}
-function paintStockBalance({form:stockForm,panel,kind},part){
- const fields=stockForm.elements;
- const lines=stockSummaryText(part,fields.origen.value,fields.cantidad.value,kind==='initial'?parseDate(fields.fechaISO.value):'').split('\n');
- const middle=Math.ceil(lines.length/2);
- const columns=[lines.slice(0,middle),lines.slice(middle)].map(group=>{
-  const column=document.createElement('span');
-  column.textContent=group.join('\n');
-  return column;
- });
- panel.querySelector('[data-stock-balance]').replaceChildren(...columns);
-}
 function filterParts(parts,search){
  const query=norm(search).trim();
  const itemQuery=query.match(/\bitem\s*(\d+)\b/);
@@ -345,9 +274,7 @@ function paintStockView({form:stockForm,panel,kind}){
  if(!part)incomeFields.partId.value='';
  const partKey=origin+'|'+(part?.id||'');
  if(stockForm.dataset.stockPartKey&&stockForm.dataset.stockPartKey!==partKey){
-  if(kind==='initial'&&stockForm.dataset.stockPartKey!==origin+'|')incomeFields.fechaISO.value=displayDate(today());
-  incomeFields.cantidad.value='';delete stockForm.dataset.pendingStockId;delete stockForm.dataset.openingPart;delete stockForm.dataset.openingDirty;
-  delete stockForm.dataset.openingDateEdited;
+  incomeFields.cantidad.value='';
   stockStatus(stockForm,'',false,false);
  }
  stockForm.dataset.stockPartKey=partKey;
@@ -363,61 +290,6 @@ function paintStockView({form:stockForm,panel,kind}){
  const allowed=canSaveStock(kind,session?.user.role);
  panel.querySelector('[data-stock-balance]').textContent=!enabled?'El servidor debe actualizarse y sincronizarse antes de registrar movimientos.':part?'Existencia registrada: '+stockFor(part,origin):options.length?'Selecciona un repuesto para ver su existencia.':'Sin repuestos que coincidan.';
  stockForm.querySelector('button[type=submit]').disabled=saving||!enabled||!allowed||!part;
- if(kind==='initial'||kind==='adjustment'){
-  const pending=(state.pending||[]).find(row=>['initial','adjustment'].includes(row.kind)&&(part?partMatches(row,part,origin):row.id===stockForm.dataset.pendingStockId));
-  const blocked=Boolean(part&&pending&&(pending.kind==='adjustment'||pending.syncRejected));
-  incomeFields.cantidad.disabled=blocked;
-  if(kind==='initial')incomeFields.fechaISO.disabled=blocked;
-  const opening=pending||(part&&initialFor(part,origin));
-  const openingKey=[partKey,opening?.fechaISO,opening?.cantidad,opening?.correctionId].join('|');
-  if(part&&!stockForm.dataset.openingDirty&&stockForm.dataset.openingPart!==openingKey){
-   incomeFields.cantidad.value=opening?.cantidad??0;
-   if(kind==='initial'&&opening)incomeFields.fechaISO.value=displayDate(opening.fechaISO);
-   stockForm.dataset.openingPart=openingKey;
-  }
-  byId('reviewStockAdjustment').hidden=!part||!pending?.syncRejected;
-  if(pending){
-   stockForm.dataset.pendingStockId=pending.id;
-   stockForm.querySelector('button[type=submit]').disabled=saving||!enabled||!allowed||!part||blocked;
-   stockStatus(stockForm,pending.syncError||'GUARDADO EN ESTE EQUIPO · PENDIENTE DE SINCRONIZAR.',Boolean(pending.syncError),false);
-  }else if(stockForm.dataset.pendingStockId){
-   const saved=(state.incomes||[]).find(row=>row.id===stockForm.dataset.pendingStockId);
-   if(saved)stockStatus(stockForm,(saved.kind==='initial'?'SALDO DE APERTURA CONFIRMADO EN LA BASE CENTRAL: '+saved.cantidad:'EXISTENCIA CONFIRMADA EN LA BASE CENTRAL: '+saved.target)+'.',false,false);
-   delete stockForm.dataset.pendingStockId;
-  }
-  paintBalances(panel.querySelector('[data-stock-rows]'),options,origin,Array.isArray(state.incomes));
-  panel.querySelector('[data-adjustment-rows]').replaceChildren(...(state.incomes||[]).filter(row=>row.kind==='adjustment'&&row.origen===origin).reverse().map(row=>{
-   const tr=document.createElement('tr'),item=options.find(part=>part.id===row.partId||part.criterionId===row.partId);
-   for(const value of [displayDate(row.fechaISO),item?partLabel(item):row.partId,row.before,row.target,row.cantidad,row.registradoPorNombre]){
-    const td=document.createElement('td');td.textContent=value;tr.append(td);
-   }
-   return tr;
-  }));
-  if(part&&enabled)paintStockBalance({form:stockForm,panel,kind},part);
- }
-}
-function paintBalances(body,parts,origin,enabled){
- const openings=enabled?openingMovements(origin,state):[];
- body.replaceChildren(...parts.map(part=>{
-  const tr=document.createElement('tr');
-  const opening=initialFor(part,origin,state,openings);
-  const openingDate=opening?.fechaISO?displayDate(opening.fechaISO):'—';
-  const current=enabled?stockFor(part,origin)+(stockBreakdown(part,origin)?.pending?' · PENDIENTE':''):'—';
-  for(const value of [origin,openingDate,part.numero||'—',part.nombre,opening?.cantidad??'—',current]){
-   const td=document.createElement('td');td.textContent=value;tr.append(td);
-  }
-  return tr;
- }));
-}
-function paintStockRows(body,kind,rows=catalog()){
- body.replaceChildren(...incomeMovements().filter(row=>row.kind===kind&&!row.deleted).reverse().map(row=>{
-  const tr=document.createElement('tr'),item=rows.find(x=>x.id===row.partId);
-  const values=[displayDate(row.fechaISO),item?.nombre||row.partId,row.kind==='initial'?'Saldo inicial':row.origen,row.cantidad];
-  for(const value of values){
-   const td=document.createElement('td');td.textContent=value;tr.append(td);
-  }
-  return tr;
- }));
 }
 function stockStatus(stockForm,message,isError=false,global=true){
  const feedback=stockForm.querySelector('[data-stock-status]');
@@ -435,30 +307,15 @@ async function saveStock(event,{form:stockForm,kind}){
  const part=catalog().find(row=>row.id===partId.value);
  if(!part){tell('Selecciona un repuesto de la lista.',true);return;}
  if(cantidad.value===''){tell('Escribe la cantidad que deseas guardar.',true);return;}
- const date=kind==='adjustment'?today():readDate(fechaISO),quantity=Number(cantidad.value);
+ const date=readDate(fechaISO),quantity=Number(cantidad.value);
  if(!date){fechaISO.reportValidity();return;}
- if(kind==='initial'&&date>today()){tell('La fecha de apertura debe ser igual o anterior a hoy.',true);return;}
- if(!Number.isSafeInteger(quantity)||quantity<(kind==='income'?1:0)){tell('Escribe una cantidad entera válida.',true);return;}
+ if(!Number.isSafeInteger(quantity)||quantity<1){tell('Escribe una cantidad entera válida.',true);return;}
  const record={kind,origen:origen.value,partId:partId.value,fechaISO:date,cantidad:quantity,id:crypto.randomUUID(),createdAt:new Date().toISOString(),syncState:'pending'};
- if(kind==='adjustment')record.baseQuantity=stockFor(part,record.origen);
  saving=true;stockForm.inert=true;stockForm.querySelector('button[type=submit]').disabled=true;
  try{
   window.SKRecordLimits?.check(record);
   const fresh=await changeState(active.user.document,current=>{
    const pending=current.pending||[];
-   if(kind==='initial'){
-    const conflict=pending.find(row=>['initial','adjustment'].includes(row.kind)&&partMatches(row,part,record.origen,current)&&(row.syncRejected||row.kind==='adjustment'));
-    if(conflict)throw new Error('Revisa primero el registro pendiente de este repuesto.');
-    const initial=initialFor(part,record.origen,current);
-    if(initial)record.id=initial.id;
-    const queued=pending.find(row=>row.id===record.id);
-    if(queued?.createdAt)record.createdAt=queued.createdAt;
-    if(!initial||initial.fechaISO!==date||queued?.editOpeningDate||stockForm.dataset?.openingDateEdited)record.editOpeningDate=true;
-    if(record.editOpeningDate||initial?.openingFromDate)record.openingFromDate=true;
-    record.correctionId=crypto.randomUUID();
-    return {...current,pending:[...pending.filter(row=>row.id!==record.id),record]};
-   }
-   if(kind==='adjustment'&&pending.some(row=>row.kind===kind&&partMatches(row,part,record.origen,current)))throw new Error('Este repuesto ya tiene un ajuste pendiente. Revisa su estado antes de guardar otro.');
    return {...current,pending:[...pending,record]};
   });
   if(session!==active)return;
@@ -467,10 +324,6 @@ async function saveStock(event,{form:stockForm,kind}){
   partId.value='';stockForm.elements.search.value='';
   stockForm.querySelector('.partOptions').hidden=true;
   stockForm.dataset.stockPartKey=record.origen+'|';
-  if(kind!=='income')stockForm.dataset.pendingStockId=record.id;
-  delete stockForm.dataset.openingPart;
-  delete stockForm.dataset.openingDirty;
-  delete stockForm.dataset.openingDateEdited;
   fechaISO.value=displayDate(today());
   tell('GUARDADO EN ESTE EQUIPO · PENDIENTE DE SINCRONIZAR.');
   scheduleSync(300);
@@ -492,35 +345,7 @@ for(const view of stockViews){
   if(!picker.hidden&&!search.closest('.productionField').contains(event.target))close();
  },true);
  view.form.addEventListener('submit',event=>saveStock(event,view));
- if(view.kind==='initial')view.form.elements.fechaISO.addEventListener('input',()=>{
-  view.form.dataset.openingDirty='true';
-  view.form.dataset.openingDateEdited='true';
-  const part=catalog().find(row=>row.id===partId.value);
-  if(part&&Array.isArray(state.incomes))paintStockBalance(view,part);
- });
- if(['initial','adjustment'].includes(view.kind))view.form.elements.cantidad.addEventListener('input',()=>{
-  if(view.form.dataset)view.form.dataset.openingDirty='true';
-  const part=catalog().find(row=>row.id===partId.value);
-  if(part&&Array.isArray(state.incomes))paintStockBalance(view,part);
- });
 }
-byId('reviewStockAdjustment').onclick=async()=>{
- const active=session,fields=stockEditForm.elements;
- if(!active||active.user.role!=='admin'||saving)return;
- const part=catalog().find(row=>row.id===fields.partId.value);
- const pending=(state.pending||[]).find(row=>['initial','adjustment'].includes(row.kind)&&(row.partId===part?.id||row.partId===part?.criterionId)&&row.origen===fields.origen.value&&row.syncRejected);
- if(!pending||!confirm('Este ajuste fue rechazado por la base central. ¿Retirarlo de este equipo para revisar y guardar una nueva cantidad?'))return;
- try{
-  if(sync.promise)await sync.promise;
-  if(session!==active)return;
-  const fresh=await changeState(active.user.document,current=>{
-   const found=(current.pending||[]).find(row=>row.id===pending.id);
-   if(!found?.syncRejected||!window.SKProductionSync.samePendingRow(found,pending))throw new Error('El ajuste cambió. Revisa la lista actualizada.');
-   return {...current,pending:current.pending.filter(row=>row.id!==pending.id)};
-  });
-  if(session===active){state=fresh;delete stockEditForm.dataset.pendingStockId;fields.cantidad.value=pending.cantidad;paint();stockStatus(stockEditForm,'Revisa la existencia sincronizada y pulsa GUARDAR para registrar la cantidad corregida.');}
- }catch(error){if(session===active)stockStatus(stockEditForm,error.message,true);}
-};
 const partLabel=row=>[row.numero,row.nombre].filter(Boolean).join(' · ');
 function appendPartApplication(node,part){
  const value=part?.spareApplication||part?.application||part?.ubicacionAplicacion;
@@ -752,7 +577,60 @@ function paint(){
   else paintConsumptionReport();
  }
 }
+// Revisión de registros pendientes.
+function inventoryPendingRecords(snapshot=state){
+ const movements=(snapshot.pending||[]).filter(row=>['initial','adjustment'].includes(row.kind)).map(row=>({type:'movement',row,rejected:row.syncRejected,error:row.syncError||''}));
+ const counts=(snapshot.countQueue||[]).map(row=>({type:'count',row:{...(snapshot.inventoryCounts||[]).find(count=>count.id===row.id),...row},request:row,rejected:Boolean(snapshot.countSyncError),error:snapshot.countSyncError||''}));
+ const queued=new Set(counts.map(entry=>entry.row.id));
+ const drafts=(snapshot.inventoryCounts||[]).filter(row=>row.status!=='closed'&&!queued.has(row.id)).map(row=>({type:'draft',row,rejected:false,error:({draft:'BORRADOR SINCRONIZADO',submitted:'PENDIENTE DE REVISIÓN',returned:'DEVUELTO PARA CORRECCIÓN'})[row.status]||'REQUIERE REVISIÓN'}));
+ return [...movements,...counts,...drafts];
+}
+function discardInventoryPending(current,entry){
+ if(entry.type==='movement'){
+  const found=(current.pending||[]).find(row=>row.id===entry.row.id);
+  if(!found?.syncRejected||!window.SKProductionSync.samePendingRow(found,entry.row))throw new Error('El registro cambió. Revisa los pendientes.');
+  return {...current,pending:current.pending.filter(row=>row.id!==found.id)};
+ }
+ const found=(current.countQueue||[]).find(row=>row.id===entry.row.id);
+ if(!current.countSyncError||JSON.stringify(found)!==JSON.stringify(entry.request))throw new Error('El conteo cambió. Revisa los pendientes.');
+ return {...current,countQueue:current.countQueue.filter(row=>row.id!==found.id),countSyncError:''};
+}
+function paintInventoryPending(){
+ const box=byId('inventoryPendingReview'),entries=inventoryPendingRecords();
+ box.hidden=!entries.length;
+ byId('inventoryPendingSummary').textContent='INVENTARIOS POR REVISAR ('+entries.length+')';
+ byId('inventoryPendingRows').replaceChildren(...entries.map(entry=>{
+  const row=entry.row,count=entry.type!=='movement',part=catalog().find(item=>item.id===row.partId||item.criterionId===row.partId);
+  const values=[count?'Conteo':row.kind==='initial'?'Saldo de apertura':'Ajuste',row.origen||row.origin||'—',displayDate(row.fechaISO||row.date),part?partLabel(part):row.partId||row.id,count?(row.values?.length||0)+' elementos':row.cantidad,entry.error||'PENDIENTE DE CONFIRMACIÓN'];
+  const tr=document.createElement('tr');
+  for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td)}
+  const actions=document.createElement('td');
+  if(entry.rejected&&session?.user.role==='admin'){
+   const button=document.createElement('button');button.type='button';button.textContent='DESCARTAR';
+   button.onclick=async()=>{
+    const active=session;
+    if(!active||!confirm('¿Descartar este registro rechazado del equipo? Revisa o exporta sus datos antes de continuar.'))return;
+    button.disabled=true;
+    try{
+     if(sync.promise)await sync.promise;
+     if(session!==active)return;
+     const fresh=await changeState(active.user.document,current=>discardInventoryPending(current,entry));
+     if(session===active){state=fresh;paint();}
+    }catch(error){if(session===active){status(error.message);paintSync();}}
+   };
+   actions.append(button);
+  }
+  tr.append(actions);return tr;
+ }));
+}
+byId('exportInventoryPending').onclick=()=>{
+ const entries=inventoryPendingRecords();if(!entries.length)return;
+ const data={exportedAt:new Date().toISOString(),document:session?.user.document,pending:entries.filter(entry=>entry.type==='movement').map(entry=>entry.row),countQueue:entries.filter(entry=>entry.type==='count').map(entry=>entry.request),inventoryCounts:state.inventoryCounts||[]};
+ const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
+ const link=document.createElement('a');link.href=url;link.download='Inventarios_pendientes_'+today()+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+};
 function paintSync(){
+ paintInventoryPending();
  const summary=window.SKProductionSync.pendingSummary(state),count=summary.total,badge=byId('pendingBadge'),button=byId('sync');
  const complete=Boolean(state.lastSyncAt)&&!count;
  const label=syncing?'Sincronizando':'Sincronizar';
@@ -822,8 +700,6 @@ async function performSync(){
    if(session===active){
     state=fresh;
     if(Array.isArray(result.productionRoles)){session.user.roles=result.productionRoles;try{localStorage.setItem(sessionKey,JSON.stringify(session));}catch(_){}}
-    if(result.inventoryResult?.count?.status==='closed'&&countSelection===result.inventoryResult.count.id){countReport=result.inventoryResult.count;countSelection='';countValues=new Map();}
-    if(!countDirty&&!countSaving&&countSelection){const selected=selectedCount();countValues=new Map((selected?.values||[]).map(row=>[row.partId,row.physical]));countEditRevision=selected?.revision||'';if(!selected)countSelection='';}
     syncFailed=Boolean(fresh.pending.length||fresh.countQueue.length||fresh.incomeChanges.length);
     if(!syncFailed)sessionPolicy.synced(active.token);
     syncError=fresh.pending.find(row=>row.syncError)?.syncError||fresh.incomeChanges.find(row=>row.syncError)?.syncError||fresh.countSyncError||'';
@@ -856,8 +732,7 @@ window.addEventListener('focus',resumeSync);window.addEventListener('pageshow',r
 document.addEventListener('visibilitychange',resumeSync);
 setInterval(()=>{if(!document.hidden&&!sync.promise)scheduleSync(0);},300000);
 function showConsumptionView(button){
- if(countSaving||button?.hidden)return;
- if(button!==byId('showPhysicalCount')&&!byId('physicalCount').hidden&&countDirty&&!confirm('El conteo tiene cambios sin guardar. ¿Salir del inventario físico?'))return;
+ if(button?.hidden)return;
  mechanicMenu.hidden=Boolean(button);
  for(const option of mechanicButtons){
   const selected=option===button;
@@ -869,7 +744,7 @@ function showConsumptionView(button){
  const stockView=stockViews.find(view=>view.button===button);
  if(stockView)paintStockView(stockView);
  if(button===byId('showStockLookup'))paintStockLookup();
- if(button===byId('showPhysicalCount'))paintCount();
+ if(button===byId('showCountHistory'))paintCount();
  if(button===byId('showConsumptionQueries'))showQueryType();
  window.SKProductionWarehouse?.paintNavigation?.();
  if(button)title.focus();
@@ -1016,148 +891,31 @@ function productionReportContext(){return {state,today:today(),catalog,incomeMov
 function paintConsumptionReport(){
  window.SKConsumptionReports.render(productionReportContext());
 }
-const countForm=byId('countForm'),countFields=countForm.elements;
 const countHeaders=['FECHA DE INVENTARIO','INVENTARIO','REPUESTO','SALDO DE APERTURA','INGRESOS','CONSUMOS','SALIDAS BODEGA','SALDO ESPERADO','EXISTENCIA FÍSICA','DIFERENCIA','SALDO DE CIERRE'];
 const countStatus=message=>{byId('countStatus').textContent=message};
-let countSelection='',countValues=new Map(),countReport=null,countDirty=false,countAccount='',countSaving=false,countEditRevision='';
-const canCount=()=>['admin','assistant'].includes(session?.user.role);
-function countRecords(){
- const records=new Map((state.inventoryCounts||[]).map(row=>[row.id,row]));
- for(const row of state.countQueue||[])if(['save','submit'].includes(row.action))
-  records.set(row.id,{...row,owner:session?.user.document,status:'draft'});
- return [...records.values()];
-}
-const selectedCount=()=>countRecords().find(row=>row.id===countSelection);
-function selectCount(id){
- countSelection=id;
- const selected=selectedCount();
- countValues=new Map((selected?.values||[]).map(row=>[row.partId,row.physical]));
- countDirty=false;countEditRevision=selected?.revision||'';
- if(selected){countFields.origin.value=selected.origin;countFields.date.value=displayDate(selected.date);}
- paintCount();
-}
+let countReport=null,countAccount='';
 function countReportRows(report){
  return report.rows.map(row=>[displayDate(report.date),report.origin,row.name,row.opening,row.incomes,row.consumptions,row.outgoings||0,row.expected,row.physical,row.difference,row.physical]);
 }
 const legacyCountNote=report=>report?.rows.some(row=>row.adjustments==null)?'CIERRE ANTERIOR: sus ingresos y consumos pueden incluir ajustes. Se conservan las cifras aprobadas.':'';
 const countAdjustmentNote=report=>legacyCountNote(report)||'INGRESOS y CONSUMOS muestran únicamente movimientos reales.';
 function paintCount(){
- if(byId('physicalCount').hidden)return;
- const enabled=Array.isArray(state.inventoryCounts),records=countRecords(),selected=selectedCount();
- const queued=(state.countQueue||[]).find(row=>row.id===countSelection);
- const review=selected?.status==='submitted',admin=session?.user.role==='admin';
- const editable=enabled&&!countSaving&&!countReport&&!review&&queued?.action!=='submit'&&(!selected||selected.owner===session?.user.document);
- countFields.record.replaceChildren(new Option('NUEVO CONTEO',''),...records.map(row=>new Option(
-  [row.origin,displayDate(row.date),({draft:'BORRADOR',submitted:'PENDIENTE DE APROBACIÓN',returned:'DEVUELTO'})[row.status],row.countedBy].filter(Boolean).join(' · '),row.id)));
- countFields.record.value=countSelection;
- countFields.record.disabled=countSaving;
- countFields.origin.disabled=countSaving||Boolean(selected)||Boolean(countValues.size);
- countFields.date.disabled=countSaving||Boolean(selected)||Boolean(countValues.size)||review;
- countForm.querySelector('[type=submit]').disabled=!editable||!countDirty||![...countValues.values()].some(value=>value!==null);
- byId('submitCount').disabled=!editable;
- byId('approveCount').hidden=byId('returnCount').hidden=!(admin&&review);
- byId('approveCount').disabled=byId('returnCount').disabled=Boolean(queued);
- byId('discardCount').hidden=!queued||!state.countSyncError;
- if(!enabled)countStatus('Sincroniza después de actualizar Apps Script para habilitar el inventario físico.');
- else if(state.countSyncError)countStatus(state.countSyncError);
- else if(countSaving)countStatus('GUARDANDO BORRADOR EN ESTE DISPOSITIVO…');
- else if(countDirty)countStatus('CAMBIOS SIN GUARDAR · Pulsa GUARDAR BORRADOR.');
- else if(queued)countStatus('PENDIENTE DE SINCRONIZAR');
- else if(countReport){
-  const late=[...(state.incomes||[]),...(state.consumptions||[])].some(row=>!['initial','adjustment'].includes(row.kind)&&!row.deleted&&row.origen===countReport.origin&&row.fechaISO<=countReport.date&&row.createdAt>countReport.closedAt&&(row.fechaISO<countReport.date||(row.recordedAt||row.createdAt)<=countReport.closedAt));
-  countStatus('CIERRE APROBADO POR '+countReport.approvedBy+(late?' · Hay movimientos del período recibidos después del cierre. Revísalos en Consultas.':''));
- }
- else if(review)countStatus('PENDIENTE DE APROBACIÓN');
- else if(selected?.status==='returned')countStatus('DEVUELTO PARA CORRECCIÓN · '+selected.note);
- else if(selected)countStatus('BORRADOR SINCRONIZADO');
- else countStatus('');
- const table=byId('countTable'),origin=countFields.origin.value,date=readDate(countFields.date);
- const reportRows=countReport?countReportRows(countReport):null;
+ if(byId('countHistoryPanel').hidden)return;
+ const table=byId('countTable');
  table.caption.textContent=legacyCountNote(countReport);
  table.caption.hidden=!table.caption.textContent;
- const headers=reportRows?countHeaders:countHeaders.slice(2,10);
  const header=document.createElement('tr');
- for(const title of headers){const th=document.createElement('th');th.scope='col';th.textContent=title;header.append(th)}
+ for(const title of countHeaders){const th=document.createElement('th');th.scope='col';th.textContent=title;header.append(th)}
  table.tHead.replaceChildren(header);
- const parts=window.SKSpareCatalog.filter(catalog(),origin.replace(/\d+$/,''),origin);
- const totals=reportRows?null:countTotals(origin,date,parts);
- const rows=reportRows||filterParts(parts,countFields.search.value).map(part=>{
-  const total=totals.get(part.id),expected=total.opening+total.incomes-total.consumptions-(total.outgoings||0);
-  const amount=countValues.get(part.id),input=document.createElement('input');
-  input.type='number';input.min='0';input.step='1';input.inputMode='numeric';input.disabled=!editable;
-  input.value=amount??'';input.setAttribute('aria-label','Existencia física de '+partLabel(part));
-  const difference=document.createElement('span');
-  difference.textContent=amount==null?'—':amount-expected;
-  input.oninput=()=>{
-   countValues.set(part.id,input.value===''?null:input.valueAsNumber);
-   countDirty=true;
-   countForm.querySelector('[type=submit]').disabled=![...countValues.values()].some(value=>value!==null);
-   countFields.origin.disabled=true;countFields.date.disabled=true;
-   countStatus('CAMBIOS SIN GUARDAR · Pulsa GUARDAR BORRADOR.');
-   difference.textContent=input.value===''||!input.validity.valid?'—':input.valueAsNumber-expected;
-  };
-  const name=document.createElement('span');name.textContent=partLabel(part);
-  name.insertAdjacentHTML('beforeend',window.SKSpareGroups.aliasLine(part,countFields.search.value));
-  return [name,total.opening,total.incomes,total.consumptions,total.outgoings||0,expected,input,difference];
- });
- table.tBodies[0].replaceChildren(...rows.map(values=>{
+ table.tBodies[0].replaceChildren(...(countReport?countReportRows(countReport):[]).map(values=>{
   const tr=document.createElement('tr');
-  for(const value of values){const td=document.createElement('td');if(value instanceof Node)td.append(value);else td.textContent=value;tr.append(td)}
+  for(const value of values){const td=document.createElement('td');td.textContent=value;tr.append(td)}
   return tr;
  }));
  byId('countExcel').disabled=byId('countPdf').disabled=!countReport;
+ if(countReport)countStatus('CIERRE APROBADO POR '+countReport.approvedBy);
 }
-async function queueCount(action,note){
- const active=session,selected=selectedCount();
- if(!active||countSaving||!canCount()||!Array.isArray(state.inventoryCounts)||countReport)return;
- const revision=crypto.randomUUID(),id=selected?.id||crypto.randomUUID();
- let request={id,action,revision:selected?.revision,note};
- if(action==='save'||action==='submit'){
-  const date=readDate(countFields.date),origin=countFields.origin.value;
-  if(!date||date>today()){countStatus('Ingresa una fecha de inventario válida, hasta hoy.');return}
-  const values=[...countValues].filter(([,value])=>value!==null).map(([partId,physical])=>({partId,physical}));
-  if(!values.length||(action==='save'&&!countDirty))return;
-  if(values.some(row=>!Number.isSafeInteger(row.physical)||row.physical<0)){countStatus('Registra cantidades enteras de cero en adelante.');return}
-  if(action==='submit'&&window.SKSpareCatalog.filter(catalog(),origin.replace(/\d+$/,''),origin).some(part=>!values.some(row=>row.partId===part.id))){
-   countStatus('Completa todos los repuestos antes de solicitar autorización.');return;
-  }
-  request={id,action,revision,origin,date,values,baseRevision:selected?.baseRevision??selected?.revision??''};
- }else if(!navigator.onLine){countStatus('Conéctate para aprobar o devolver el inventario.');return;}
- if(countDirty&&selected&&countEditRevision!==selected.revision){countStatus('El conteo cambió durante la sincronización. Guarda tus cantidades aparte y vuelve a seleccionar el registro antes de editarlo.');return;}
- countSaving=true;paintCount();
- try{
-  const fresh=await changeState(active.user.document,current=>({...current,countSyncError:'',countQueue:[...(current.countQueue||[]).filter(row=>row.id!==id),request]}));
-  if(session!==active)return;
-  state=fresh;countDirty=false;
-  if(action==='save'||action==='submit'){
-   countFields.search.value='';countFields.date.value=displayDate(today());selectCount('');
-  }else{countSelection=id;countEditRevision=revision;}
-  paintSync();
- }catch(error){if(session===active){state={...state,countSyncError:error.message};countStatus(error.message)}}
- finally{countSaving=false;if(session===active)paintCount()}
- if(session===active)scheduleSync(300);
-}
-countForm.onsubmit=event=>{event.preventDefault();queueCount('save')};
-byId('submitCount').onclick=()=>queueCount('submit');
-byId('approveCount').onclick=()=>{if(confirm('¿Confirmar el cierre con las existencias físicas registradas?'))queueCount('approve')};
-byId('returnCount').onclick=()=>{const note=prompt('OBSERVACIÓN PARA CORRECCIÓN');if(note?.trim()){if(note.trim().length>150){alert('La observación admite hasta 150 caracteres.');return}queueCount('return',note)}};
-byId('discardCount').onclick=async()=>{
- const active=session,id=countSelection;
- if(countSaving||!active||!confirm('¿Descartar el cambio pendiente y recuperar la versión sincronizada?'))return;
- try{
-  const fresh=await changeState(active.user.document,current=>({...current,countSyncError:'',countQueue:(current.countQueue||[]).filter(row=>row.id!==id)}));
-  if(session===active){state=fresh;selectCount(id);paintSync();}
- }catch(error){if(session===active)countStatus(error.message)}
-};
-countFields.record.onchange=()=>{
- if(countDirty&&!confirm('Hay cambios sin guardar. ¿Cambiar de registro?')){countFields.record.value=countSelection;return;}
- countReport=null;selectCount(countFields.record.value);
-};
-for(const field of [countFields.origin,countFields.date])field.onchange=()=>{countReport=null;paintCount()};
-countFields.search.oninput=()=>paintCount();
-countFields.date.oninput=()=>countFields.date.setCustomValidity('');
 async function loadCountHistory(id){
- if(countSaving)return;
  const active=session;
  if(!active||!canSync())return;
  try{
@@ -1166,15 +924,9 @@ async function loadCountHistory(id){
   if(!result.inventoryResult||result.inventoryResult.error)throw new Error(result.inventoryResult?.error||'Actualiza Apps Script para consultar los cierres.');
   const {history,report}=result.inventoryResult,picker=byId('countHistory');
   picker.replaceChildren(new Option('Selecciona un cierre',''),...history.sort((a,b)=>b.date.localeCompare(a.date)).map(row=>new Option(row.origin+' · '+displayDate(row.date),row.id)));
-  picker.disabled=false;picker.value=id||'';countReport=report;paintCount();
+  picker.disabled=false;picker.value=id||'';countReport=report;countStatus(history.length?'Selecciona un cierre.':'No hay inventarios cerrados.');paintCount();
  }catch(error){if(session===active)countStatus(error.message)}
 }
-byId('newPhysicalCount').onclick=()=>{
- if(countSaving)return;
- if(countDirty&&!confirm('Hay cambios sin guardar. ¿Iniciar un nuevo conteo?'))return;
- countReport=null;countFields.date.value=displayDate(today());countFields.search.value='';
- byId('countHistory').value='';selectCount('');
-};
 byId('loadCountHistory').onclick=()=>loadCountHistory();
 byId('countHistory').onchange=()=>loadCountHistory(byId('countHistory').value);
 byId('countExcel').onclick=()=>{if(countReport)window.SKDownloadTableExcel([countHeaders,...countReportRows(countReport)],'Inventario_'+countReport.origin+'_'+countReport.date+'.xlsx')};
@@ -1218,10 +970,9 @@ async function openWorkspace({offlineAccess=!navigator.onLine}={}){
  const stored=await changeState(active.user.document);
  if(session!==active)return;
  state=stored;
- byId('showPhysicalCount').hidden=!canCount();
+ byId('showCountHistory').hidden=!['admin','assistant'].includes(session.user.role);
  if(countAccount!==session.user.document){
-  countAccount=session.user.document;countSelection='';countValues=new Map();countReport=null;countDirty=false;
-  countFields.date.value=displayDate(today());countFields.search.value='';
+  countAccount=session.user.document;countReport=null;countStatus('');
   byId('countHistory').replaceChildren(new Option('Selecciona un cierre',''));
   byId('countHistory').disabled=true;
  }
@@ -1229,12 +980,8 @@ async function openWorkspace({offlineAccess=!navigator.onLine}={}){
  byId('access').hidden=true;byId('productionHeader').hidden=false;byId('workspace').hidden=offlineAccess;byId('productionSync').hidden=offlineAccess;byId('offlineEntry').hidden=true;syncFailed=false;
  byId('operatorName').textContent=session.user.name;
  byId('operatorRole').textContent=(session.user.roles||[session.user.role]).map(role=>roleLabels[role]||role).join(' · ');
- byId('showStockEdit').hidden=session.user.role!=='admin';
  for(const view of stockViews){
   view.form.elements.fechaISO.value=displayDate(today());
-  delete view.form.dataset.openingPart;
-  delete view.form.dataset.openingDirty;
-  delete view.form.dataset.openingDateEdited;
  }
  fields.fechaISO.value=displayDate(today());manualShift=false;refreshShift();showConsumptionView();paint();
  await window.SKProductionWarehouse?.open?.();
@@ -1313,18 +1060,15 @@ submitAccess('activate',async values=>{
 });
 byId('logout').onclick=()=>closeSession(false);
 function closeSession(forced,message=''){
- if(!forced&&countSaving)return;
- if(!forced&&countDirty&&!confirm('El conteo tiene cambios sin guardar. ¿Cerrar la sesión?'))return;
  if(!forced)sessionPolicy.signedOut?.();
  window.SKProductionWarehouse?.close?.();
- countAccount='';countSelection='';countValues=new Map();countReport=null;countDirty=false;countEditRevision='';
+ countAccount='';countReport=null;
  fields.responsableId.value='';personSearch.value='';responsibleOptions.hidden=true;
  placeInstallControls(byId('installBeforeLogin'));
  try{if(JSON.parse(localStorage.getItem(sessionKey)||'null')?.token===session?.token)localStorage.removeItem(sessionKey);}catch{localStorage.removeItem(sessionKey);}
  session=null;state={};draft=[];fields.assetId.value='';closeParts();closeMachine();
  byId('offlineEntry').hidden=true;byId('workspace').hidden=true;byId('productionHeader').hidden=true;byId('productionSync').hidden=true;byId('access').hidden=false;status('Sesión cerrada.');byId('accessStatus').textContent=message;
 }
-window.addEventListener('beforeunload',event=>{if(countDirty||countSaving){event.preventDefault();event.returnValue='';}});
 byId('sync').onclick=()=>{retryAfter=0;sync();};
 for(const radio of fields.tipoEquipo)radio.onchange=()=>{
  byId('machineSearch').value='';
@@ -1404,8 +1148,7 @@ const workerRegistration=navigator.serviceWorker?.register('sw.js',{updateViaCac
 
 byId('updateProduction').onclick=async event=>{
  const button=event.currentTarget;
- if(saving||syncing||countSaving)return status('Espera a que termine el guardado o la sincronización.');
- if(countDirty)return status('Guarda el borrador de inventario antes de actualizar.');
+ if(saving||syncing)return status('Espera a que termine el guardado o la sincronización.');
  if(draft.length)return status('Guarda o quita los repuestos seleccionados antes de actualizar.');
  button.disabled=true;
  button.setAttribute('aria-busy','true');
@@ -1417,7 +1160,7 @@ byId('updateProduction').onclick=async event=>{
   if(!response.ok)throw new Error('No se pudo abrir Producción.');
   const registration=await workerRegistration;
   await registration?.update();
-  if(saving||syncing||draft.length||countDirty||countSaving){
+  if(saving||syncing||draft.length){
    status('Versión comprobada. Termina el registro y vuelve a pulsar Actualizar app.');
    return;
   }

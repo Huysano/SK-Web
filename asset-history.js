@@ -13,7 +13,7 @@ function createAssetHistory(){
  const isLost=asset=>!!asset&&!retired(asset)&&[asset.descripcionNovedad,asset.estado,asset.ubicacion].some(isLossNotice);
  const lossFields=()=>({estado:'Extraviado',ubicacion:'Extraviado',disponibleEntrega:'No'});
  const recoveryTitle='Ingreso a bodega · Recuperado tras extravío';
- // El ingreso es la única fuente de la recuperación, también en la cola sin conexión.
+ // Recuperación mediante ingreso.
  function recover(asset,row){
   if(!isLost(asset))throw new Error('El extravío ya no está vigente. Sincroniza y revisa la ficha del activo.');
   const at=millis(row.createdAt);
@@ -48,7 +48,7 @@ function createAssetHistory(){
  }
  function person(lookup,id,document,name,area='',cargo=''){
   document=text(document);name=text(name);
-  // Older manual novelties snapshot the option label as "document - name".
+  // Compatibilidad de responsables anteriores.
   const match=name.match(/^([\d. -]+?)\s+-\s+(.+)$/);
   if(match){document=document||match[1].trim();name=match[2].trim();}
   const found=lookup(id,document);
@@ -125,8 +125,8 @@ function createAssetHistory(){
   if(key==='estado'&&isLossNotice(a)&&isLossNotice(b))return true;
   return JSON.stringify(a)===JSON.stringify(b);
  }
- // Solo repone los campos afectados que no tienen otro cambio vigente posterior.
- // Los registros antiguos se reconstruyen con los valores documentados del historial.
+ // Conservar cambios posteriores.
+ // Compatibilidad del historial.
  function restoreNovelty(asset,row,data={}){
   if(row.historyOnly)return {...asset};
   const complete={...data,novelties:(data.novelties||[]).map(item=>({...item,deleted:false}))};
@@ -147,7 +147,7 @@ function createAssetHistory(){
     sameField(key,result[key],entry.patch[key]));
    if(laterValue&&!(storedTarget&&metadata.includes(key)))continue;
    const expected=row.assetAfter&&Object.prototype.hasOwnProperty.call(row.assetAfter,key)?row.assetAfter[key]:values[key];
-   // Current metadata may still be the original snapshot in records created by older clients.
+   // Compatibilidad de metadatos anteriores.
    if(!sameField(key,result[key],expected))continue;
    let value=before?before[key]:undefined;
    if(!before){
@@ -173,7 +173,7 @@ function createAssetHistory(){
   result.disponibleEntrega=operationStatus(result);
   return result;
  }
- // La fecha de captura/sincronización nunca decide qué novedad ocupa la ficha.
+ // Orden por fecha de la novedad.
  function applyDatedNovelty(asset,row){
   const day=text(row.fechaNovedad),time=text(row.horaNovedad),priorDay=text(asset.fechaNovedad);
   if(row.historyOnly||!day||day<priorDay||(day===priorDay&&time<=text(asset.horaNovedad||'00:00').slice(0,5)))return null;
@@ -197,16 +197,16 @@ function createAssetHistory(){
   }
   if(processed.size)asset={...asset,pendingNoveltyActions:[...processed]};
   const events=timeline(data,asset.id);
-  // Las novedades fechadas confirmadas ya se aplicaron a la ficha en el servidor.
+  // Novedades confirmadas.
   const lost=isLost(asset);
   const active=events.filter(e=>!e.reversed&&!e.raw.datedNovelty&&!e.raw.historyOnly&&!(lost&&e.pending&&e.raw.syncError));
   let latest=active[0],result={...asset};
-  // A previously displayed source event is not an independent manual snapshot.
-  // This also lets a reversal fall back to the preceding valid event after an owner saved the form.
+  // Prioridad del movimiento original.
+
   const linkedSnapshot=!asset.currentNoveltyId&&events.some(e=>!e.raw.datedNovelty&&!e.raw.historyOnly&&e.date===asset.fechaNovedad&&e.time===asset.horaNovedad&&norm(e.title)===norm(asset.descripcionNovedad));
   const snapshotTime=!linkedSnapshot&&asset.fechaNovedad?millis(eventTime(asset)):0;
   const coversSnapshot=epoch=>asset.currentNoveltyId?Math.floor(epoch/60000)>Math.floor(snapshotTime/60000):epoch>=snapshotTime;
-  // Una novedad manual tiene precisión de minutos, un ingreso puede ocurrir segundos después.
+  // Precisión de fechas y horas.
   const immediateIncome=latest?.kind==='income'&&lost&&latest.epoch>snapshotTime;
   if(latest&&latest.epoch&&(coversSnapshot(latest.epoch)||immediateIncome)){
    Object.assign(result,{fechaNovedad:latest.date,horaNovedad:latest.time,descripcionNovedad:latest.title,documentoResponsable:latest.responsible.document,nombreResponsable:latest.responsible.name,documentoBodeguero:latest.warehouse.document,nombreBodeguero:latest.warehouse.name});
@@ -217,7 +217,7 @@ function createAssetHistory(){
     else if(norm(latest.raw.incomeType)==='reparacion')result.estado='En reparación';
    }
    if(asset.currentNoveltyId)delete result.currentNoveltyId;
-   // Keep the stored physical state: an assignment by itself does not certify operability.
+   // Conservar el estado operativo.
   }
   if(!latest&&linkedSnapshot)Object.assign(result,{fechaNovedad:'',horaNovedad:'',descripcionNovedad:'',documentoResponsable:'',nombreResponsable:'',documentoBodeguero:'',nombreBodeguero:''});
   const movement=active.find(e=>e.kind!=='novelty');
@@ -227,13 +227,13 @@ function createAssetHistory(){
    if(movement.kind==='assignment'&&!retired(asset)&&!backInWarehouse){assigned={...movement.responsible,area:assignmentArea(movement.raw,movement.responsible)};result.asignadaId=assigned.id;result.areaAsignada=assigned.area||asset.areaAsignada||'';}
    else if(['income','return','mineExit','transfer'].includes(movement.kind)||retired(asset)||backInWarehouse){assigned={id:'',document:'',name:'',area:'',cargo:''};result.asignadaId='';result.areaAsignada='';}
   }
-  // La asignación explícita de una novedad prevalece hasta el siguiente movimiento.
-  // Se deriva del historial también cuando un auxiliar sincroniza con un servidor anterior.
+  // Prioridad de la asignación vigente.
+
   const areaEvent=active.find(event=>['assignment','income','return','mineExit','transfer'].includes(event.kind)||(event.kind==='novelty'&&text(event.raw.areaAsignada)));
   if(areaEvent?.kind==='novelty'&&coversSnapshot(areaEvent.epoch)&&!retired(result)){
    result.areaAsignada=text(areaEvent.raw.areaAsignada);
   }
-  // Guardar una edición de la ficha no debe recuperar después un área histórica.
+  // Conservar el área vigente.
   const areaRevision=asset.areaAsignadaRevision;
   if(areaRevision&&millis(areaRevision.at)>0&&millis(areaRevision.at)>=(areaEvent?.epoch||0)&&!retired(result))result.areaAsignada=text(areaRevision.value);
   if(asset.currentNoveltyId&&(!latest||!coversSnapshot(latest.epoch)))
@@ -245,9 +245,9 @@ function createAssetHistory(){
    if(updated){result=updated;latest=entry;}
   }
   if(isRetiredState(result.estado))result.ubicacion='Desechado/a';
-  // Un activo ya asignado está fuera de bodega aunque conserve su estado operativo.
+  // Disponibilidad por ubicación.
   result.disponibleEntrega=assigned?.id?'No':operationStatus(result);
-  // Fichas antiguas pueden conservar el estado de inspección o carecer del vínculo a la novedad.
+  // Compatibilidad de fichas anteriores.
   const lastReport=events.find(e=>!e.reversed&&!e.raw.historyOnly);
   const profileTime=millis(eventTime(result));
   if(lastReport?.kind==='novelty'&&isLossNotice(lastReport.title)&&!retired(result)&&
@@ -260,7 +260,7 @@ function createAssetHistory(){
   return {asset:result,events,latest,assigned};
  }
  function available(asset,data,{allowNonOperational=false}={}){const current=project(asset,data).asset;return !current.deleted&&!retired(current)&&!isLost(current)&&norm(current.ubicacion)==='bodega de superficie'&&(allowNonOperational||operationStatus(current)==='Sí');}
- // Prepara una consulta de varios activos sobre una misma lectura, incluidas novedades pendientes o eliminadas.
+ // Consulta de activos.
  function batchProjector(data={}){
   const byId=new Map(),byDocument=new Map();
   for(const person of data.personal||[]){
@@ -281,7 +281,7 @@ function createAssetHistory(){
   const empty={lookupPerson};
   return asset=>project(asset,asset.id?(byAsset.get(text(asset.id))||empty):data);
  }
- // Las fichas antiguas pueden no reflejar la última novedad. No enviar a Plaza el historial administrativo.
+ // Proyección del historial.
  function lossProfiles(data,assets){
   if(!assets.length)return assets;
   const ids=new Set();

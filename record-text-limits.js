@@ -15,7 +15,7 @@ function createRecordTextLimits(){
  }
  function error(message){throw new Error(message)}
  function check(record,previous,options={}){
-  // El tamaño se mide por registro. Cada fila de una importación tiene su propio presupuesto.
+  // Límite por registro.
   const budget=options.budget||65536;
   let cost=0,oldCost;
   function size(value){

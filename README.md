@@ -31,7 +31,7 @@ La [aplicación DESMIN](https://controlesmineras.github.io/SK-Web/desmin/) abre 
 2. Actualizar SK Admin y Plaza Blending con el engranaje, sin borrar datos. Sincronizar Plaza. El botón DESMIN verifica que el servicio ya admita este destino.
 3. Ingresar con el administrador principal o generar un enlace desde SK Admin → Usuarios de DESMIN. Los roles son Bodeguero/a, Auxiliar y Administrador. La primera descarga requiere internet.
 4. Para enviar elementos, usar Plaza Blending → Hacer registros → Traslado a bodegas → DESMIN. Confirmar en Plaza y sincronizar DESMIN. Revisar Consultar movimientos → Ingresos → Desde Plaza B. No registrar un segundo ingreso manual.
-5. Si existía inventario antes del primer traslado, registrar únicamente ese saldo de apertura con el administrador. No incluir los envíos que ya estén registrados en Plaza. Las entregas comunes a empleados de la empresa DESMIN no alimentan esta bodega.
+5. Para registrar o corregir existencias, el administrador usa SK Web → Hacer registros → Inventario de bodega → DESMIN. Las entregas comunes a empleados de DESMIN no alimentan esta bodega.
 6. Para devolver elementos confirmados, usar Enviar a Plaza desde DESMIN. La sincronización descuenta en DESMIN y registra el ingreso en Plaza. Conservar los pendientes hasta recibir la confirmación.
 
 ## Plaza Blending
@@ -61,13 +61,20 @@ Los clientes solicitan una copia completa mientras el servicio no anuncie `colla
 
 Validación: pruebas automatizadas con bases sintéticas, ediciones desde dos Plazas, recepción en otra Plaza/Admin, compatibilidad con revisiones antiguas, revisión monotónica, conexión fallida, reintentos sin duplicar movimientos y edición local durante un envío. No se modificaron registros de producción para estas pruebas.
 
-## Guardado offline de criterios de inventario
+## Inventarios y ajustes de saldos
 
-El formulario general guarda en IndexedDB únicamente la ficha del elemento. Los botones **PLAZA B.** y **PRODUCCIÓN**, debajo de la cabecera de criterios, abren el editor de cantidad de la bodega elegida. Si hay un criterio seleccionado, el editor lo conserva. Al seleccionar un activo fijo, la bodega muestra el total disponible calculado a partir de las fichas del dispositivo. Cada activo operativo disponible en esa bodega cuenta una vez. El total es de solo lectura. Los EPP se manejan en Plaza. El acceso anterior del auxiliar a las cantidades de Plaza se conserva.
+Los inventarios y ajustes directos se realizan únicamente con rol Administrador en SK Web.
+Plaza Blending, Producción, DESMIN, Obras Civiles y Selectivos conservan sus movimientos y consultas.
 
-Los ajustes pendientes guardan su bodega, el saldo observado y un identificador de operación. El servidor valida la revisión y conserva el movimiento y su recibo en el mismo archivo de la bodega. Una respuesta perdida se puede reintentar sin repetir el ajuste. La sincronización general de Admin incluye los saldos de Producción en la misma respuesta. Cada dispositivo conserva en IndexedDB los saldos de las dos bodegas. Después de la primera descarga, el servidor devuelve solo saldos modificados y retiros. El selector de Cantidades de Producción lista los elementos comunes que admiten cantidades desde que se crean y los repuestos del catálogo, incluso antes del primer movimiento. La opción «Ingresar saldo inicial» identifica los elementos que admiten apertura. Si la búsqueda que se trae del catálogo tiene una sola coincidencia, el editor abre esa ficha. Después de guardar un criterio, el botón PRODUCCIÓN lo abre directamente. El primer saldo queda pendiente hasta que la base central confirme el criterio y acepte el ajuste. Un registro rechazado queda disponible en los pendientes de Inicio. Los repuestos de Producción comparten el saldo de Mecánica.
+- **Hacer registros → Inventario de bodega:** elegir bodega, consultar saldos y registrar la cantidad física o una diferencia positiva o negativa. Las filas vacías no se cuentan; cero sí es un conteo.
+- **Criterios de inventario → Bodega:** ajuste individual por cantidad física o diferencia.
+- **Historial:** saldo anterior, conteo, diferencia, fecha y administrador. Los activos fijos se controlan por ficha; no admiten cantidades manuales.
+- El borrador se conserva en el equipo. Consultar saldos y confirmar el inventario requiere conexión. Si otro movimiento cambia un saldo, revisar el conteo antes de volver a guardar.
+- Los reintentos usan el mismo recibo. Un inventario se confirma completo en su bodega.
+- Un conteo completo de un inventario de repuestos genera una referencia para **Entre inventarios** en Producción. Los ajustes parciales no cierran ese período.
+- Los ajustes anteriores pendientes se conservan para revisión. Producción permite consultar y exportar aperturas, borradores y conteos anteriores.
 
-Para activar la sincronización de estos botones, actualizar `backend/apps-script/Code.gs` y publicar una nueva versión de la implementación existente de Apps Script, conservando su URL. Luego usar **Actualizar app** en Admin.
+**Activación:** actualizar `backend/apps-script/Code.gs` y publicar una nueva versión de la implementación existente, conservando la URL y las propiedades. Después, pulsar **Actualizar app** en cada aplicación. GitHub Pages no actualiza el servicio de Apps Script.
 
 ## Activos cuyo criterio no usa serial
 
@@ -138,8 +145,8 @@ No se copian inventarios ni accesos de DESMIN. Comparte Personal, criterios y la
 3. En Plaza Blending → **Hacer registros → Traslado a bodegas → Obras Civiles**, registrar la salida.
    Al sincronizar Obras Civiles, verificarla en **Consultar movimientos → Ingresos → Desde Plaza B**.
    No registrar un ingreso manual para ese mismo traslado.
-4. Usar **Enviar a Plaza** en Obras Civiles para devolver lo recibido. Para saldos de apertura,
-   registrar únicamente lo que ya existía antes de los traslados.
+4. Usar **Enviar a Plaza** en Obras Civiles para devolver lo recibido. Los inventarios y ajustes
+   se realizan en SK Web → Hacer registros → Inventario de bodega → Obras Civiles.
 
 ## Selectivos y ajustes por bodega
 
@@ -148,7 +155,7 @@ No se copian inventarios ni accesos de DESMIN. Comparte Personal, criterios y la
 1. En la implementación central de Apps Script, publicar una nueva versión de [Code.gs](backend/apps-script/Code.gs) conservando la URL y las propiedades. Actualizar SK Web Admin y Plaza Blending con el engranaje y sincronizar Plaza. Conservar los datos locales.
 2. Desde **Usuarios de Selectivos**, generar los accesos de Administrador, Auxiliar o Bodeguero/a. El primer ingreso necesita internet.
 3. En Plaza Blending, elegir **Hacer registros → Traslado a bodegas** y el destino. La sincronización de la bodega recibe el movimiento una sola vez. Para devolverlo, usar **Enviar a Plaza** en la bodega de origen.
-4. En **Criterios de inventario → Elementos comunes**, el administrador elige la bodega e ingresa el saldo final contado. Un ajuste corrige ese saldo, mientras que un traslado mueve existencias entre bodegas. Los activos fijos se cuentan por ficha y ubicación. Los EPP se gestionan en Plaza y los repuestos YT/Columna en Plaza y Producción.
+4. En **Hacer registros → Inventario de bodega**, el administrador elige la bodega y registra cantidades físicas o diferencias. Los activos fijos se cuentan por ficha y ubicación. Los EPP se gestionan en Plaza y los repuestos YT/Columna en Plaza y Producción.
 
 Al abrir DESMIN, Obras Civiles o Selectivos en Cantidades, Admin pide solo los saldos de esa bodega. Tras la primera consulta se pueden guardar cambios sin conexión. La sincronización comprueba la revisión del saldo y evita repetir ajustes. Si otro movimiento cambió la cantidad, revisar el ajuste pendiente, consultar de nuevo la bodega y confirmar el conteo antes de volver a guardar.
 
