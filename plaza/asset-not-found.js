@@ -14,6 +14,7 @@ const uuid=()=>crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`;
 const itemName=item=>clean(item?.name||item?.element||item?.nombre||item?.elemento||item?.CI_ELEMENTO);
 const flag=(item,key,legacy)=>{const value=item?.[key]??item?.[legacy];return value===true||['true','si','sí','1','yes'].includes(norm(value))};
 const isFixed=item=>flag(item,'isFixedAsset','CI_ES_A_FIJO')||flag(item,'esActivoFijo','fixedAsset');
+const recovering=asset=>!!asset&&window.SKAssetHistory?.isLost?.(asset);
 const isRepairClass=value=>/^(yt(?:\b|\d)|columnas?\b)/i.test(clean(value));
 const minePrefixes={'Providencia':'P','El Silencio':'S','Carla':'C','Alianza':'L'};
 const prefixFor=mine=>Object.entries(minePrefixes).find(([name])=>norm(name)===norm(mine))?.[1]||'';
@@ -144,7 +145,8 @@ function renderSelectedAsset(card,item,asset,originMine=''){
   ['Largo (ft)',fields.largo&&asset.largo],
   ['Fabricante',fields.fabricante&&(asset.fabricante||asset.marcaComercial)],
   ['Destinado a',asset.areaAsignada],
-  ['Mina de origen',originMine]
+  ['Mina de origen',originMine],
+  ['Extravío',recovering(asset)?'Al guardar se registrará la recuperación.':'']
  ];
  details.replaceChildren();
  for(const [label,value] of values){
@@ -244,15 +246,15 @@ function mountIncome(){
  let mode='registered',lastItemId='',newValues={},registeredId='';
  const input=name=>panel.querySelector(`[data-income-asset-input="${name}"]`),currentItem=()=>{const data=window.SKPlaza?.getData?.()||{};return(data.inventoryCriteria||[]).find(item=>item.id===form.elements.itemId.value)},selectedAsset=()=> (window.SKPlaza?.getData?.().assets||[]).find(row=>row.id===registeredId);
  const classAssets=item=>{const type=norm(itemName(item));return(window.SKPlaza?.getData?.().assets||[]).filter(asset=>!window.SKPlaza.incomeHasAsset(asset.id)&&!asset.deleted&&!/dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)&&norm(asset.clase)===type).sort((a,b)=>assetNumber(a).localeCompare(assetNumber(b),'es',{numeric:true}))};
- const blockedReason=asset=>/dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)?'Este activo está dado de baja o retirado.':norm(asset.ubicacion)==='bodega de superficie'?'Este activo ya está en Bodega de Superficie. No necesita otro ingreso.':'';
+ const blockedReason=asset=>/dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)?'Este activo está dado de baja o retirado.':!recovering(asset)&&norm(asset.ubicacion)==='bodega de superficie'?'Este activo ya está en Bodega de Superficie. No necesita otro ingreso.':'';
  const matches=query=>query.rows(classAssets(currentItem()),asset=>[
-  assetLabel(asset),blockedReason(asset)||[asset.ubicacion||'Sin ubicación registrada',asset.minaOrigen&&'Origen: '+asset.minaOrigen].filter(Boolean).join(' · ')
+  assetLabel(asset),recovering(asset)?'Extravío · Registrar recuperación':blockedReason(asset)||[asset.ubicacion||'Sin ubicación registrada',asset.minaOrigen&&'Origen: '+asset.minaOrigen].filter(Boolean).join(' · ')
  ]);
  const fillMines=()=>{const current=originMine.value,values=window.SKFormOptions?.values?.('asset.owner')||['Sandra K','Providencia','El Silencio','Carla','Alianza'];originMine.replaceChildren(new Option('Seleccionar…',''),...values.map(value=>new Option(value,value)));if(current&&!values.includes(current))originMine.add(new Option(current,current));originMine.value=current};
  const markingContext=()=>{const special=isRepairClass(itemName(currentItem())),external=special&&incomeType.value==='REPARACIÓN'&&!!originMine.value&&!isSandraK(originMine.value);return{clase:itemName(currentItem()),minaOrigen:originMine.value,activoExterno:external,incomeMarking:special&&!!originMine.value&&!!incomeType.value&&window.SKPlaza?.getData?.().capabilities?.externalIncomeV1===true}};
  const rememberNew=()=>{if(mode==='new')newValues.areaAsignada=input('areaAsignada').value;if(mode==='new')for(const name of Object.keys(incomeFields(currentItem(),true,markingContext())))newValues[name]=input(name).value};
  const configure=()=>{
-  const item=currentItem(),fixed=isFixed(item),special=fixed&&isRepairClass(itemName(item)),isNew=mode==='new',asset=isNew?null:selectedAsset(),fields=incomeFields(item,isNew,markingContext());
+  const item=currentItem(),fixed=isFixed(item),isNew=mode==='new',asset=isNew?null:selectedAsset(),special=fixed&&isRepairClass(itemName(item))&&!recovering(asset),fields=incomeFields(item,isNew,markingContext());
   panel.hidden=!fixed;quantityField.hidden=!!fixed;quantityField.style.display=fixed?'none':'';form.elements.quantity.disabled=!!fixed;form.elements.quantity.required=!fixed;if(fixed)form.elements.quantity.value='1';
   for(const button of panel.querySelectorAll('[data-income-mode]'))button.setAttribute('aria-pressed',String(button.dataset.incomeMode===mode));
   const editing=fixed&&isNew;
@@ -315,7 +317,7 @@ function mountIncome(){
  window.addEventListener('skweb-options-applied',()=>{rememberNew();refresh()});
  const captureCurrent=()=>{
   const item=currentItem();if(!isFixed(item))return{};
-  const special=isRepairClass(itemName(item)),context=special?{incomeType:incomeType.value,originMine:clean((mode==='registered'&&(selectedAsset()?.mina||selectedAsset()?.minaOrigen))||originMine.value)}:{};
+  const special=isRepairClass(itemName(item))&&!(mode==='registered'&&recovering(selectedAsset())),context=special?{incomeType:incomeType.value,originMine:clean((mode==='registered'&&(selectedAsset()?.mina||selectedAsset()?.minaOrigen))||originMine.value)}:{};
   if(special&&!['TRASLADO','REPARACIÓN'].includes(context.incomeType)){alert('Selecciona TIPO DE INGRESO: TRASLADO o REPARACIÓN.');return null}if(special&&!context.originMine){alert('Selecciona la MINA DE ORIGEN.');return null}
   const condition=panel.querySelector('#incomeCondition');
   const receivedState=condition.value;
@@ -339,6 +341,15 @@ function mountIncome(){
  const commit=(draft,timestamp,person,snapshot,recordedAt=timestamp,shift)=>{
   const data=snapshot||window.SKPlaza?.getData?.(),user=window.SKPlaza?.getUser?.();if(!data)return null;
   let asset;if(draft.assetCandidate){checkDraft(draft,data,data.assets||[]);if(duplicate(data.assets||[],draft.assetCandidate))throw new Error('El activo ya fue registrado. Selecciónalo como ACTIVO REGISTRADO.');asset={id:uuid(),mina:'Sandra K',...draft.assetCandidate,...initialArrivalDetails(timestamp,person,shift),criteriaId:draft.itemId,ubicacion:'Bodega de Superficie',estado:'Operativo/a',disponibleEntrega:'Sí',fechaIngreso:initialArrivalDate(timestamp),createdAt:timestamp,recordedAt,updatedAt:recordedAt,syncState:'pending',registeredFrom:'plaza-income',registeredBy:user?.documento||''};if(asset.areaAsignada)asset.areaAsignadaRevision={value:asset.areaAsignada,at:asset.createdAt};Object.assign(asset,window.SKAssetMarking.prepare(asset));(data.assets||(data.assets=[])).push(asset)}else asset=(data.assets||[]).find(row=>row.id===draft.assetId);
+  if(recovering(asset)){
+   const received=window.SKAssetHistory.recover(asset,{createdAt:timestamp,receivedState:draft.receivedState,
+    broughtByName:person?.nombre,broughtByDocument:person?.documento,...shift});
+   delete asset.currentNoveltyId;
+   Object.assign(asset,received,{updatedAt:recordedAt,syncState:'pending'});
+   draft.recoveredLoss=true;
+   delete draft.incomeType;delete draft.originMine;
+   return asset;
+  }
   if(asset){asset.ubicacion='Bodega de Superficie';asset.updatedAt=recordedAt;asset.syncState='pending';if(draft.incomeType){asset.ultimoTipoIngreso=draft.incomeType;asset.ultimaMinaOrigen=draft.originMine;if(!asset.minaOrigen)asset.minaOrigen=draft.originMine;if(draft.incomeType==='TRASLADO')asset.mina='Sandra K';else if(!asset.mina)asset.mina=draft.originMine;asset.activoExterno=!isSandraK(asset.mina);asset.ingresoTemporal=draft.incomeType==='REPARACIÓN'&&!isSandraK(asset.mina||asset.minaOrigen);if(draft.incomeType==='REPARACIÓN'){asset.estado='En reparación';asset.disponibleEntrega='No'}}}
   if(asset&&draft.receivedState){asset.estado=draft.receivedState;asset.disponibleEntrega=draft.receivedState==='Operativo/a'?'Sí':'No'}
   return asset||null;

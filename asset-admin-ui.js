@@ -304,7 +304,8 @@ async function hydrateEdit(){
  syncModelChoices(f);
  f.elements.disponibleEntrega.value=window.SKAssetHistory.operationStatus(a);
  setAssetMode(true);showLatestSummary(a);
- window.SKAssetHistoryUI.show('asset',stored,projection.events,actas);
+ window.SKAssetHistoryUI.show('asset',a,projection.events,actas);
+ return a;
 }
 window.SKAssetAdminUI={hydrateEdit,activeClassCriteria};
 

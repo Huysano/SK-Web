@@ -66,19 +66,20 @@ const isRetiredState=value=>window.SKAssetHistory.isRetiredState(value);
 function updateRetiredLocation(){
  const form=document.querySelector('#noveltyForm'),location=form?.elements.ubicacion;if(!location)return;
  const state=form.elements.estado,notice=window.SKAssetHistory.isRetirementNotice(form.elements.descripcion.value);
- if(notice){
+ const loss=window.SKAssetHistory.isLossNotice(form.elements.descripcion.value);
+ if(notice||loss){
   if(state.dataset.beforeActa===undefined)state.dataset.beforeActa=state.value;
-  const retiredState=isRescuer(selectedAsset)?'Dado de baja':'Dado/a de baja';
+  const retiredState=loss?'Extraviado/a':isRescuer(selectedAsset)?'Dado de baja':'Dado/a de baja';
   if(!Array.from(state.options).some(option=>option.value===retiredState))state.add(new Option(retiredState,retiredState));
   state.value=retiredState;
  }else if(state.dataset.beforeActa!==undefined){state.value=state.dataset.beforeActa;delete state.dataset.beforeActa;}
- state.disabled=notice;
- const retired=isRetiredState(state.value);
+ state.disabled=notice||loss;
+ const retired=isRetiredState(state.value),locked=retired||loss;
  const availability=form.elements.namedItem('novOperationStatus');
- if(availability){availability.readOnly=true;availability.value=retired?'No':state.value?window.SKAssetHistory.operationStatus({estado:state.value}):(selectedAsset?window.SKAssetHistory.operationStatus(selectedAsset):'');}
- location.disabled=retired;
- if(availability)availability.disabled=retired;
- if(retired){if(!location.readOnly)location.dataset.beforeRetirement=location.value;location.value='Desechado/a';location.readOnly=true;}
+ if(availability){availability.readOnly=true;availability.value=locked?'No':state.value?window.SKAssetHistory.operationStatus({estado:state.value}):(selectedAsset?window.SKAssetHistory.operationStatus(selectedAsset):'');}
+ location.disabled=locked;
+ if(availability)availability.disabled=locked;
+ if(locked){if(!location.readOnly)location.dataset.beforeRetirement=location.value;location.value=loss?'Extraviado':'Desechado/a';location.readOnly=true;}
  else{if(location.readOnly&&location.dataset.beforeRetirement!==undefined)location.value=location.dataset.beforeRetirement;delete location.dataset.beforeRetirement;location.readOnly=false;}
 }
 
@@ -118,6 +119,7 @@ async function update(){
   fill(assigned,areas,currentArea,visible?.areaAsignada?'Sin cambio · '+visible.areaAsignada:'Sin cambio');
   const catalog=window.SKFormOptions?.values('novelty.description')||['Revista física','Encontrada abandonada','Dada de baja mediante acta'];
   const descriptions=catalog.filter(value=>!isVisorChange(value));
+  if(!descriptions.some(value=>window.SKAssetHistory.isLossNotice(noveltyText(value))))descriptions.push('Extravío');
   if(isRescuer(asset))descriptions.push(VISOR_CHANGE);
   fill(form.elements.descripcion,descriptions,form.elements.descripcion.value,'Seleccionar novedad…');
   fill(form.elements.estadoVisor,colors(),changed?'':form.elements.estadoVisor.value,'Seleccionar color…');
@@ -143,6 +145,7 @@ async function save(event){
     const needsActa=requiresActa(data.descripcion);
     if(needsActa&&!data.actaId)throw new Error('Selecciona un acta de Registro de documentos.');
     if(!needsActa){delete data.actaId;delete data.actaNumero;delete data.actaEnlace}
+    if(window.SKAssetHistory.isLossNotice(data.descripcion))Object.assign(data,window.SKAssetHistory.lossFields());
     if(window.SKAssetHistory.isRetirementNotice(data.descripcion))data.estado=isRescuer(asset)?'Dado de baja':'Dado/a de baja';
     if(isRetiredState(data.estado))data.ubicacion='Desechado/a';
     const visor=isVisorChange(data.descripcion);
@@ -254,7 +257,7 @@ function installAssetPicker(){
   form.toggleAttribute('data-asset-selected',Boolean(asset));
   form.toggleAttribute('data-asset-picker',!asset);
   summary.hidden=!asset;
-  selectedData.textContent=asset?' · '+label(asset)+(isRetiredState(asset.estado)?' · Dado de baja':''):'';
+  selectedData.textContent=asset?' · '+label(asset)+(isRetiredState(asset.estado)?' · Dado de baja':window.SKAssetHistory.isLost(asset)?' · Extravío · Entrega bloqueada':''):'';
  };
  const choose=asset=>{if(![...select.options].some(option=>option.value===asset.id))select.add(new Option(label(asset),asset.id));select.value=asset.id;classes.value=[...classes.options].find(option=>norm(option.value)===norm(asset.clase))?.value||'';input.value=label(asset);input.setCustomValidity('');status.textContent='Activo seleccionado.';close();showSelected(asset);select.dispatchEvent(new Event('change',{bubbles:true}))};
  const draw=()=>{

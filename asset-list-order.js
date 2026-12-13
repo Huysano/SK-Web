@@ -133,7 +133,7 @@ function pickerValues(asset){
  const model=[asset.modelo,column&&asset.largo&&asset.largo+' ft'].filter(Boolean).join(' · ');
  const serial=column&&!external?'':(rules?.searchSerial(asset.serial)??clean(asset.serial));
  return {label:asset.clase,model,manufacturer:asset.fabricante||asset.marcaComercial,mark,markNumber:markNumber||'',
-  number:classNumber,serial,mine:asset.mina,location:asset.ubicacion,state:asset.estado,arrival:arrivalDate(asset)};
+  number:classNumber,serial,mine:asset.mina,location:window.SKAssetHistory?.isLost?.(asset)?'Extraviado':asset.ubicacion,state:window.SKAssetHistory?.isLost?.(asset)?'Extravío · Entrega bloqueada':asset.estado,arrival:arrivalDate(asset)};
 }
 function listFields(asset,ownershipNote,query,columns,informational){
  const values=pickerValues(asset),column=window.SKAssetRules?.isColumn(asset);
@@ -190,7 +190,7 @@ function showEditor(asset){
  if(!picker||!editor)return;
  picker.hidden=true;editor.hidden=false;
  document.querySelector('#assetEditorTitle').textContent=asset?'Activo seleccionado':'Nuevo activo';
- document.querySelector('#assetEditorIdentity').textContent=asset?' · '+[label(asset),asset.mina,asset.estado].filter(Boolean).join(' · '):'';
+ document.querySelector('#assetEditorIdentity').textContent=asset?' · '+[label(asset),asset.mina,window.SKAssetHistory?.isLost?.(asset)?'Extraviado/a · Entrega bloqueada':asset.estado].filter(Boolean).join(' · '):'';
  const change=document.querySelector('#changeAdminAsset');
  change.textContent=asset?'Cambiar activo':'Volver al buscador';
  if(asset)change.focus();

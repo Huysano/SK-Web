@@ -54,9 +54,11 @@
   const box=typeof target==='string'?panel(target):target;if(!box)return;if(!asset){box.hidden=true;box.replaceChildren();return;}
   box.hidden=false;
   if(target==='asset'){
-   const latest=events[0];
+   const latest=events.find(entry=>!entry.reversed&&!entry.raw.historyOnly)||events[0];
+   const notice=window.SKAssetHistory.isLost(asset)
+    ?'<p role="status" style="padding:10px 12px;border-left:4px solid #b43e22;background:#fff1e7;color:#802910;border-radius:5px"><strong>Entrega bloqueada por extravío.</strong> Si recuperan el activo, regístralo en Plaza Blending → Ingresos → Activo registrado.</p>':'';
    box.setAttribute('aria-label','Última novedad del activo');
-   box.innerHTML='<h3>Última novedad del activo</h3>'+(latest
+   box.innerHTML='<h3>Última novedad del activo</h3>'+notice+(latest
     ?eventHTML(latest,null,actas.find(row=>row.id===latest.raw.actaId))
     :'<p class="hint">Este activo aún no tiene novedades registradas.</p>');
    return;
@@ -70,7 +72,10 @@
   const [assets,data,actas]=await Promise.all([all('assets'),read(),all('actas')]);
   if(versions.get(target)!==ticket)return;
   const current=document.querySelector(target==='asset'?'#assetForm [name="id"]':'#novAsset')?.value;if(current!==id)return;
-  const asset=assets.find(row=>row.id===id&&!row.deleted);show(target,asset,window.SKAssetHistory.timeline(data,id),actas);
+  const asset=assets.find(row=>row.id===id&&!row.deleted);
+  if(!asset)return show(target,null,[]);
+  const projection=window.SKAssetHistory.project(asset,data);
+  show(target,projection.asset,projection.events,actas);
  }
  let listVersion=0,expandedAsset='';
  const pageSize=10;
@@ -151,6 +156,7 @@
   const counter=document.querySelector('#nCount');if(counter)counter.textContent=events.filter(entry=>!entry.reversed).length;
   if(saved)document.getElementById('saved-novelty-'+savedId)?.scrollIntoView({block:'nearest'});
   await selectCurrent();
+  if(_rows)return window.SKAssetHistory.lossProfiles(data,assets);
  }
  async function showSaved(id){
   const [row,assets]=await Promise.all([idbResult(db.transaction('novelties').objectStore('novelties').get(id)),all('assets')]);

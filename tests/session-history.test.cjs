@@ -203,18 +203,19 @@ test('el cliente informa presencia sólo visible y con red, sin adelantar la úl
 });
 test('las siete aplicaciones incluyen las versiones de sesión en la caché sin conexión',()=>{
  const read=file=>fs.readFileSync(file,'utf8');
- const build=read('sw.js').match(/const VERSION='([^']+)'/)[1];
+ // El módulo de sesión es común, pero las versiones de las aplicaciones pueden avanzar por separado.
+ const key=read('index.html').match(/app-entry\.js\?v=[\w-]+/)[0];
  for(const dir of ['','plaza/','produccion/','frentes/','desmin/','obras-civiles/','selectivos/']){
   const scope='https://example.test/SK-Web/'+dir;
   const html=read(dir+'index.html'),worker=read(dir+'sw.js');
   const resources=vm.runInNewContext(worker+';typeof files!=="undefined"?files:typeof CORE!=="undefined"?CORE:shell',
    {URL,self:{registration:{scope},addEventListener(){}}});
   const precached=new Set(resources.map(url=>new URL(url,scope).href));
-  const key='app-entry.js?v='+build;
+  const build=worker.match(/const (?:VERSION|CACHE)='(?:[\w-]+-shell-)?(\d{8}-\d{6})'/)[1];
   assert(html.includes(key),scope);
   assert(precached.has('https://example.test/SK-Web/'+key),scope);
   for(const [,path] of html.matchAll(/(?:src|href)="([^"]+[?]v=[^"]+)"/g)){
-   if(path.endsWith('?v='+build))assert(precached.has(new URL(path,scope).href),dir+path);
+   if(path.endsWith('?v='+build)||path.endsWith('?v='+key.split('?v=')[1]))assert(precached.has(new URL(path,scope).href),dir+path);
   }
  }
 });

@@ -272,3 +272,77 @@ test('el servidor conserva el estado del ingreso y bloquea la salida de un activ
  assert.equal(retired.sync({blendingIncomes:[income]}).acknowledgements.blendingIncomes[0].status,'rejected');
  assert.equal(retired.sync({blendingDeliveries:[delivery]}).acknowledgements.blendingDeliveries[0].status,'rejected');
 });
+
+const lostProfile={id:'rescuer',clase:'Autorrescatador',serial:'PRUEBA-70757',marcaInterna:'281',mina:'Sandra K',
+  fechaNovedad:'2026-08-07',horaNovedad:'06:02',descripcionNovedad:'Extravío',currentNoveltyId:'lost',
+  estado:'Apto según inspección',ubicacion:'Bodega de Superficie',disponibleEntrega:'Sí'};
+const lossNotice={id:'lost',assetId:'rescuer',descripcion:'Extravío',datedNovelty:true,fechaNovedad:'2026-08-07',
+  horaNovedad:'06:02',ubicacion:'Bodega de Superficie',estado:'Apto según inspección',syncState:'synced'};
+const recoveredRow=(id,extra={})=>row(id,{assetId:'rescuer',itemId:'fixed',quantity:1,receivedState:'Operativo/a',
+  broughtByName:'Persona de prueba',createdAt:'2026-08-07T11:02:22.000Z',...extra});
+const offsite=row('exit',{assetId:'rescuer',itemId:'fixed',quantity:1,recipientId:'recipient',destination:'Operación',deliveryType:'ASIGNACIÓN'});
+test('Extravío antiguo sin vínculo en la ficha bloquea salidas incluso con una copia local desactualizada',()=>{
+ const b=backend({assets:[{id:'rescuer',clase:'Autorrescatador',estado:'Apto según inspección',ubicacion:'Bodega de Superficie'}],novelties:[lossNotice]});
+ const view=b.sync({}).data;
+ assert.equal(view.assets[0].estado,'Extraviado/a');
+ assert.equal(view.assets[0].disponibleEntrega,'No');
+ assert.equal(view.novelties,undefined);
+ assert.equal(b.writes(),0);
+ for(const extra of [{},{deliveryType:'PRÉSTAMO'},{exitKind:'mine',deliveryType:'SALIDA A REPARACIÓN'},{exitKind:'warehouse'}]){
+  const result=b.sync({assets:[{...lostProfile,estado:'Operativo/a',syncState:'pending',descripcionNovedad:''}],blendingDeliveries:[{...offsite,...extra}]});
+  assert.match(result.acknowledgements.blendingDeliveries[0].error,/Extravío/);
+ }
+ assert.equal(b.cloud().blendingDeliveries.length,0);
+});
+test('Un solo ingreso posterior, incluso en el mismo minuto, recupera el activo y conserva el reporte original',()=>{
+ const b=backend({assets:[lostProfile],novelties:[lossNotice]});
+ for(const extra of [{createdAt:'2026-08-07T11:01:59Z'},{receivedState:''}]){
+  assert.equal(b.sync({blendingIncomes:[recoveredRow('bad',extra)]}).acknowledgements.blendingIncomes[0].status,'rejected');
+ }
+ const batch={blendingIncomes:[recoveredRow('recovery',{recoveredLoss:true})]};
+ const r=b.sync(batch);
+ assert.equal(r.acknowledgements.blendingIncomes[0].status,'accepted',JSON.stringify(r.acknowledgements));
+ assert.equal(b.sync(batch).acknowledgements.blendingIncomes[0].status,'already-applied');
+ const saved=b.cloud(),asset=saved.assets[0];
+ assert.equal(saved.assets.length,1);
+ assert.deepEqual(saved.novelties,[lossNotice]);
+ assert.equal(saved.blendingIncomes.length,1);
+ assert.equal(saved.blendingIncomes[0].recoveredLoss,true);
+ assert.equal(asset.currentNoveltyId,undefined);
+ assert.match(asset.descripcionNovedad,/Recuperado tras extravío/);
+ assert.equal(asset.nombreResponsable,'Persona de prueba');
+ assert.equal(asset.estado,'Operativo/a');
+ assert.equal(asset.ubicacion,'Bodega de Superficie');
+ assert.equal(asset.disponibleEntrega,'Sí');
+ assert.equal(asset.serial,lostProfile.serial);
+ assert.equal(b.sync({blendingIncomes:[recoveredRow('duplicate',{recoveredLoss:true})]}).acknowledgements.blendingIncomes[0].status,'rejected');
+ assert.equal(b.sync({blendingDeliveries:[offsite]}).acknowledgements.blendingDeliveries[0].status,'accepted');
+});
+test('Un equipo extraviado recuperado con daño conserva su mina y sigue bloqueado. Una baja nunca se recupera',()=>{
+ const b=backend({assets:[{...lostProfile,clase:'YT',mina:'Providencia'}],novelties:[lossNotice]});
+ const result=b.sync({blendingIncomes:[recoveredRow('recovery',{receivedState:'Averiado/a',incomeType:'TRASLADO',originMine:'Providencia'})]});
+ const asset=result.data.assets[0];
+ assert.equal(asset.estado,'Averiado/a');assert.equal(asset.mina,'Providencia');assert.equal(asset.disponibleEntrega,'No');
+ assert.equal(b.sync({blendingDeliveries:[offsite]}).acknowledgements.blendingDeliveries[0].status,'rejected');
+ const retired=backend({assets:[{...lostProfile,estado:'Dado de baja',ubicacion:'Desechado/a'}],novelties:[lossNotice]});
+ assert.match(retired.sync({blendingIncomes:[recoveredRow('invalid')]}).acknowledgements.blendingIncomes[0].error,/baja/);
+});
+test('El ingreso y la entrega guardados sin conexión se confirman en orden',()=>{
+ const b=backend({assets:[lostProfile],novelties:[lossNotice]});
+ const r=b.sync({blendingIncomes:[recoveredRow('recovery')],blendingDeliveries:[offsite]});
+ assert.equal(r.acknowledgements.blendingIncomes[0].status,'accepted');
+ assert.equal(r.acknowledgements.blendingDeliveries[0].status,'accepted');
+ assert.equal(r.data.assets[0].ubicacion,'Operación');
+});
+test('Una copia antigua mantiene la salida rechazada en la cola y vuelve a mostrar el extravío central',async()=>{
+ const b=backend({assets:[lostProfile],novelties:[lossNotice]}),c=client(),s=snapshot([]);
+ s.assets=[{id:'rescuer',clase:'Autorrescatador',estado:'Operativo/a',ubicacion:'Operación',syncState:'pending'}];
+ s.blendingDeliveries=[offsite];
+ c.api.set(s);c.api.post(async q=>b.sync(q.data));
+ assert.equal(await c.api.sync(true),false);
+ const state=c.api.get(),history=c.ctx.window.SKAssetHistory;
+ assert.equal(state.blendingDeliveries[0].syncState,'pending');
+ assert.match(state.blendingDeliveries[0].syncError,/Extravío/);
+ assert.equal(history.isLost(state.assets[0]),true);
+ assert.equal(history.isLost(history.project(state.assets[0],state).asset),true);
+});

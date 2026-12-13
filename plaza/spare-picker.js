@@ -53,7 +53,7 @@
         if(query&&aliases.includes(detail))continue;
         const span=document.createElement('span');span.textContent=detail;names.append(span);
       }
-      const quantity=api.availability(item),badge=api.fixed(item)&&quantity<=0?{className:'empty',text:'SIN ACTIVOS REGISTRADOS'}:api.badge(quantity);
+      const quantity=api.availability(item),badge=api.fixed(item)&&quantity<=0?{className:'empty',text:'SIN ACTIVOS DISPONIBLES'}:api.badge(quantity);
       stock.className='itemStock '+badge.className;stock.textContent=badge.text;button.append(names,stock);
       return window.SKInventoryReference.searchResult(button,item.referenceUrl,strong.textContent);
     }

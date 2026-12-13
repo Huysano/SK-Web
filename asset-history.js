@@ -9,6 +9,25 @@ function createAssetHistory(){
  const isRetiredState=value=>/^dad[oa](?:\/[oa])? de baja$/.test(norm(value));
  const isRetirementNotice=value=>/^dad[oa](?:\/[oa])? de baja(?: mediante acta)?$/.test(norm(value));
  const retired=asset=>isRetiredState(asset?.estado)||/retirad[oa]|desechad[oa]/i.test(`${asset?.estado||''} ${asset?.ubicacion||''}`);
+ const isLossNotice=value=>/^(?:extravio|extraviad[oa](?:\/[oa])?)$/.test(norm(value));
+ const isLost=asset=>!!asset&&!retired(asset)&&[asset.descripcionNovedad,asset.estado,asset.ubicacion].some(isLossNotice);
+ const lossFields=()=>({estado:'Extraviado/a',ubicacion:'Extraviado',disponibleEntrega:'No'});
+ const recoveryTitle='Ingreso a bodega · Recuperado tras extravío';
+ // El ingreso es la única fuente de la recuperación, también en la cola sin conexión.
+ function recover(asset,row){
+  if(!isLost(asset))throw new Error('El extravío ya no está vigente. Sincroniza y revisa la ficha del activo.');
+  const at=millis(row.createdAt);
+  if(!at||asset.fechaNovedad&&at<=millis(eventTime(asset)))throw new Error('La fecha y hora del ingreso deben ser posteriores al extravío.');
+  if(!['Operativo/a','Averiado/a','En reparación'].includes(row.receivedState))throw new Error('Selecciona el estado al ingresar el activo recuperado.');
+  const {date,time}=localTime(row.createdAt);
+  const result={...asset,fechaNovedad:date,horaNovedad:time,descripcionNovedad:recoveryTitle,
+   estado:row.receivedState,ubicacion:'Bodega de Superficie',asignadaId:'',areaAsignada:'',
+   nombreResponsable:row.broughtByName||'',documentoResponsable:row.broughtByDocument||'',
+   nombreBodeguero:row.shiftKeeperName||'',documentoBodeguero:row.shiftKeeperDocument||''};
+  delete result.currentNoveltyId;
+  result.disponibleEntrega=operationStatus(result);
+  return result;
+ }
  const inventoryLocation=area=>text(area)?'Inventario de '+text(area):'Inventario de área por confirmar';
  function assignmentArea(row,receiver){return text(row.destinationArea)||(/^Inventario de (.+)$/i.exec(text(row.destination))?.[1]||'')||receiver?.area||'';}
  function assignmentLocation(row,receiver){
@@ -53,16 +72,18 @@ function createAssetHistory(){
    const kind=manual?'novelty':income?'income':back?'return':row.exitKind==='mine'?'mineExit':row.exitKind==='warehouse'?'transfer':norm(row.deliveryType)==='prestamo'?'loan':'assignment';
    const at=back?(row.returnedAt||row.createdAt||''):manual?eventTime(row):row.createdAt||'';
    const responsible=manual?person(lookupPerson,row.responsableId,row.documentoResponsable,row.responsableNombre||row.nombreResponsable):income?person(lookupPerson,row.broughtById,row.broughtByDocument,row.broughtByName):back?person(lookupPerson,row.returnedById,row.returnedByDocument,row.returnedByName):person(lookupPerson,row.recipientId,row.recipientDocument,row.recipientName,row.recipientArea,row.recipientCargo);
-   const title=manual?(row.descripcion||'Novedad'):income?'Ingreso a bodega':back?'Devolución de préstamo':kind==='mineExit'?row.deliveryType+' · '+row.destinationMine:kind==='transfer'?'Traslado a bodega':kind==='loan'?'Préstamo':'Asignación';
+   const title=manual?(row.descripcion||'Novedad'):income?(row.recoveredLoss?recoveryTitle:'Ingreso a bodega'):back?'Devolución de préstamo':kind==='mineExit'?row.deliveryType+' · '+row.destinationMine:kind==='transfer'?'Traslado a bodega':kind==='loan'?'Préstamo':'Asignación';
    const key=source+':'+(row.id||[row.assetId,at,row.recipientId,row.broughtById,row.descripcion].join('|'));
    const entry={key,order:++order,assetId:row.assetId,source,kind,title,at,epoch:millis(at),...localTime(at),responsible,warehouse:warehouse(row,lookupPerson,manual),registeredBy:manual?null:registeredBy(row,lookupPerson),location:manual?row.ubicacion||'':income||back?'Bodega de Superficie':row.destination||'Operación',state:manual?row.estado||'':'',reversed:reversed(row),pending:row.syncState==='pending',raw:row};
+   if(manual&&isLossNotice(title)){entry.location='';entry.state='Extraviado/a';}
+   if(income&&row.recoveredLoss)entry.state=row.receivedState;
    const previous=entries.get(key);
    if(!previous||millis(row.updatedAt)>=millis(previous.raw.updatedAt))entries.set(key,entry);
   }
   return [...entries.values()].sort((a,b)=>b.epoch-a.epoch||b.order-a.order);
  }
  function damaged(asset){return /^(?:averiado|averiada|averiado\/a)$/.test(norm(asset?.estado));}
- function operationStatus(asset){return damaged(asset)||retired(asset)||norm(asset?.estado)==='en reparacion'?'No':'Sí';}
+ function operationStatus(asset){return isLost(asset)||damaged(asset)||retired(asset)||norm(asset?.estado)==='en reparacion'?'No':'Sí';}
  function preserveLastNovelty(edit,stored){
   for(const key of ['fechaNovedad','horaNovedad','descripcionNovedad','currentNoveltyId','estado','estadoVisor','ubicacion','disponibleEntrega','nombreResponsable','documentoResponsable','nombreBodeguero','documentoBodeguero','pendingNoveltyActions']){
    if(Object.prototype.hasOwnProperty.call(stored,key))edit[key]=stored[key];else delete edit[key];
@@ -94,6 +115,7 @@ function createAssetHistory(){
    Object.assign(patch,{ubicacion:entry.kind==='assignment'?assignmentLocation(row,entry.responsible):entry.location,
     nombreResponsable:entry.responsible.name,documentoResponsable:entry.responsible.document,
     nombreBodeguero:entry.warehouse.name,documentoBodeguero:entry.warehouse.document});
+   if(entry.kind==='income'&&row.recoveredLoss&&row.receivedState)patch.estado=row.receivedState;
    if(entry.kind==='assignment')Object.assign(patch,{asignadaId:entry.responsible.id,areaAsignada:assignmentArea(row,entry.responsible)});
    if(['income','return','mineExit','transfer'].includes(entry.kind))Object.assign(patch,{asignadaId:'',areaAsignada:''});
   }
@@ -151,8 +173,10 @@ function createAssetHistory(){
  function applyDatedNovelty(asset,row){
   const day=text(row.fechaNovedad),time=text(row.horaNovedad),priorDay=text(asset.fechaNovedad);
   if(row.historyOnly||!day||day<priorDay||(day===priorDay&&time<=text(asset.horaNovedad||'00:00').slice(0,5)))return null;
+  if(isLossNotice(row.descripcion)&&retired(asset))return null;
   const result={...asset,fechaNovedad:day,horaNovedad:time,descripcionNovedad:row.descripcion,currentNoveltyId:row.id};
   for(const [source,target] of Object.entries(noveltyFields))if(text(row[source]))result[target]=text(row[source]);
+  if(isLossNotice(row.descripcion))Object.assign(result,lossFields());
   if(text(row.areaAsignada))result.areaAsignadaRevision={value:result.areaAsignada,at:eventTime(row)};
   if(isRetiredState(result.estado))result.ubicacion='Desechado/a';
   result.disponibleEntrega=operationStatus(result);
@@ -170,14 +194,17 @@ function createAssetHistory(){
   if(processed.size)asset={...asset,pendingNoveltyActions:[...processed]};
   const events=timeline(data,asset.id);
   // Las novedades fechadas confirmadas ya se aplicaron a la ficha en el servidor.
-  const active=events.filter(e=>!e.reversed&&!e.raw.datedNovelty&&!e.raw.historyOnly);
+  const lost=isLost(asset);
+  const active=events.filter(e=>!e.reversed&&!e.raw.datedNovelty&&!e.raw.historyOnly&&!(lost&&e.pending&&e.raw.syncError));
   let latest=active[0],result={...asset};
   // A previously displayed source event is not an independent manual snapshot.
   // This also lets a reversal fall back to the preceding valid event after an owner saved the form.
   const linkedSnapshot=!asset.currentNoveltyId&&events.some(e=>!e.raw.datedNovelty&&!e.raw.historyOnly&&e.date===asset.fechaNovedad&&e.time===asset.horaNovedad&&norm(e.title)===norm(asset.descripcionNovedad));
   const snapshotTime=!linkedSnapshot&&asset.fechaNovedad?millis(eventTime(asset)):0;
   const coversSnapshot=epoch=>asset.currentNoveltyId?Math.floor(epoch/60000)>Math.floor(snapshotTime/60000):epoch>=snapshotTime;
-  if(latest&&latest.epoch&&coversSnapshot(latest.epoch)){
+  // Una novedad manual tiene precisión de minutos, un ingreso puede ocurrir segundos después.
+  const immediateIncome=latest?.kind==='income'&&lost&&latest.epoch>snapshotTime;
+  if(latest&&latest.epoch&&(coversSnapshot(latest.epoch)||immediateIncome)){
    Object.assign(result,{fechaNovedad:latest.date,horaNovedad:latest.time,descripcionNovedad:latest.title,documentoResponsable:latest.responsible.document,nombreResponsable:latest.responsible.name,documentoBodeguero:latest.warehouse.document,nombreBodeguero:latest.warehouse.name});
    if(!retired(asset)&&latest.location)result.ubicacion=latest.kind==='assignment'?assignmentLocation(latest.raw,latest.responsible):latest.location;
 
@@ -191,7 +218,7 @@ function createAssetHistory(){
   if(!latest&&linkedSnapshot)Object.assign(result,{fechaNovedad:'',horaNovedad:'',descripcionNovedad:'',documentoResponsable:'',nombreResponsable:'',documentoBodeguero:'',nombreBodeguero:''});
   const movement=active.find(e=>e.kind!=='novelty');
   let assigned=null;
-  if(movement&&coversSnapshot(movement.epoch)){
+  if(movement&&(coversSnapshot(movement.epoch)||immediateIncome)){
    const backInWarehouse=norm(result.ubicacion)==='bodega de superficie';
    if(movement.kind==='assignment'&&!retired(asset)&&!backInWarehouse){assigned={...movement.responsible,area:assignmentArea(movement.raw,movement.responsible)};result.asignadaId=assigned.id;result.areaAsignada=assigned.area||asset.areaAsignada||'';}
    else if(['income','return','mineExit','transfer'].includes(movement.kind)||retired(asset)||backInWarehouse){assigned={id:'',document:'',name:'',area:'',cargo:''};result.asignadaId='';result.areaAsignada='';}
@@ -214,10 +241,19 @@ function createAssetHistory(){
    if(updated){result=updated;latest=entry;}
   }
   if(isRetiredState(result.estado))result.ubicacion='Desechado/a';
-  result.disponibleEntrega=operationStatus(result);
+  // Un activo ya asignado está fuera de bodega aunque conserve su estado operativo.
+  result.disponibleEntrega=assigned?.id?'No':operationStatus(result);
+  // Fichas antiguas pueden conservar el estado de inspección o carecer del vínculo a la novedad.
+  const lastReport=events.find(e=>!e.reversed&&!e.raw.historyOnly);
+  if(lastReport?.kind==='novelty'&&isLossNotice(lastReport.title)&&!retired(result)&&
+    (!result.fechaNovedad||lastReport.epoch>millis(eventTime(result))||(lastReport.raw.id&&result.currentNoveltyId===lastReport.raw.id))){
+   Object.assign(result,{fechaNovedad:lastReport.date,horaNovedad:lastReport.time,descripcionNovedad:lastReport.title,currentNoveltyId:lastReport.raw.id});
+   latest=lastReport;
+  }
+  if(isLost(result))Object.assign(result,lossFields());
   return {asset:result,events,latest,assigned};
  }
- function available(asset,data,{allowNonOperational=false}={}){const current=project(asset,data).asset;return !current.deleted&&!retired(current)&&norm(current.ubicacion)==='bodega de superficie'&&(allowNonOperational||operationStatus(current)==='Sí');}
+ function available(asset,data,{allowNonOperational=false}={}){const current=project(asset,data).asset;return !current.deleted&&!retired(current)&&!isLost(current)&&norm(current.ubicacion)==='bodega de superficie'&&(allowNonOperational||operationStatus(current)==='Sí');}
  // Prepara una consulta de varios activos sobre una misma lectura, incluidas novedades pendientes o eliminadas.
  function batchProjector(data={}){
   const byId=new Map(),byDocument=new Map();
@@ -239,7 +275,23 @@ function createAssetHistory(){
   const empty={lookupPerson};
   return asset=>project(asset,asset.id?(byAsset.get(text(asset.id))||empty):data);
  }
- return {isRetiredState,isRetirementNotice,preserveLastNovelty,timeline,project,batchProjector,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+ // Las fichas antiguas pueden no reflejar la última novedad. No enviar a Plaza el historial administrativo.
+ function lossProfiles(data,assets){
+  if(!assets.length)return assets;
+  const ids=new Set();
+  for(const row of data.novelties||[])if(row&&!row.deleted&&!row.historyOnly&&isLossNotice(row.descripcion))ids.add(row.assetId);
+  let lookup;
+  return assets.map(asset=>{
+   if(!asset||asset.deleted||(!ids.has(asset.id)&&!isLost(asset)))return asset;
+   if(!lookup)lookup=batchProjector(data);
+   const current=lookup(asset).asset;
+   if(!isLost(asset)&&!isLost(current))return asset;
+   const copy={...asset};
+   preserveLastNovelty(copy,current);
+   return copy;
+  });
+ }
+ return {lossProfiles,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
 }
 
 if(typeof module==='object'&&module.exports)module.exports=createAssetHistory();

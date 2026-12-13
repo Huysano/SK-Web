@@ -41,6 +41,7 @@
           const hadEntry = events.some(e => (e.kind === 'income' || e.kind === 'return') &&
             !e.reversed && !e.raw.reversalOf && normalize(e.raw.movementType) !== 'reversion');
           if (!eligible(current)) reasons.push('Este activo ya no está habilitado para salidas fuera de mina.');
+          else if (window.SKAssetHistory.isLost(current)) reasons.push('Extravío · Salida bloqueada. Registra su ingreso en Plaza Blending.');
           else if (normalize(current.ubicacion)==='bodega de superficie') reasons.push('El estado del activo impide esta salida.');
           else if (!hadEntry) reasons.push('No puedes darle salida porque no tiene un ingreso. Debes darle ingreso primero a Plaza Blending.');
           else reasons.push('El activo está fuera de Plaza Blending.' +
@@ -58,7 +59,7 @@
       const hits = query.rows((data.assets || []).filter(eligible), asset => [api.assetLabel(asset), api.assetSelectionLabel(asset)]);
       results.innerHTML = hits.map(({asset, lines, detail}) => {
         const ok = available(asset);
-        const message = ok ? (window.SKAssetHistory.damaged(asset) ? 'Disponible para salida · ' + asset.estado : 'Disponible para entrega') : 'Salida bloqueada · Ver motivo';
+        const message = ok ? (window.SKAssetHistory.damaged(asset) ? 'Disponible para salida · ' + asset.estado : 'Disponible para entrega') : window.SKAssetHistory.isLost(asset) ? 'Extravío · Salida bloqueada' : 'Salida bloqueada · Ver motivo';
         return '<button type="button" data-asset="' + api.esc(asset.id) + '"' + (ok ? '' : ' aria-haspopup="dialog"') + '><strong>' +
           query.html(lines[0]) + '</strong><span>' + query.html(lines[1]) + '</span>' + (detail ? '<small>' + query.html(detail) + '</small>' : '') +
           '<small>' + api.esc(message) + '</small></button>';

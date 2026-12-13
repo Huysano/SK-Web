@@ -33,6 +33,7 @@
   const options=key=>window.SKFormOptions?.values(key)||[];
   const rescuer=clean(asset.clase).toLowerCase()==='autorrescatador',visor='Cambio de color del visor';
   const types=options('novelty.description').map(description).filter(value=>value!==visor);
+  if(!types.some(window.SKAssetHistory.isLossNotice))types.push('Extravío');
   if(rescuer)types.push(visor);
   const type=choices('Novedad','descripcion',types,description(original.descripcion),'Seleccionar novedad…');type.required=true;
   choices('Asignada a','areaAsignada',window.SKAssetRules.assignmentAreas(options('personal.area')),original.areaAsignada);
@@ -67,19 +68,20 @@
   function conditional(control,visible){
    control.closest('label').hidden=!visible;control.disabled=!visible;control.required=visible;
   }
-  let manualState=window.SKAssetHistory.isRetirementNotice(type.value)?'':state.value;
-  let manualLocation=window.SKAssetHistory.isRetiredState(state.value)?'':location.value;
+  let manualState=window.SKAssetHistory.isRetirementNotice(type.value)||window.SKAssetHistory.isLossNotice(state.value)?'':state.value;
+  let manualLocation=window.SKAssetHistory.isRetiredState(state.value)||window.SKAssetHistory.isLossNotice(location.value)?'':location.value;
   function update(){
    const retirement=window.SKAssetHistory.isRetirementNotice(type.value);
    conditional(color,type.value.toLowerCase()===visor.toLowerCase());
    conditional(acta,/^dad[oa](?:\/[oa])? de baja mediante acta$/i.test(type.value));
-   state.disabled=retirement;
-   if(retirement){
-    const retired=rescuer?'Dado de baja':'Dado/a de baja';if(![...state.options].some(o=>o.value===retired))state.add(new Option(retired,retired));
+   const loss=window.SKAssetHistory.isLossNotice(type.value);
+   state.disabled=retirement||loss;
+   if(retirement||loss){
+    const retired=loss?'Extraviado/a':rescuer?'Dado de baja':'Dado/a de baja';if(![...state.options].some(o=>o.value===retired))state.add(new Option(retired,retired));
     state.value=retired;
    }else state.value=manualState;
-   location.readOnly=window.SKAssetHistory.isRetiredState(state.value);
-   location.value=location.readOnly?'Desechado/a':manualLocation;
+   location.readOnly=loss||window.SKAssetHistory.isRetiredState(state.value);
+   location.value=loss?'Extraviado':location.readOnly?'Desechado/a':manualLocation;
   }
   type.onchange=update;state.onchange=()=>{manualState=state.value;update()};location.oninput=()=>{manualLocation=location.value};update();
   let saving=false,lastDraft='',operationId='';
