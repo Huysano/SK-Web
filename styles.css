@@ -233,7 +233,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 #entryPrincipalSettings {
  justify-content:center;
  gap:clamp(10px,1.5vw,18px);
- padding:6px clamp(12px,2vw,24px);
+ padding:4px clamp(12px,2vw,24px);
  color:#142f44;
  background:linear-gradient(115deg,#b4c0cb 0%,#e2e8ed 30%,#f4f6f8 44%,#d4dce3 60%,#bec9d2 100%);
  border:2px solid #899aa7;
@@ -247,7 +247,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
  --shield-outline:polygon(50% 0%,68% 9%,95% 16%,93% 46%,89% 62%,79% 76%,67% 88%,50% 100%,33% 88%,21% 76%,11% 62%,7% 46%,5% 16%,32% 9%);
  position:relative;
  flex:none;
- width:clamp(42px,4vw,52px);
+ width:var(--access-logo,52px);
  aspect-ratio:9/10;
  filter:drop-shadow(0 1px 1px #172f46a6);
 }
