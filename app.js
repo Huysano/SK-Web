@@ -1,15 +1,15 @@
-const DB='sk-web-local',VER=9,stores=['personal','assets','novelties','parts','consumptions','incomes','inventoryCriteria','inventoryStock','blendingIncomes','blendingDeliveries','actas'];const quantityAdjustments='inventoryQuantityAdjustments',localStores=[...stores,quantityAdjustments];let db;const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],uuid=()=>crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`,now=()=>new Date().toISOString();
+const DB='sk-web-local',VER=10,stores=['personal','assets','novelties','parts','consumptions','incomes','inventoryCriteria','inventoryStock','blendingIncomes','blendingDeliveries','actas'];const quantityAdjustments='inventoryQuantityAdjustments',localStores=[...stores,quantityAdjustments];let db;const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],uuid=()=>crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`,now=()=>new Date().toISOString();
 const GOOGLE_CLIENT_ID='102740984387-di4t4r2djjc9t4l84b8ttl7cf49ef20g.apps.googleusercontent.com';
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.appdata',CLOUD_FILE='sk-web-central.json';let tokenClient,accessToken='';
 const satelliteQuantityCaches={desmin:'desminQuantityCache',obras:'obrasQuantityCache',selectivos:'selectivosQuantityCache'};
 const productionQuantityCache='productionQuantityCache',productionBalanceMetaKey=['snapshot-v1'];
-const assetProfileStore='assetNoveltyProfiles';
+const assetProfileStore='assetNoveltyProfiles',historyMetadataStore='historyMetadata';
 const assetEventStores=['novelties','blendingIncomes','blendingDeliveries'];
 const assetProfileTables=['assets','personal',...assetEventStores,assetProfileStore];
 function openDB(){return new Promise((ok,no)=>{
  const r=indexedDB.open(DB,VER);
  r.onupgradeneeded=()=>{
-  for(const name of [...localStores,assetProfileStore,productionQuantityCache,...Object.values(satelliteQuantityCaches),'warehouseQuantityHistory'])if(!r.result.objectStoreNames.contains(name))r.result.createObjectStore(name,{keyPath:'id'});
+  for(const name of [...localStores,assetProfileStore,productionQuantityCache,...Object.values(satelliteQuantityCaches),'warehouseQuantityHistory',historyMetadataStore])if(!r.result.objectStoreNames.contains(name))r.result.createObjectStore(name,{keyPath:'id'});
   for(const name of assetEventStores){const table=r.transaction.objectStore(name);if(!table.indexNames.contains('assetId'))table.createIndex('assetId','assetId');}
   const table=r.transaction.objectStore('novelties');if(!table.indexNames.contains('syncState'))table.createIndex('syncState','syncState');
  };
@@ -84,55 +84,72 @@ function countStore(s){return new Promise((ok,no)=>{const r=db.transaction(s).ob
   };
  }else table.put(o);
  tx.oncomplete=()=>{ok(o);if(o?.syncState==='pending')window.dispatchEvent(new Event('skweb-local-change'))};tx.onerror=()=>no(failure||tx.error);tx.onabort=()=>no(failure||tx.error||new Error('La escritura local fue cancelada'));
-})}function clearStore(s){return new Promise((ok,no)=>{const related=s==='assets'||assetEventStores.includes(s),tx=db.transaction(related?[s,assetProfileStore]:s,'readwrite');if(related)tx.objectStore(assetProfileStore).clear();const r=tx.objectStore(s).clear();r.onsuccess=()=>ok();r.onerror=()=>no(r.error)})}function replaceStoreRows(s,rows,sentRows){return new Promise((ok,no)=>{
- const related=s==='assets'||assetEventStores.includes(s),tx=db.transaction(related?[s,assetProfileStore]:s,'readwrite'),store=tx.objectStore(s);
- if(related)tx.objectStore(assetProfileStore).clear();
+})}function clearStore(s){return new Promise((ok,no)=>{const related=s==='assets'||assetEventStores.includes(s),tx=db.transaction(related?[s,assetProfileStore]:s,'readwrite');if(related)tx.objectStore(assetProfileStore).clear();const r=tx.objectStore(s).clear();r.onsuccess=()=>ok();r.onerror=()=>no(r.error)})}function historyStateValid(value){return value?.version===1&&Number.isSafeInteger(value.epoch)&&value.epoch>=1&&Number.isFinite(Date.parse(value.compactedAt))&&Number.isFinite(Date.parse(value.cutoffAt))}
+function historySnapshotOlder(previous,state,snapshotAt){
+ if(!previous?.historyState)return false;
+ if(!historyStateValid(state))return true;
+ const old=previous.historyState;
+ return state.epoch<old.epoch||state.epoch===old.epoch&&(state.compactedAt<old.compactedAt||state.compactedAt===old.compactedAt&&previous.snapshotAt&&(!snapshotAt||snapshotAt<previous.snapshotAt));
+}
+function saveHistoryMetadata(data){return new Promise((resolve,reject)=>{
+ if(!historyStateValid(data?.historyState))return resolve();
+ const tx=db.transaction(historyMetadataStore,'readwrite'),table=tx.objectStore(historyMetadataStore),read=table.get('global');
+ read.onsuccess=()=>{if(historySnapshotOlder(read.result,data.historyState,data.updatedAt))return;
+  table.put({id:'global',historyState:data.historyState,snapshotAt:data.updatedAt||'',historyDocumentIndex:Array.isArray(data.historyDocumentIndex)?data.historyDocumentIndex:read.result?.historyDocumentIndex||[]});
+ };
+ tx.oncomplete=()=>resolve();tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('No se actualizó el historial local.'));
+})}
+function putHistoricalChange(table,original,changed){
+ window.SKAdminAuth?.requireActive?.();
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction(table,'readwrite'),store=tx.objectStore(table),read=store.get(original.id);let failure;
+  read.onsuccess=()=>{
+   const current=read.result;
+   if(current?.syncState==='pending'||current&&(current.updatedAt||current.createdAt)!==(original.updatedAt||original.createdAt)){failure=new Error('El registro cambió en este dispositivo. Sincroniza y vuelve a abrirlo.');tx.abort();return;}
+   try{window.SKRecordLimits?.check(changed,current||original);store.put(changed);}catch(error){failure=error;tx.abort();}
+  };
+  tx.oncomplete=()=>{resolve(changed);window.dispatchEvent(new Event('skweb-local-change'));};tx.onabort=()=>reject(failure||tx.error||new Error('No se guardaron los cambios.'));tx.onerror=()=>reject(failure||tx.error);
+ });
+}
+function replaceStoreRows(s,rows,sentRows,options={}){return new Promise((ok,no)=>{
+ const related=s==='assets'||assetEventStores.includes(s),tables=[s,historyMetadataStore,...(related?[assetProfileStore]:[])];
+ const tx=db.transaction(tables,'readwrite'),store=tx.objectStore(s),meta=tx.objectStore(historyMetadataStore);let accepted=true;
  const write=values=>{store.clear();for(const row of values)if(row?.id)store.put(row)};
- if(s==='warehouseQuantityHistory'){
-  // Una respuesta previa puede llegar después del recibo de un ajuste más reciente.
-  for(const row of rows)if(row?.id)store.put(row);
- }else if(s==='assets'){
-  const read=store.getAll();read.onsuccess=()=>{
-   const merged=new Map(rows.filter(row=>row?.id).map(row=>[row.id,row]));
-   for(const local of read.result){const remote=merged.get(local.id);if(local.syncState==='pending'&&(!remote||Date.parse(local.updatedAt||local.createdAt)>Date.parse(remote.updatedAt||remote.createdAt)||(local.deleted&&!remote.deleted)))merged.set(local.id,local)}
-   write([...merged.values()]);
-  };
- }else if(s==='personal'){
+ const checked=meta.get(s);
+ checked.onsuccess=()=>{
+  const state=options.historyState,snapshotAt=options.snapshotAt||'';
+  if(historySnapshotOlder(checked.result,state,snapshotAt)){accepted=false;return;}
+  if(historyStateValid(state))meta.put({id:s,historyState:state,snapshotAt});
+  if(related)tx.objectStore(assetProfileStore).clear();
+  if(s==='warehouseQuantityHistory'&&!historyStateValid(state)){
+   for(const row of rows)if(row?.id)store.put(row);
+   return;
+  }
   const read=store.getAll();read.onsuccess=()=>{
    const merged=new Map(rows.filter(row=>row?.id).map(row=>[row.id,row]));
    const sent=new Map((sentRows||[]).map(row=>[row.id,row]));
-   const byDocument=new Map(rows.filter(row=>row?.id&&!row.deleted&&String(row.documento||'').trim()).map(row=>[String(row.documento).trim(),row]));
+   const byDocument=s==='personal'?new Map(rows.filter(row=>row?.id&&!row.deleted&&String(row.documento||'').trim()).map(row=>[String(row.documento).trim(),row])):null;
    for(const current of read.result){
-    // A second tab may still use the old form. Repair its empty key before replacing the table.
-    const local=String(current.id??'').trim()?current:{...current,id:uuid(),createdAt:current.createdAt||now(),updatedAt:now(),syncState:'pending'};
+    const local=s==='personal'&&!String(current.id??'').trim()?{...current,id:uuid(),createdAt:current.createdAt||now(),updatedAt:now(),syncState:'pending'}:current;
+    const remote=merged.get(local.id)||(byDocument?.get(String(local.documento||'').trim()));
+    if(s==='warehouseQuantityHistory'&&local.syncState!=='pending'){
+     // Conserva recibos confirmados después de iniciarse la descarga.
+     if(snapshotAt&&(local.localConfirmedAt||local.syncedAt||'')>snapshotAt&&!remote)merged.set(local.id,local);
+     continue;
+    }
     if(local.syncState!=='pending')continue;
-    const remote=merged.get(local.id)||byDocument.get(String(local.documento||'').trim());
     const original=sent.get(local.id),unchanged=original&&JSON.stringify(original)===JSON.stringify(local);
-    if(!unchanged||!remote)merged.set(local.id,local);
-   }
-   write([...merged.values()]);
-  };
- }else{
-  const read=store.getAll();read.onsuccess=()=>{
-   const merged=new Map(rows.filter(row=>row?.id).map(row=>[row.id,row]));
-   const sent=new Map((sentRows||[]).map(row=>[row.id,row]));
-   for(const local of read.result){
-    if(local.syncState!=='pending')continue;
-    const original=sent.get(local.id),remote=merged.get(local.id);
     if(s==='actas'&&remote?.deleted)continue;
-    // Una respuesta anterior no confirma altas ni ediciones hechas durante el envío.
-    if(!original||JSON.stringify(original)!==JSON.stringify(local)||!remote){
+    if(!unchanged||!remote){
      if(s==='novelties'&&remote&&local.noveltyAction?.status==='pending'){
-      // Una reversión creada durante el envío conserva la copia confirmada del evento.
-      merged.set(local.id,{...local,assetBefore:remote.assetBefore,assetAfter:remote.assetAfter,
-       syncedAt:remote.syncedAt,noveltyAction:{...local.noveltyAction,localOnly:false}});
+      merged.set(local.id,{...local,assetBefore:remote.assetBefore,assetAfter:remote.assetAfter,syncedAt:remote.syncedAt,noveltyAction:{...local.noveltyAction,localOnly:false}});
      }else merged.set(local.id,local);
     }
    }
    write([...merged.values()]);
   };
- }
- tx.oncomplete=()=>ok();tx.onerror=()=>no(tx.error||new Error('No se pudo actualizar la tabla local'));tx.onabort=()=>no(tx.error||new Error('La actualización local fue cancelada'));
+ };
+ tx.oncomplete=()=>ok(accepted);tx.onerror=()=>no(tx.error||new Error('No se pudo actualizar la tabla local'));tx.onabort=()=>no(tx.error||new Error('La actualización local fue cancelada'));
 })}const fd=f=>Object.fromEntries(new FormData(f).entries());function mark(){return{id:uuid(),createdAt:now(),updatedAt:now(),syncState:'pending'}}function letters(n){let s='';do{s=String.fromCharCode(65+n%26)+s;n=Math.floor(n/26)-1}while(n>=0);return s.padStart(3,'A')}async function nextMark(){throw new Error('La marca la asigna la base central al sincronizar. Actualiza la app.')}function assetLabel(a){if(window.SKAssetRules?.isColumn(a))return window.SKAssetRules.columnLabel(a);return[a.clase,a.marcaAnterior&&`Ant. ${a.marcaAnterior}`,a.marcaInterna,a.serial,a.modelo&&`Mod. ${a.modelo}`,a.largo&&`${a.largo} ft`].filter(Boolean).join(' - ')}function option(s,v,t){if(!s)return;const o=document.createElement('option');o.value=v;o.textContent=t;s.append(o)}function showView(id){if(!window.SKAdminAuth?.canView?.(id))return;$('#nav button').forEach(x=>x.classList.toggle('active',x.dataset.view===id));$('.view').forEach(x=>x.classList.toggle('active',x.id===id));if(id==='novelties'&&navigator.onLine&&window.skSyncApi?.configured?.())window.skSyncApi.sync({silent:true,forceFull:true})}
 
 // Recover only records still present in this device. Rename their key atomically,

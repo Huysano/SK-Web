@@ -5,10 +5,11 @@
   const norm = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
   const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const loanLabel = (data, loan) => window.SKAssetRules?.movementLabel(loan, data.assets || []) || loan.assetLabel || loan.itemName || 'Elemento';
-  const active = row => row && !row.deleted && !row.reversed && !row.reversado;
+  const active = row => row && !row.deleted && !row.reversed && !row.reversado && !row.syncRejected && !row.syncError && !row.bridgePending && row.status!=='rejected' && row._historyConfirmed!==false;
   const isReturn = row => row?.movementType === 'DEVOLUCIÓN';
   const returned = (data, loan) => (data.blendingDeliveries || []).find(row => active(row) && isReturn(row) && row.loanId === loan.id);
   function loanState(data, loan) {
+    if(!active(loan))return 'REVISAR';
     if (returned(data, loan)) return 'DEVUELTO';
     if (!loan.assetId) return 'PENDIENTE';
     const movements = (data.blendingDeliveries || []).filter(row => active(row) && row.assetId === loan.assetId);
@@ -59,7 +60,12 @@
   function refresh() {
     const host = $('#assetReturnList');
     if (!host || !window.SKPlaza) return;
-    const data = window.SKPlaza.getData(), query = norm($('#assetReturnSearch').value), filter = $('#assetReturnFilter input:checked')?.value || 'PENDIENTE';
+    const query = norm($('#assetReturnSearch').value), filter = $('#assetReturnFilter input:checked')?.value || 'PENDIENTE';
+    let data = window.SKPlaza.getData();
+    if(filter!=='PENDIENTE'&&window.SKPlaza.getHistoryData&&(!window.SKPlaza.getView||window.SKPlaza.getView()==='assetReturns')){
+      data=window.SKPlaza.getHistoryData({series:['blendingDeliveries']},$('#assetReturnSyncError'),refresh,'loan-history');
+      if(!data){host.replaceChildren();return;}
+    }
     const people = new Map((data.personal || []).map(person => [person.id, person]));
     const rows = loans(data).map(loan => ({loan, state:loanState(data, loan)})).filter(({loan, state}) => {
       const person = people.get(loan.recipientId), asset = (data.assets || []).find(row => row.id === loan.assetId);

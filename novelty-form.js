@@ -12,15 +12,18 @@ const colors=()=>window.SKFormOptions?.values('asset.viewerColor')||['Marrón','
 const requiresActa=value=>/^dad[oa](?:\/[oa])? de baja mediante acta$/.test(norm(value));
 const safeActaUrl=value=>{try{const url=new URL(String(value||'').trim());return ['https:','http:'].includes(url.protocol)?url.href:''}catch{return ''}};
 const escapeActa=value=>String(value??'').replace(/[&<>"']/g,char=>'&#'+char.charCodeAt(0)+';');
-let actaRevision=0;
+let actaRevision=0,selectedHistoricalActa=null;
 function actaHTML(novelty,current){const document=current||{sinNumero:novelty.actaSinNumero,consecutivo:novelty.actaNumero,enlace:novelty.actaEnlace};if(!novelty.actaId)return '';const number=window.SKActasAdmin.actaLabel(document),url=safeActaUrl(document.enlace);return '<small>'+escapeActa(number)+(url?' · <a href="'+escapeActa(url)+'" target="_blank" rel="noopener noreferrer">'+escapeActa(url)+'</a>':' · Sin enlace registrado')+'</small>'}
 function mountActaField(){
  const form=document.querySelector('#noveltyForm');if(!form||document.querySelector('#novActaField'))return;
  const label=document.createElement('label');label.id='novActaField';label.hidden=true;label.style.display='none';
  label.append('ACTA');const select=document.createElement('select');select.name='actaId';select.id='novActaId';select.disabled=true;label.append(select);form.elements.descripcion.closest('label').after(label);
  const preview=document.createElement('div');preview.id='novActaPreview';preview.className='hint';preview.style.cssText='grid-column:1/-1;overflow-wrap:anywhere';preview.hidden=true;label.after(preview);
- select.addEventListener('change',()=>{
-  preview.innerHTML=select.selectedOptions[0]?.dataset.preview||'Selecciona un acta registrada. Si no aparece, regístrala primero en Registro de documentos.';
+ select.addEventListener('change',async()=>{
+  const id=select.value;selectedHistoricalActa=null;preview.innerHTML=select.selectedOptions[0]?.dataset.preview||'Selecciona un acta registrada.';
+  if(!id||!window.SKHistoryClient?.state?.()||navigator.onLine===false)return;
+  try{const local=await idbResult(db.transaction('actas').objectStore('actas').get(id));if(local)return;const archived=await window.SKHistoryClient.record({warehouse:'plaza',series:['actas'],id});if(select.value!==id)return;selectedHistoricalActa=archived;if(archived)preview.innerHTML=actaHTML({actaId:id},archived);}
+  catch(error){if(select.value===id)preview.textContent=error.message;}
  });
 }
 async function refreshActas(){
@@ -34,7 +37,7 @@ async function refreshActas(){
  select.disabled=true;select.required=active;
  if(!active){select.replaceChildren();preview.replaceChildren();return;}
  let actaRows;
- try{actaRows=await window.SKActasAdmin.rows('ACTA')}
+ try{const local=await window.SKActasAdmin.rows('ACTA');actaRows=[...new Map([...(window.SKHistoryClient?.documentIndex?.()||[]).filter(row=>!row.deleted&&row.tipo!=='OFICIO'),...local].map(row=>[row.id,row])).values()];}
  catch(error){
   if(revision!==actaRevision)return;
   select.replaceChildren(new Option('Actas no disponibles',''));
@@ -111,7 +114,7 @@ async function update(){
   const ticket=++generation,assetId=form.elements.assetId.value,[assets,historyData]=await Promise.all([all('assets'),window.SKAssetHistoryUI.read()]);
   if(ticket!==generation||assetId!==form.elements.assetId.value)return;
   const asset=assets.find(row=>row.id===assetId&&!row.deleted),changed=selectedAsset?.id!==asset?.id;
-  const visible=asset&&window.SKAssetHistory.project(asset,historyData).asset;
+  const visible=asset&&(window.SKAssetHistoryUI.project||window.SKAssetHistory.project)(asset,historyData).asset;
   selectedAsset=visible||null;
   const summaryState=document.getElementById('novSelectedState');
   if(summaryState)summaryState.textContent=selectionState(visible);
@@ -164,11 +167,17 @@ async function save(event){
     for(const field of Object.keys(data))if(!String(data[field]??'').trim())delete novelty[field];
     // Solo la novedad entra en la cola. El servidor compara con su propia ficha.
     window.SKAdminAuth?.requireActive?.();
-    form.inert=true;const tx=db.transaction(needsActa?[...assetProfileTables,'actas']:assetProfileTables,'readwrite');
+    form.inert=true;
+    let historicalActa=null;
+    if(needsActa&&window.SKHistoryClient?.state?.()){
+      const local=await idbResult(db.transaction('actas').objectStore('actas').get(novelty.actaId));
+      if(!local)historicalActa=selectedHistoricalActa?.id===novelty.actaId?selectedHistoricalActa:await window.SKHistoryClient.record({warehouse:'plaza',series:['actas'],id:novelty.actaId});
+    }
+    const tx=db.transaction(needsActa?[...assetProfileTables,'actas']:assetProfileTables,'readwrite');
     const committed=new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||new Error('No se pudo guardar la novedad.'));});
     const saveRow=async()=>{
       if(needsActa){
-        const acta=await idbResult(tx.objectStore('actas').get(novelty.actaId));
+        const acta=await idbResult(tx.objectStore('actas').get(novelty.actaId))||historicalActa;
         if(!window.SKActasAdmin.isActiveDocument(acta,'ACTA')){
           void refreshActas();
           throw new Error('El acta seleccionada ya no está disponible. Selecciona otra acta.');

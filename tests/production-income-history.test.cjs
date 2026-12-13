@@ -39,6 +39,14 @@ function runtime(){
 
 const income=r=>r.c.state.incomes.find(x=>x.kind==='income');
 const edit=async(r,quantity)=>r.c.queueIncomeChange(income(r),'edit',{cantidad:quantity,fechaISO:date,deleted:false});
+test('an archived income can be queued offline without copying its history back into operational records',async()=>{
+ const r=runtime(),archived=income(r);r.c.navigator.onLine=false;r.c.productionHistoryEnabled=()=>true;
+ await r.c.changeState('doc',current=>({...current,incomes:[],historyState:{version:1,epoch:1},stockSnapshot:{at:new Date().toISOString(),revision:'snapshot',balances:[{origin:'YT29',partId:part.id,quantity:24}]}}));
+ r.c.state=await r.c.changeState('doc');
+ assert.equal(await r.c.queueIncomeChange(archived,'edit',{cantidad:5,fechaISO:date,deleted:false}),true);
+ assert.equal(r.read().incomes.length,0);assert.equal(r.read().incomeChanges[0].before.cantidad,20);assert.equal(r.c.stockFor(part,'YT29'),9);
+ assert.equal(r.central().incomes.find(row=>row.id===archived.id).cantidad,20);
+});
 test('edit is saved offline, replaces income and recalculates inventory without changing opening or consumption',async()=>{
  const r=runtime();r.c.navigator.onLine=false;await edit(r,5);
  assert.equal(r.c.stockFor(part,'YT29'),9);assert.equal(r.read().incomeChanges.length,1);

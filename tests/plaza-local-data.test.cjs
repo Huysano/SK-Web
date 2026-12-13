@@ -160,6 +160,8 @@ test('income is available offline only after its local commit, with draft preser
   assert.equal(await c.audit.saveIncomeBatch(form),false);
   assert.equal(c.audit.get().blendingIncomes.length,0);
   assert.equal((await c.api.read()).blendingIncomes.length,0);
+  assert.equal(c.audit.get().inventoryStock[0].quantity,10);
+  assert.equal((await c.api.read()).inventoryStock[0].quantity,10);
   assert.equal(form.button.disabled,false);
   assert.equal(form.inert,false);
   let release,writes=0;
@@ -169,6 +171,7 @@ test('income is available offline only after its local commit, with draft preser
   assert.equal(form.button.disabled,true);
   assert.equal(form.button.textContent,'GUARDANDO…');
   assert.equal(form.inert,true);
+  assert.equal(c.audit.get().inventoryStock[0].quantity,10);
   assert.equal(await c.audit.saveIncomeBatch(form),false);
   release();assert.equal(await saving,true);
   assert.equal(form.inert,false);
@@ -181,6 +184,9 @@ test('income is available offline only after its local commit, with draft preser
   const saved=await c.api.read();
   assert.equal(saved.blendingIncomes.length,1);
   assert.equal(saved.blendingIncomes[0].syncState,'pending');
+  assert.equal(saved.inventoryStock[0].quantity,12);
+  assert.equal(saved.blendingIncomes[0].balanceBefore,10);
+  assert.equal(saved.blendingIncomes[0].balanceAfter,12);
   assert.ok(c.alerts.some(message=>message.startsWith('INGRESO REGISTRADO')));
 });
 test('un ingreso de proveedor sin personal se guarda sin conexión y conserva el nombre en cada renglón',async()=>{
@@ -194,10 +200,56 @@ test('un ingreso de proveedor sin personal se guarda sin conexión y conserva el
   assert.equal(await c.audit.saveIncomeBatch(form),true);
   const saved=await c.api.read();
   assert.equal(saved.personal.length,0);assert.equal(saved.blendingIncomes.length,2);
+  assert.equal(saved.inventoryStock[0].quantity,13);
   for(const row of saved.blendingIncomes){
     assert.equal(row.broughtByName,'Proveedor - Vendedor');assert.equal(row.broughtById,'');
     assert.equal(row.broughtByDocument,'');assert.equal(row.syncState,'pending');
   }
+});
+test('income validates the whole draft locally before changing stock or creating pending records',async()=>{
+  for(const invalid of [0,-1,Infinity,NaN,'not-a-number']){
+    const c=client(),seed=formSeed();await c.api.read();await c.api.write(seed);c.audit.set(clone(seed));
+    c.audit.prepareIncome([clone(draft),{...draft,quantity:invalid}]);
+    assert.equal(await c.audit.saveIncomeBatch(batchForm(true)),false);
+    assert.equal(c.audit.get().blendingIncomes.length,0);
+    assert.equal(c.audit.get().inventoryStock[0].quantity,10);
+    assert.deepEqual(clone(await c.api.read()),seed);
+    assert.match(c.alerts.at(-1),/Cantidad mínima no válida/);
+  }
+  for(const patch of [{deleted:true},{active:false},{isFixedAsset:true}]){
+    const c=client(),seed=formSeed();Object.assign(seed.inventoryCriteria[0],patch);
+    await c.api.read();await c.api.write(seed);c.audit.set(clone(seed));c.audit.prepareIncome([clone(draft)]);
+    assert.equal(await c.audit.saveIncomeBatch(batchForm(true)),false);
+    assert.deepEqual(clone(await c.api.read()),seed);
+  }
+});
+test('a locally received item can be delivered offline and confirmation does not apply its stock twice',async()=>{
+  const c=client(),seed=formSeed();seed.inventoryStock=[];
+  await c.api.read();await c.api.write(seed);c.audit.set(clone(seed));c.ctx.navigator.onLine=false;
+  c.ctx.window.SKAssetMarking={saved:()=>false};c.audit.prepareIncome([{...draft,quantity:5}]);
+  assert.equal(await c.audit.saveIncomeBatch(batchForm(true)),true);
+  assert.equal(c.audit.get().inventoryStock[0].quantity,5);
+  c.audit.prepareDelivery([{...draft,quantity:2}]);
+  assert.equal(await c.audit.saveDeliveryBatch(batchForm()),true);
+  assert.equal(c.audit.get().inventoryStock[0].quantity,3);
+  const local=clone(c.audit.get()),ids=[local.blendingIncomes[0].id,local.blendingDeliveries[0].id];
+  let attempts=0;
+  c.audit.post(async request=>{
+    attempts++;
+    assert.deepEqual([request.data.blendingIncomes[0].id,request.data.blendingDeliveries[0].id],ids);
+    if(attempts===1)throw Error('Respuesta perdida');
+    const confirmed=clone(local);
+    for(const name of ['blendingIncomes','blendingDeliveries'])confirmed[name]=confirmed[name].map(row=>({...row,syncState:'synced'}));
+    return{ok:true,syncProtocol:'plaza-receipts-v1',acknowledgements:{assets:[],blendingIncomes:[{id:ids[0],status:'already-applied'}],blendingDeliveries:[{id:ids[1],status:'already-applied'}]},data:confirmed};
+  });
+  c.ctx.navigator.onLine=true;
+  assert.equal(await c.audit.sync(true),false);
+  assert.equal(c.audit.get().inventoryStock[0].quantity,3);
+  assert.equal(await c.audit.sync(true),true);
+  const saved=await c.api.read();
+  assert.equal(saved.inventoryStock[0].quantity,3);
+  assert.equal(saved.blendingIncomes[0].syncState,'synced');
+  assert.equal(saved.blendingDeliveries[0].syncState,'synced');
 });
 test('late legacy movements are imported once, keeping stock and confirmed rows consistent',async()=>{
   const seed={...formSeed(),blendingDeliveries:[{id:'confirmed',itemId:'gloves',quantity:1,syncState:'synced',updatedAt:'2026-11-06T20:00:00Z'}]};

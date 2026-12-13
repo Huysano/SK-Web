@@ -78,6 +78,17 @@ test('un lote inválido se revierte completo, mientras un lote independiente ava
  assert.deepEqual(b.cloud().blendingIncomes.map(r=>r.id),['good-batch']);assert.equal(b.cloud().inventoryStock[0].quantity,102);
  assert.deepEqual(r.acknowledgements.blendingIncomes.map(r=>r.status),['accepted','rejected','rejected']);
 });
+test('dos salidas del mismo activo en un lote se rechazan juntas y conservan su ubicación',()=>{
+ const asset={id:'drill-asset',clase:'Taladro',serial:'DRILL-1',marcaActual:'ABC',numeroClase:'1',estado:'Operativo/a',ubicacion:'Bodega de Superficie'};
+ const b=backend({assets:[asset],inventoryCriteria:[{id:'gloves',name:'Guantes'},{id:'drill',name:'Taladro',isFixedAsset:true}]});
+ const delivery=id=>row(id,{syncEventId:'same-asset-batch',itemId:'drill',assetId:asset.id,quantity:1,recipientId:'recipient'});
+ const result=b.sync({blendingIncomes:[row('independent-income')],blendingDeliveries:[delivery('first-exit'),delivery('second-exit')]});
+ assert.deepEqual(result.acknowledgements.blendingDeliveries.map(receipt=>receipt.status),['rejected','rejected']);
+ assert.equal(result.acknowledgements.blendingIncomes[0].status,'accepted');
+ assert.equal(b.cloud().blendingDeliveries.length,0);
+ assert.equal(b.cloud().assets[0].ubicacion,'Bodega de Superficie');
+ assert.equal(b.cloud().inventoryStock[0].quantity,102);
+});
 test('clientes anteriores conservan atomicidad: el lote inválido no produce éxito parcial',()=>{
  const b=backend();assert.throws(()=>b.sync({blendingIncomes:[row('valid'),row('bad',{quantity:0})]},''),/incompleto/);assert.equal(b.writes(),0);
 });

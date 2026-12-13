@@ -30,6 +30,7 @@
   return '<details class="novNote"><summary><span class="novNoteExcerpt">'+query.html(excerpt)+'… </span><span class="novNoteMore">Ver más</span><span class="novNoteLess">Ver menos</span></summary><small>'+query.html(text)+'</small></details>';
  }
  function draw(){
+  window.SKHistoryClient?.attach?.(section.querySelector('h2')?.parentElement||section,()=>({warehouse:'plaza',series:['novelties','blendingIncomes','blendingDeliveries'],search:search.value,title:'Historial de novedades'}));
   const query=window.SKAssetSearch.query(search.value);
   const visible=rows.filter(row=>query.matches(row.text));
   body.innerHTML=visible.map(({cells,notes})=>'<tr>'+cells.map((lines,index)=>{
@@ -38,7 +39,8 @@
   }).join('')+'</tr>').join('');
   table.hidden=!visible.length;
   count.textContent=visible.length?(visible.length===1?'1 novedad':visible.length+' novedades')
-   :rows.length?'Sin coincidencias.':'Aún no hay novedades registradas.';
+   :rows.length?'Sin coincidencias.':'No hay registros recientes.';
+  if(window.SKHistoryClient?.state?.())count.textContent+=' · Registros recientes'+(navigator.onLine?'':' · Sin conexión');
  }
  async function render(){
   const version=++revision;

@@ -90,21 +90,15 @@
     status.textContent = 'Consultando Producción…';
     try {
       const unique = new Map();
-      let offset = 0;
-      while (true) {
-        const page = await window.SKAdminAuth.request('adminProductionMovements',{...filters,offset});
-        if (current !== generation || !section.classList.contains('active')) return;
-        if (!Array.isArray(page?.rows) || (page.more && !page.rows.length)) throw new Error('Producción devolvió una consulta incompleta. Vuelve a consultar.');
-        for (const row of page.rows) {
+      const entries=await window.SKHistoryClient.collect({warehouse:'produccion',series:['consumptions'],...filters},(count,total)=>{
+        if(current===generation)status.textContent='Consultando '+count+' de '+total+' consumos…';
+      });
+      if (current !== generation || !section.classList.contains('active')) return;
+        for (const row of entries.filter(window.SKHistoryClient.productionConfirmed).map(window.SKHistoryClient.productionRow)) {
           if (row.type !== 'Consumo' || !row.id || row.date < filters.from || row.date > filters.to) continue;
           if (!row.date || !row.item || !(Number(row.quantity) > 0) || !Number.isFinite(Number(row.quantity))) throw new Error('Hay un consumo incompleto en Producción. Revisa sus datos antes de calcular totales.');
           unique.set(row.id,{...row,searchText:normalize([row.item,row.assetLabel || row.assetId,row.person,row.operator].join(' '))});
         }
-        if (!page.more) break;
-        // La paginación incluye ingresos y movimientos de bodega, incluso en páginas sin consumos.
-        offset += page.rows.length;
-        status.textContent = 'Consultando Producción… ' + offset + ' movimientos revisados.';
-      }
       records = [...unique.values()];
       render();
     } catch (error) {

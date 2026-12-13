@@ -7,7 +7,7 @@ const vm=require('node:vm');
 const source=fs.readFileSync(path.join(__dirname,'../actas-admin.js'),'utf8');
 const clone=value=>JSON.parse(JSON.stringify(value));
 
-function app(seed=[],motives){
+function app(seed=[],motives,historyIndex){
   let records=clone(seed),sequence=0;
   const writes=[],timers=[];
   const elements=Object.fromEntries(['id','consecutivo','modoRegistro','numeroAnterior','fecha','area','motivo','asunto','dirigidoA','enlace','noElaborada','justificacionNoElaborada'].map(name=>[name,{value:name==='modoRegistro'?'nuevo':'',disabled:false,required:false,checked:false,setCustomValidity(message){this.validationMessage=message}}]));
@@ -18,13 +18,16 @@ function app(seed=[],motives){
   const nodes={actaArchiveDuplicateOption:{},actaForm:form,actaNumber:{},actaSave:{},actaStatus:{},newActa:{},actaList:{}};
   const document={readyState:'loading',addEventListener(){},getElementById:id=>nodes[id],querySelectorAll:()=>[]};
   const window={dispatchEvent(){},addEventListener(){}};
+  if(historyIndex)window.SKHistoryClient={documentIndex:()=>historyIndex,refreshState:async()=>{}};
   class Option{constructor(label,value){this.textContent=label;this.value=value}}
   if(motives){
     window.SKFormOptions={values:key=>key==='acta.motive'?motives:[]};
     const placeholder=new Option('Seleccionar…',''),special=new Option('Acta no elaborada','NO SE REGISTRÓ');
     Object.assign(elements.motivo,{options:[placeholder,special],querySelector:()=>special,replaceChildren(...options){this.options=options}});
   }
-  const context=vm.createContext({document,window,Option,Event:class{},db:{},all:async()=>clone(records),uuid:()=>`new-${++sequence}`,setTimeout:fn=>timers.push(fn),put:async(store,row)=>{
+  const context=vm.createContext({document,window,Option,Event:class{},db:{},all:async()=>clone(records),uuid:()=>`new-${++sequence}`,setTimeout:fn=>timers.push(fn),putHistoricalChange:async(store,original,row)=>{
+    assert.equal(store,'actas');assert.equal(original.id,row.id);const saved=clone(row),index=records.findIndex(x=>x.id===saved.id);if(index===-1)records.push(saved);else records[index]=saved;writes.push(saved);
+  },put:async(store,row)=>{
     assert.equal(store,'actas');const saved=clone(row),index=records.findIndex(x=>x.id===saved.id);if(index===-1)records.push(saved);else records[index]=saved;writes.push(saved);
   }});
   vm.runInContext(source.replace('window.SKActasAdmin={','window.SKActasAdmin={save,selectMode,updateMode,nextNumber,'),context);
@@ -326,4 +329,21 @@ test('la base central distingue varias actas sin número de un consecutivo invá
  assert.doesNotThrow(()=>context.validateActaNumbers_({actas:[row,{...row,id:'archive-b'}]},cloud));
  assert.throws(()=>context.validateActaNumbers_({actas:[{...row,sinNumero:false}]},cloud),/número válidos/);
  assert.throws(()=>context.validateActaNumbers_({actas:[{...row,fecha:'2025-02-30'}]},cloud),/fecha válida/);
+});
+
+
+test('el índice histórico conserva consecutivos sin cargar actas archivadas como documentos locales',async()=>{
+ const index=[{id:'old',tipo:'ACTA',fecha:'2026-01-01',consecutivo:100},{id:'oficio',tipo:'OFICIO',fecha:'2025-01-01',consecutivo:70},{id:'deleted',tipo:'ACTA',fecha:'2026-01-01',consecutivo:999,deleted:true}];
+ const s=app([],undefined,index);assert.equal(await s.api.nextNumber('ACTA',undefined,'2026'),101);assert.equal(await s.api.nextNumber('OFICIO'),71);assert.equal(s.records().length,0);
+ await s.previous(100);s.elements.fecha.value='01/01/2026';await s.save();assert.equal(s.writes.length,0);assert.match(s.nodes.actaStatus.textContent,/ya está registrada/);
+});
+test('la versión vigente del documento prevalece sobre su índice histórico al calcular el siguiente número',async()=>{
+ const s=app([{id:'old',tipo:'ACTA',fecha:'2026-01-01',consecutivo:100,deleted:true}],undefined,[{id:'old',tipo:'ACTA',fecha:'2026-01-01',consecutivo:100}]);
+ assert.equal(await s.api.nextNumber('ACTA',undefined,'2026'),1);
+});
+test('abre un documento archivado en memoria y crea únicamente su edición pendiente al guardar',async()=>{
+ const row={id:'remote',tipo:'ACTA',consecutivo:8,fecha:'2026-01-01',motivo:'DE COMPROMISO',enlace:'https://example.com/old',syncState:'synced'};
+ const s=app([],undefined,[{id:row.id,tipo:row.tipo,consecutivo:row.consecutivo,fecha:row.fecha}]);
+ await s.api.edit(row.id,row);assert.equal(s.records().length,0);assert.equal(s.elements.id.value,row.id);
+ s.elements.enlace.value='https://example.com/new';await s.save();assert.equal(s.records().length,1);assert.equal(s.writes[0].id,row.id);assert.equal(s.writes[0].enlace,'https://example.com/new');assert.equal(s.writes[0].syncState,'pending');
 });

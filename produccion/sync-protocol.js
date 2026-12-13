@@ -32,6 +32,12 @@
  function reconcile(result,sent,current,inventoryRequest,sentChanges=[]){
   const tables=['personal','assets','parts','inventoryCriteria','incomes','consumptions'];
   if(result?.ok!==true||tables.some(name=>!Array.isArray(result[name])))throw new Error('La respuesta central está incompleta. Los pendientes se conservaron.');
+  if(current.historyState?.version===1&&result.historyState?.version!==1)throw new Error('El servicio no confirmó la base del historial. Se conservó la copia anterior.');
+  if(result.historyState?.version===1){
+   const stock=result.stockSnapshot;
+   if(!stock||!Number.isFinite(Date.parse(stock.at))||stock.revision==null||!Array.isArray(stock.balances)||stock.balances.some(row=>!row?.origin||!row.partId||!Number.isFinite(row.quantity))||new Set(stock.balances.map(row=>row.origin+'|'+row.partId)).size!==stock.balances.length)
+    throw new Error('Los saldos centrales están incompletos. Se conservó la copia anterior.');
+  }
   const individual=result.syncProtocol===protocol;
   if(individual&&(!Array.isArray(result.acknowledgements)||!Array.isArray(result.inventoryCounts)||!Array.isArray(result.inventoryLatest)))throw new Error('Faltan las confirmaciones individuales. Los pendientes se conservaron.');
   if(!individual&&!Array.isArray(result.ack))throw new Error('La base central no confirmó los registros enviados.');

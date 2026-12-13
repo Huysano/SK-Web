@@ -2,7 +2,7 @@
 (()=>{
 'use strict';
 const yearOf=value=>String(value||'').match(/^(\d{4})-\d{2}-\d{2}(?:T|$)/)?.[1]||String(value||'').match(/^\d{2}\/\d{2}\/(\d{4})$/)?.[1]||'';
-let documentType='ACTA',originalMotive='';
+let documentType='ACTA',originalMotive='',selectedDocument=null;
 const typeOf=row=>row.tipo==='OFICIO'?'OFICIO':'ACTA';
 const actaLabel=row=>row.sinNumero===true?'Acta sin número':'Acta N.º '+(row.consecutivo||'Sin número');
 const unnumberedMode=form=>documentType==='ACTA'&&form.elements.modoRegistro.value==='sinNumero';
@@ -82,8 +82,10 @@ async function rows(type){
   const documents=(await all('actas')).filter(row=>isActiveDocument(row,type));
   return documents.sort(type==='ACTA'?compareActas:(a,b)=>Number(b.consecutivo)-Number(a.consecutivo));
 }
+function documentNumbers(list){return [...new Map([...(window.SKHistoryClient?.documentIndex?.()||[]),...list].map(row=>[row.id,row])).values()]}
 async function nextNumber(type=documentType,list,year=yearOf(today())){
-  return (list||await rows()).reduce((max,row)=>{
+  await window.SKHistoryClient?.refreshState?.();
+  return documentNumbers([...(await all('actas')),...(list||[])]).reduce((max,row)=>{
     const number=Number(row.consecutivo);
     return !row.deleted&&typeOf(row)===type&&(type!=='ACTA'||yearOf(row.fecha)===year)&&Number.isSafeInteger(number)&&number>max?number:max;
   },0)+1;
@@ -170,7 +172,7 @@ async function updateDeleteLast(){
  if(hint){hint.hidden=!allowed;hint.textContent='Verificando si esta acta se puede eliminar…';}
  if(!allowed||deleting)return;
  let reason;
- try{reason=await window.skSyncApi?.actaDeletionBlock?.(id)??'Actualiza la app para verificar la eliminación.'}
+ try{reason=await window.skSyncApi?.actaDeletionBlock?.(id,selectedDocument)??'Actualiza la app para verificar la eliminación.'}
  catch(error){reason=error.message||'No se pudo consultar la base central.'}
  if(revision!==deleteCheck||id!==form.elements.id.value)return;
  button.hidden=Boolean(reason);
@@ -201,7 +203,7 @@ async function deleteLastActa(){
  form.inert=true;
  button.disabled=true;
  try{
-  const row=(await rows()).find(item=>item.id===id);
+  const row=(await rows()).find(item=>item.id===id)||(selectedDocument?.id===id?selectedDocument:null);
   if(!row||id!==form.elements.id.value||documentType!=='ACTA')return;
   if(!await confirmActaDeletion(row)||id!==form.elements.id.value||documentType!=='ACTA')return;
   await window.skSyncApi.deleteActa(id,row);
@@ -241,11 +243,13 @@ async function render(){
 async function reset({keepRegistrationMode=false}={}){
   const form=document.getElementById('actaForm');if(!form)return;
   const mode=keepRegistrationMode?form.elements.modoRegistro.value:'nuevo';
-  originalMotive='';delete form._notCreatedDraft;form.reset();refreshMotives(form,'');form.elements.modoRegistro.value=mode;form.elements.id.value='';form.elements.fecha.value=displayDate(today());form.elements.fecha.setCustomValidity('');document.getElementById('actaStatus').hidden=true;updateMode();await updateNumber();
+  selectedDocument=null;originalMotive='';delete form._notCreatedDraft;form.reset();refreshMotives(form,'');form.elements.modoRegistro.value=mode;form.elements.id.value='';form.elements.fecha.value=displayDate(today());form.elements.fecha.setCustomValidity('');document.getElementById('actaStatus').hidden=true;updateMode();await updateNumber();
 }
 async function selectMode(type){if(type===documentType)return;documentType=type;await reset();await render()}
-async function edit(id){
-  const acta=(await rows()).find(x=>x.id===id);if(!acta)return;documentType=typeOf(acta);
+async function edit(id,selected){
+  const local=(await rows()).find(x=>x.id===id);
+  if(selected&&local?.syncState==='pending')throw new Error('Este documento tiene cambios pendientes. Sincroniza antes de editarlo.');
+  selectedDocument=selected||null;const acta=selected||local;if(!acta)return;documentType=typeOf(acta);
   const form=document.getElementById('actaForm');
   originalMotive=acta.motivo||'';delete form._notCreatedDraft;form.reset();refreshMotives(form,originalMotive);for(const field of ['id','consecutivo','fecha','area','motivo','asunto','dirigidoA','enlace'])if(form.elements[field])form.elements[field].value=acta[field]||'';
   form.elements.fecha.value=displayDate(acta.fecha);form.elements.fecha.setCustomValidity('');
@@ -260,14 +264,15 @@ async function save(event){
   if(form.inert||button.disabled)return;
   form.inert=true;button.disabled=true;
   try{
+    await window.SKHistoryClient?.refreshState?.();
     const fecha=readDate(form.elements.fecha);
     if(!fecha)throw new Error('Escribe una fecha válida en formato DD/MM/AAAA.');
     const year=yearOf(fecha),sinNumero=unnumberedMode(form);
-    const list=await rows(),id=form.elements.id.value,existing=id?list.find(x=>x.id===id):null,consecutivo=sinNumero?null:existing?(documentType==='ACTA'?Number(form.elements.numeroAnterior.value):Number(existing.consecutivo)):isPreviousActa(form)?Number(form.elements.numeroAnterior.value):await nextNumber(documentType,list,year),stamp=new Date().toISOString();
+    const list=await rows(),id=form.elements.id.value,existing=id?(list.find(x=>x.id===id)||(selectedDocument?.id===id?selectedDocument:null)):null,consecutivo=sinNumero?null:existing?(documentType==='ACTA'?Number(form.elements.numeroAnterior.value):Number(existing.consecutivo)):isPreviousActa(form)?Number(form.elements.numeroAnterior.value):await nextNumber(documentType,list,year),stamp=new Date().toISOString();
     if(id&&!existing)throw new Error('El documento ya no está disponible. Actualiza los datos e intenta nuevamente.');
     if(existing&&typeOf(existing)!==documentType)throw new Error('El tipo de documento no coincide.');
     if(!sinNumero&&(!Number.isSafeInteger(consecutivo)||consecutivo<1))throw new Error('Ingresa un número de acta entero mayor que cero.');
-    const conflicts=sinNumero?[]:list.filter(row=>row.id!==id&&typeOf(row)===documentType&&Number(row.consecutivo)===consecutivo&&(documentType!=='ACTA'||yearOf(row.fecha)===year));
+    const conflicts=sinNumero?[]:documentNumbers(await all('actas')).filter(row=>!row.deleted&&row.id!==id&&typeOf(row)===documentType&&Number(row.consecutivo)===consecutivo&&(documentType!=='ACTA'||yearOf(row.fecha)===year));
     const sameActa=Boolean(existing&&documentType==='ACTA'&&Number(existing.consecutivo)===consecutivo&&actaDay(existing.fecha)===actaDay(fecha));
     const correctArchiveDate=Boolean(existing&&documentType==='ACTA'&&isArchiveDate(fecha)&&
       yearOf(existing.fecha)===year&&Number(existing.consecutivo)===consecutivo);
@@ -302,7 +307,7 @@ async function save(event){
       if(!window.skSyncApi?.saveArchiveDate)throw new Error('Actualiza la app para corregir la fecha de esta acta.');
       await window.skSyncApi.saveArchiveDate(acta,existing);
     }else{
-      await put('actas',acta);
+      if(selectedDocument?.id===acta.id)await putHistoricalChange('actas',selectedDocument,acta);else await put('actas',acta);
       window.skSyncApi?.schedule?.(300);
     }
     window.dispatchEvent(new Event('skweb-documents-changed'));await reset({keepRegistrationMode:true});status.hidden=false;status.textContent=existing?'Cambios guardados.':sinNumero?'Acta sin número registrada y pendiente de sincronización.':`${documentType==='ACTA'?'Acta':'Oficio'} N.º ${consecutivo} ${documentType==='ACTA'?'registrada':'registrado'} y pendiente de sincronización.`;await render();
@@ -329,6 +334,7 @@ function mount(){
 
   <button type="button" id="actaClearLink" hidden>QUITAR ENLACE DEL DOCUMENTO</button><p id="actaReplaceHint" class="hint" hidden>Para reemplazar el documento, quita el enlace anterior y pega el enlace del archivo corregido. Pulsa GUARDAR CAMBIOS para confirmar.</p><div class="adminFormActions"><button type="button" id="newActa">LIMPIAR FORMULARIO</button><button type="submit" id="actaSave">REGISTRAR ACTA</button></div><p id="actaStatus" class="status" hidden></p></form></div><aside class="actaRecords" aria-label="Documentos registrados"><div id="actaList" class="actaList"></div></aside></div>`;
   document.querySelector('main')?.append(section);
+  window.SKHistoryClient?.attach?.(section.querySelector('.sectionHead'),{warehouse:'plaza',series:['actas'],title:'Historial de documentos'});
   section.querySelector('[name="noElaborada"]').addEventListener('change',updateNotCreated);
   section.querySelector('#actaDeleteLast').addEventListener('click',deleteLastActa);
   section.querySelector('#actaClearLink').addEventListener('click',()=>{

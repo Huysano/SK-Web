@@ -50,14 +50,22 @@
  }
  function validate(result,sent,current){
   if(result?.ok!==true||result.protocol!==protocol||!Number.isSafeInteger(result.cursor)||result.cursor<0||!Array.isArray(result.rows)||!Array.isArray(result.receipts)||!Array.isArray(result.balances)||!Array.isArray(result.roles)||!result.settings)throw new Error('Respuesta incompleta. Se conservan todos los pendientes.');
+  if(current.historyState?.version===1&&result.historyState?.version!==1)throw new Error('El servicio no confirmó la base del historial. Se conservó la copia anterior.');
   if(!result.reset&&result.cursor<(current.cursor||0))throw new Error('Llegó una respuesta anterior. Vuelve a sincronizar.');
   if(!current.catalog&&!result.catalog)throw new Error('Falta descargar el catálogo de la bodega.');
+  const compact=result.historyState?.version===1,base=compact?result.historyBaseRevision:0,pinned=compact?result.pinnedRows:[];
+  if(compact&&(!Number.isSafeInteger(base)||base<0||base>result.cursor||!Array.isArray(pinned)||!Number.isSafeInteger(result.historyState.epoch)))throw new Error('Falta la base del historial. Se conservó la copia anterior.');
+  if(compact&&!result.reset&&(current.cursor<base||current.historyState?.epoch!==result.historyState.epoch))throw new Error('La base del historial cambió. Vuelve a sincronizar.');
+  if(pinned.some(row=>!row?.id||!Number.isSafeInteger(row.revision)||row.revision<1||row.revision>base||row.status==='rejected'))throw new Error('Los préstamos recibidos no corresponden a la base del historial.');
   const revisions=new Set(result.rows.map(row=>row.revision));
-  if(new Set(result.rows.map(row=>row.id)).size!==result.rows.length)throw new Error('Movimientos duplicados en la respuesta.');
-  for(let revision=result.reset?1:(current.cursor||0)+1;revision<=result.cursor;revision++)if(!revisions.has(revision))throw new Error('Faltan movimientos de la sincronización. Se conservó la copia anterior.');
+  if(revisions.size!==result.rows.length)throw new Error('La respuesta contiene revisiones repetidas.');
+  if(new Set([...result.rows,...pinned].map(row=>row.id)).size!==result.rows.length+pinned.length)throw new Error('Movimientos duplicados en la respuesta.');
+  if(compact&&result.rows.some(row=>!Number.isSafeInteger(row.revision)||row.revision<=base||row.revision>result.cursor))throw new Error('La revisión de los movimientos no es válida.');
+  for(let revision=result.reset?base+1:Math.max(base+1,(current.cursor||0)+1);revision<=result.cursor;revision++)if(!revisions.has(revision))throw new Error('Faltan movimientos de la sincronización. Se conservó la copia anterior.');
   const receipts=new Map(result.receipts.map(row=>[row.id,row]));
   if(receipts.size!==result.receipts.length||receipts.size!==sent.length)throw new Error('Faltan confirmaciones individuales.');
-  const records=new Map([...(current.records||[]),...result.rows].map(row=>[row.id,row]));
+  if(result.confirmationRows!==undefined&&(!Array.isArray(result.confirmationRows)||result.confirmationRows.some(row=>!row?.id||!Number.isSafeInteger(row.revision)||row.revision<1||row.revision>result.cursor)))throw new Error('Las confirmaciones del historial no son válidas.');
+  const records=new Map([...(result.reset?[]:current.records||[]),...pinned,...result.rows,...(result.confirmationRows||[])].map(row=>[row.id,row]));
   for(const request of sent){
    const receipt=receipts.get(request.id),saved=records.get(request.id);
    if(!receipt||!['accepted','already-applied','rejected'].includes(receipt.status))throw new Error('Confirmación no válida.');
@@ -74,7 +82,7 @@
    const apply=()=>{if(++ready!==2)return;try{
     const receipts=validate(result,sent,current),records=tx.objectStore('records'),pending=tx.objectStore('pending');
     if(result.reset)for(const row of current.records)records.delete([account,row.id]);
-    for(const row of result.rows)records.put({...row,account});
+    for(const row of [...(result.pinnedRows||[]),...result.rows])records.put({...row,account});
     for(const row of sent){
      const request=pending.get([account,row.id]);request.onsuccess=()=>{
       if(!request.result||JSON.stringify(clean(request.result))!==JSON.stringify(clean(row)))return;
@@ -83,7 +91,7 @@
       else pending.delete([account,row.id]);
      };
     }
-    const {rows,receipts:ignored,records:unused,...metadata}=result;
+    const {rows,pinnedRows,confirmationRows,receipts:ignored,records:unused,...metadata}=result;
     tx.objectStore('meta').put({...current,...metadata,records:undefined,catalog:result.catalog||current.catalog},account);
    }catch(error){fail(error)}};
    const meta=tx.objectStore('meta').get(account);meta.onsuccess=()=>{Object.assign(current,meta.result||{});apply()};
