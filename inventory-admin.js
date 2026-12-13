@@ -518,6 +518,9 @@ const queueKey=(warehouse,itemId)=>warehouse==='plaza'?itemId:[warehouse,itemId]
 function queueQuantity(warehouse,itemId,quantity,observed,opening=false){
  window.SKAdminAuth?.requireActive?.();
  if(!window.SKAdminAuth?.isAdmin?.())throw new Error('Solo un administrador puede editar cantidades desde SK Web.');
+ if(!Object.hasOwn(warehouseNames,warehouse))throw new Error('Bodega desconocida.');
+ if(!Number.isFinite(quantity)||quantity<0||quantity>Number.MAX_SAFE_INTEGER)
+  throw new Error('El saldo final debe estar entre cero y '+Number.MAX_SAFE_INTEGER+'.');
  const table=stockTable(warehouse),id=queueKey(warehouse,itemId);
  return inventoryTransaction(['inventoryCriteria',table,quantityAdjustments],(tx,abort)=>{
   const queue=tx.objectStore(quantityAdjustments);
@@ -527,6 +530,9 @@ function queueQuantity(warehouse,itemId,quantity,observed,opening=false){
   existing.onsuccess=()=>{
    const current=stocks.result.find(row=>row.itemId===itemId);
    if(!canAdjustQuantity(item.result,current,warehouse))return abort('El criterio ya no permite editar la cantidad.');
+   if((quantityFlag(item.result.isYtSpare)||warehouse!=='plaza'&&!quantityFlag(item.result.fractionable))&&!Number.isSafeInteger(quantity))
+    return abort('El elemento requiere cantidades enteras.');
+   if(!Number.isFinite(Number(current?.quantity||0)))return abort('El saldo de este elemento no es válido. Actualiza los saldos.');
    if(existing.result)return abort('Este elemento ya tiene un ajuste pendiente en esta bodega.');
    if(current?.syncState==='pending')return abort('Primero sincroniza los cambios del criterio de este elemento.');
    const meta=warehouse!=='plaza'&&stocks.result.find(row=>!row.itemId);
@@ -869,7 +875,7 @@ async function openQuantities(options={}){
   if(button.disabled||!countField.hidden||!window.SKAdminAuth?.canView?.('inventoryQuantities')||!form.reportValidity())return;
   const id=selected?.id,value=finalQuantity(),raw=quantity.value;
   if(!window.SKAdminAuth.isAdmin())return;
-  if(!id||!Number.isFinite(value)||value<0){status.textContent='El saldo final debe ser cero o mayor.';return}
+  if(!id||!Number.isFinite(value)||value<0||value>Number.MAX_SAFE_INTEGER){status.textContent='El saldo final debe estar entre cero y '+Number.MAX_SAFE_INTEGER+'.';return}
   if(quantity.step==='1'&&!Number.isSafeInteger(value)){status.textContent='El elemento requiere cantidades enteras.';return}
   const observed=stock;
   selectionVersion++;button.dataset.saving='1';warehouseSwitch.disabled=search.disabled=quantity.disabled=button.disabled=true;menu.hidden=true;

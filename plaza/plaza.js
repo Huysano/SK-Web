@@ -463,7 +463,26 @@ function matchesItemSearch(text,number,query){
   }
   function addDeliveryItem(){const form=$('#deliveryForm');if(deliverySaving||!form.elements.itemId.value)return;const row=currentDeliveryItem();if(!row)return;deliveryDraft.push(row);clearItemSearch(form);form.elements.quantity.value='1';form.elements.destination.value='';delete form.elements.destination.dataset.manualArea;form.elements.destinationLevel.value='';form.elements.notes.value='';renderDeliveryDraft();updateDeliveryFields()}
   function setupIncomeForm(){const form=$('#incomeForm'),itemLabel=form.elements.itemId.closest('label'),quantityLabel=form.elements.quantity.closest('label'),notesLabel=form.elements.notes.closest('label'),personLabel=$('#incomeCollaboratorSearch').closest('label'),newButton=$('#newIncomeCollaborator'),editButton=$('#editIncomeCollaborator'),submit=form.querySelector('button[type="submit"],button:not([type])'),addButton=document.createElement('button'),draft=document.createElement('div');itemLabel.childNodes[0].textContent='SELECCIONE ELEMENTO A INGRESAR';itemLabel.id='incomeItemField';quantityLabel.id='incomeQuantityField';notesLabel.id='incomeNotesField';personLabel.childNodes[0].textContent='QUIÉN TRAE';addButton.type='button';addButton.id='addIncomeItem';addButton.disabled=true;addButton.textContent='+ AGREGAR ELEMENTO';draft.id='incomeDraft';draft.className='deliveryDraft';submit.textContent='REGISTRAR INGRESO';const cancel=document.createElement('button');cancel.type='button';cancel.id='cancelIncomeBtn';cancel.textContent='CANCELAR';cancel.addEventListener('click',goBackPlaza);const actions=document.createElement('div');actions.className='deliveryFormActions';actions.append(submit,cancel);form.append(itemLabel,quantityLabel,notesLabel,addButton,draft,personLabel,newButton,editButton,actions);addButton.addEventListener('click',addIncomeItem);form.elements.itemId.addEventListener('change',renderIncomeDraft);draft.addEventListener('click',event=>{const button=event.target.closest('[data-remove-income]');if(!button||incomeSaving)return;incomeDraft.splice(Number(button.dataset.removeIncome),1);renderIncomeDraft()})}
-  function currentIncomeItem(){const form=$('#incomeForm'),item=findItem(form.elements.itemId.value);if(!item){alert('Selecciona el elemento a ingresar.');return null}const fixed=isFixedItem(item),quantity=fixed?1:Number(form.elements.quantity.value);if(!(quantity>0)){alert('Cantidad mínima no válida');return null}let assetData={};if(fixed){assetData=window.SKPlazaIncomeAsset?.captureCurrent?.()||{};if(!assetData.assetId&&!assetData.assetCandidate)return null}return{itemId:item.id,itemName:itemRecordName(item),quantity,notes:fixed?form.elements.notes.value.trim():'',...assetData}}
+  function currentIncomeItem(){
+    const form=$('#incomeForm'),item=findItem(form.elements.itemId.value);
+    if(!item||item.deleted||item.active===false){alert('Selecciona un elemento habilitado para ingresar.');return null}
+    const fixed=isFixedItem(item),quantity=fixed?1:Number(form.elements.quantity.value);
+    if(!Number.isFinite(quantity)||!(quantity>0)){alert('Cantidad mínima no válida');return null}
+    let assetData={};
+    if(fixed){assetData=window.SKPlazaIncomeAsset?.captureCurrent?.()||{};if(!assetData.assetId&&!assetData.assetCandidate)return null}
+    return{itemId:item.id,itemName:itemRecordName(item),quantity,notes:fixed?form.elements.notes.value.trim():'',...assetData};
+  }
+  function validateIncomeBatch(batch){
+    for(const draft of batch){
+      const item=findItem(draft.itemId),quantity=Number(draft.quantity);
+      if(!item||item.deleted||item.active===false)throw new Error('Un elemento ya no está habilitado para ingresar. Revisa el registro.');
+      if(!Number.isFinite(quantity)||!(quantity>0))throw new Error((draft.itemName||itemName(item))+' · Cantidad mínima no válida');
+      const fixed=isFixedItem(item),hasAsset=Boolean(draft.assetId||draft.assetCandidate);
+      if(fixed!==hasAsset||fixed&&quantity!==1)throw new Error('Selecciona cada activo fijo por separado, con cantidad 1.');
+      draft.quantity=quantity;
+    }
+    window.SKPlazaIncomeAsset?.validateBatch?.(batch);
+  }
   function updateIncomeButtons(form){
     const selected=Boolean(form.elements.itemId.value);
     $('#addIncomeItem').disabled=incomeSaving||!selected;
@@ -488,7 +507,53 @@ function matchesItemSearch(text,number,query){
   function incomeSource(id){
     return id===incomeSupplier.id ? incomeSupplier : (data.personal||[]).find(row=>row.id===id&&!row.deleted);
   }
-  async function saveIncomeBatch(form){if(incomeSaving||(!incomeDraft.length&&!form.elements.itemId.value))return false;if(form.elements.itemId.closest?.('label')?._validateItemSearch?.()===false)return false;let shift;try{shift=movementShift()}catch(error){alert(error.message);return false}incomeSaving=true;updateIncomeButtons(form);try{const batch=incomeDraft.map(row=>({...row}));if(form.elements.itemId.value){const row=currentIncomeItem();if(!row)return false;batch.push(row)}if(!batch.length){alert('Agrega por lo menos un elemento al ingreso.');return false}const broughtById=form.elements.broughtById.value;if(!broughtById){alert('Busca y selecciona quién trae.');return false}if(!validateIncomeCollaborator(broughtById))return false;try{window.SKPlazaIncomeAsset?.validateBatch?.(batch)}catch(error){alert(error.message);return false}const next=movementSnapshot(data,'blendingIncomes',batch.map(row=>row.assetId).filter(Boolean));const person=incomeSource(broughtById),times=movementTimes(form),syncEventId=uuid(),newMarkedAssets=[];for(const draft of batch){let asset=null;if(draft.assetId||draft.assetCandidate){asset=window.SKPlazaIncomeAsset?.commit?.(draft,times.createdAt,person,next,times.recordedAt,shift)||null;if(!asset)throw new Error(`No fue posible preparar el activo ${draft.itemName}.`);if(draft.assetCandidate&&asset.markingPolicy==='letters-v1'&&!newMarkedAssets.some(row=>row.id===asset.id))newMarkedAssets.push(asset)}const rowId=uuid(),row={id:rowId,syncEventId,itemId:draft.itemId,itemName:draft.itemName,quantity:draft.quantity,notes:draft.notes||'',broughtById:person===incomeSupplier?'':broughtById,broughtByName:person?.nombre||'',broughtByDocument:person?.documento||'',assetId:asset?.id||draft.assetId||'',assetLabel:asset?assetLabel(asset):draft.assetLabel||'',...(draft.incomeType?{incomeType:draft.incomeType,originMine:draft.originMine}:{}),...(draft.receivedState?{receivedState:draft.receivedState}:{}),...(draft.recoveredLoss?{recoveredLoss:true}:{}),operatorId:user?.id||'',operatorDocument:user?.documento||'',operatorName:user?.nombre||'',...shift,...times,syncState:'pending'};(next.blendingIncomes||(next.blendingIncomes=[])).push(row)}form.inert=true;await persistLocalChange(next,['blendingIncomes','assets']);incomeDraft=[];discardIncomeForm();renderRecentQueries();updatePendingBadge();if(!window.SKAssetMarking.saved(newMarkedAssets))await showSavedCheck('INGRESO REGISTRADO');setTimeout(()=>sync(true),0);return true}catch(error){alert(error.message||'No fue posible guardar el registro.');return false}finally{form.inert=false;incomeSaving=false;updateIncomeButtons(form)}}
+  async function saveIncomeBatch(form){
+    if(incomeSaving||(!incomeDraft.length&&!form.elements.itemId.value))return false;
+    if(form.elements.itemId.closest?.('label')?._validateItemSearch?.()===false)return false;
+    let shift;try{shift=movementShift()}catch(error){alert(error.message);return false}
+    incomeSaving=true;updateIncomeButtons(form);
+    try{
+      const batch=incomeDraft.map(row=>({...row}));
+      if(form.elements.itemId.value){const row=currentIncomeItem();if(!row)return false;batch.push(row)}
+      if(!batch.length){alert('Agrega por lo menos un elemento al ingreso.');return false}
+      const broughtById=form.elements.broughtById.value;
+      if(!broughtById){alert('Busca y selecciona quién trae.');return false}
+      if(!validateIncomeCollaborator(broughtById))return false;
+      validateIncomeBatch(batch);
+      const stockItems=batch.filter(row=>!row.assetId&&!row.assetCandidate).map(row=>row.itemId);
+      const stockIds=stockItems.map(id=>stockForItem(findItem(id),data)?.id).filter(Boolean);
+      const next=movementSnapshot(data,'blendingIncomes',batch.map(row=>row.assetId).filter(Boolean),[...stockItems,...stockIds]);
+      const person=incomeSource(broughtById),times=movementTimes(form),syncEventId=uuid(),newMarkedAssets=[];
+      for(const draft of batch){
+        let asset=null,balance={};
+        if(draft.assetId||draft.assetCandidate){
+          asset=window.SKPlazaIncomeAsset?.commit?.(draft,times.createdAt,person,next,times.recordedAt,shift)||null;
+          if(!asset)throw new Error(`No fue posible preparar el activo ${draft.itemName}.`);
+          if(draft.assetCandidate&&asset.markingPolicy==='letters-v1'&&!newMarkedAssets.some(row=>row.id===asset.id))newMarkedAssets.push(asset);
+        }else{
+          const item=findItem(draft.itemId),stocks=next.inventoryStock||(next.inventoryStock=[]);
+          let stock=stockForItem(item,next);
+          if(!stock){stock={id:'stock-'+draft.itemId,itemId:draft.itemId,quantity:0};stocks.push(stock)}
+          const before=Number(stock.quantity??stock.cantidad??stock.stock??stock.existencia??0),after=before+draft.quantity;
+          if(!Number.isFinite(before)||!Number.isFinite(after))throw new Error('Revisa la cantidad y la existencia de '+(draft.itemName||itemName(item))+'.');
+          stock.quantity=after;stock.updatedAt=times.recordedAt;
+          balance={balanceBefore:before,balanceAfter:after};
+        }
+        const row={id:uuid(),syncEventId,itemId:draft.itemId,itemName:draft.itemName,quantity:draft.quantity,notes:draft.notes||'',
+          broughtById:person===incomeSupplier?'':broughtById,broughtByName:person?.nombre||'',broughtByDocument:person?.documento||'',
+          assetId:asset?.id||draft.assetId||'',assetLabel:asset?assetLabel(asset):draft.assetLabel||'',
+          ...(draft.incomeType?{incomeType:draft.incomeType,originMine:draft.originMine}:{}),
+          ...(draft.receivedState?{receivedState:draft.receivedState}:{}),...(draft.recoveredLoss?{recoveredLoss:true}:{}),
+          operatorId:user?.id||'',operatorDocument:user?.documento||'',operatorName:user?.nombre||'',...shift,...times,...balance,syncState:'pending'};
+        (next.blendingIncomes||(next.blendingIncomes=[])).push(row);
+      }
+      form.inert=true;await persistLocalChange(next,['blendingIncomes','assets','inventoryStock']);
+      incomeDraft=[];discardIncomeForm();renderRecentQueries();updatePendingBadge();
+      if(!window.SKAssetMarking.saved(newMarkedAssets))await showSavedCheck('INGRESO REGISTRADO');
+      setTimeout(()=>sync(true),0);return true;
+    }catch(error){alert(error.message||'No fue posible guardar el registro.');return false}
+    finally{form.inert=false;incomeSaving=false;updateIncomeButtons(form)}
+  }
   function catalogHas(key,value){const clean=String(value||'').trim();if(!clean)return false;const catalog=window.SKFormOptions?.values?.(key)||[];return !catalog.length||catalog.some(option=>norm(option)===norm(clean))}
   function deliveryRecipientIssues(person){if(!person)return['funcionario'];const company=String(person.empresa||person.EMPRESA||'').trim(),area=String(person.area||person.AREA||'').trim(),cargo=String(person.cargo||person.CARGO||'').trim(),fields=[];if(!catalogHas('personal.company',company))fields.push('empresa');const validArea=area&&(window.SKFormOptions?.validPersonalArea?window.SKFormOptions.validPersonalArea(company,area):catalogHas('personal.area',area));if(!validArea)fields.push('área');if(!catalogHas('personal.role',cargo)||norm(cargo)==='no informado')fields.push('cargo');if(norm(area)==='seguridad fisica'&&norm(company)==='desmin')fields.push('empresa','área');return[...new Set(fields)]}
   function validateDeliveryRecipient(recipientId,{announce=true}={}){const person=(data.personal||[]).find(row=>row.id===recipientId&&!row.deleted);if(!person){if(announce)alert('No se puede registrar la entrega porque el funcionario seleccionado no aparece en Personal. Busca y selecciona nuevamente el funcionario.');return false}const fields=deliveryRecipientIssues(person);if(!fields.length)return true;const name=person.nombre||person.documento||'El funcionario seleccionado',securityConflict=norm(person.area||person.AREA)==='seguridad fisica'&&norm(person.empresa||person.EMPRESA)==='desmin';window.SKPlaza?.showRecipientEdit?.(person.id,fields);if(announce){const cause=securityConflict?'La combinación EMPRESA DESMIN y ÁREA Seguridad física no es válida.':'Uno o más datos ya no coinciden con las opciones vigentes del formulario de Personal.';alert(`Hay información del funcionario por actualizar.\n\n${name}\n\n${cause}\n\nCampo${fields.length>1?'s':''} a actualizar: ${fields.join(', ').toUpperCase()}.\n\n${window.SKPlaza?.canEditPerson?.(person)?'Usa EDITAR COLABORADOR para corregir la información.':'Solicita la corrección a un auxiliar o administrador.'}`)}return false}

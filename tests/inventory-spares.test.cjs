@@ -225,6 +225,36 @@ test('un ajuste antiguo confirmado conserva movimientos posteriores al reintenta
  assert.equal((await h.ctx.all('warehouseQuantityHistory'))[0].balanceAfter,10);
 });
 
+test('el ajuste inválido se detecta en el equipo sin encolarlo ni tocar pendientes anteriores',async()=>{
+ const h=await harness();
+ h.ctx.window.SKAdminAuth={isAdmin:()=>true,user:()=>({username:'principal'}),request:()=>assert.fail('No debe consultar el servidor')};
+ const source=fs.readFileSync('inventory-admin.js','utf8').replace('window.SKInventoryAdmin={mount','window.SKInventoryAdmin={queueQuantity,mount');
+ vm.runInContext(source,h.ctx);
+ const api=h.ctx.window.SKInventoryAdmin,item={id:'item',name:'Brocas'},stock={id:'stock-item',itemId:'item',quantity:8,updatedAt:'1'};
+ const previous={id:'otro',itemId:'otro',quantity:5,operationId:'pendiente-anterior',syncState:'pending'};
+ await h.ctx.put('inventoryCriteria',item);await h.ctx.put('inventoryStock',stock);await h.ctx.put('inventoryQuantityAdjustments',previous);
+ for(const quantity of [NaN,Infinity,-1,Number.MAX_SAFE_INTEGER+1,'5']){
+  await assert.rejects(async()=>api.queueQuantity('plaza',item.id,quantity,stock),/saldo final/);
+  assert.deepEqual(await h.ctx.all('inventoryQuantityAdjustments'),[previous]);
+  assert.deepEqual(await h.ctx.all('inventoryStock'),[stock]);
+ }
+});
+
+test('el ajuste vuelve a comprobar el criterio local vigente antes de guardar cantidades fraccionadas',async()=>{
+ const h=await harness();h.ctx.window.SKAdminAuth={isAdmin:()=>true,user:()=>({username:'principal'})};
+ const source=fs.readFileSync('inventory-admin.js','utf8').replace('window.SKInventoryAdmin={mount','window.SKInventoryAdmin={queueQuantity,mount');
+ vm.runInContext(source,h.ctx);
+ const api=h.ctx.window.SKInventoryAdmin,item={id:'item',name:'Cable',fractionable:true},stock={id:'item',itemId:'item',quantity:8,updatedAt:'1|8'};
+ await h.ctx.put('inventoryCriteria',item);await h.ctx.put('productionQuantityCache',stock);
+ // Otra pestaña cambia el criterio después de abrir el formulario.
+ await h.ctx.put('inventoryCriteria',{...item,fractionable:false});
+ await assert.rejects(api.queueQuantity('production',item.id,1.5,stock),/enteras/);
+ assert.equal((await h.ctx.all('inventoryQuantityAdjustments')).length,0);
+ await h.ctx.put('inventoryCriteria',item);await api.queueQuantity('production',item.id,1.5,stock);
+ assert.equal((await h.ctx.all('inventoryQuantityAdjustments'))[0].quantity,1.5);
+ assert.deepEqual(await h.ctx.all('productionQuantityCache'),[stock]);
+});
+
 test('un auxiliar conserva ajustes antiguos rechazados y no los envía al servidor',async()=>{
  const h=await harness();h.ctx.window.SKAdminAuth={isAdmin:()=>false,user:()=>({username:'auxiliar'}),request:()=>assert.fail('No debe enviar saldos')};
  await h.ctx.put('inventoryCriteria',{id:'item',name:'Brocas'});

@@ -329,7 +329,7 @@ async function saveStock(event,{form:stockForm,kind}){
  if(!canSaveStock(kind,active.user.role)){tell('Tu cuenta no tiene permiso para guardar este movimiento.',true);return;}
  if(!Array.isArray(state.incomes)){tell('Sincroniza una vez para descargar el inventario antes de guardar.',true);return;}
  const {origen,partId,fechaISO,cantidad}=stockForm.elements;
- const part=catalog().find(row=>row.id===partId.value);
+ const part=window.SKSpareCatalog.filter(catalog(),origen.value.replace(/\d+$/,''),origen.value).find(row=>row.id===partId.value);
  if(!part){tell('Selecciona un repuesto de la lista.',true);return;}
  if(cantidad.value===''){tell('Escribe la cantidad que deseas guardar.',true);return;}
  const date=readDate(fechaISO),quantity=Number(cantidad.value);
@@ -340,6 +340,9 @@ async function saveStock(event,{form:stockForm,kind}){
  try{
   window.SKRecordLimits?.check(record);
   const fresh=await changeState(active.user.document,current=>{
+   const available=window.SKSpareCatalog.merge(current.parts||[],current.inventoryCriteria||[]);
+   if(!window.SKSpareCatalog.filter(available,record.origen.replace(/\d+$/,''),record.origen).some(row=>row.id===record.partId))
+    throw new Error('El repuesto ya no está disponible en este inventario. Selecciónalo de nuevo.');
    const pending=current.pending||[];
    return {...current,pending:[...pending,record]};
   });
@@ -429,6 +432,10 @@ function paintParts(){
  if(partCards.hidden)return;
  const origin=fields.tipoEquipo.value+inventoryOrigin;
  paintPartCards(partCards,filterParts(partOptions(),partSearch.value),origin,partSearch.value,row=>{
+  if(draft.some(line=>line.origen===origin&&line.partId===row.id)){
+   status('El repuesto ya está agregado. Aumenta la cantidad en el renglón existente.');
+   closeParts();paintDraft();return;
+  }
   draft.push({partId:row.id,itemId:row.criterionId||'',noItem:row.numero||'',nombreRepuesto:row.nombre,cantidad:1,origen:origin,tipoEquipo:fields.tipoEquipo.value});
   partSearch.blur();
   closeParts();
@@ -1077,6 +1084,32 @@ async function openWorkspace({offlineAccess=!navigator.onLine}={}){
   if(session===active&&syncConnectionFailed)showOfflineEntry();
  }
 }
+function prepareConsumptionRows(lines,shared,snapshot,actor){
+ if(!lines.length)throw new Error('Selecciona al menos un repuesto.');
+ const type=shared.tipoEquipo,asset=(snapshot.assets||[]).find(row=>row.id===shared.assetId&&!row.deleted);
+ if(!['YT','Columna'].includes(type)||!asset||!norm(asset.clase).startsWith(norm(type))||!availableForConsumption(asset))
+  throw new Error('Selecciona un equipo habilitado para registrar el consumo.');
+ const responsible=(snapshot.personal||[]).find(row=>row.id===shared.responsableId&&!row.deleted);
+ if(!responsible)throw new Error('Selecciona el mecánico o responsable de la reparación del listado de Personal.');
+ const roles=Array.isArray(actor.roles)?actor.roles:[actor.role];
+ const own=actor.personId||(snapshot.personal||[]).find(row=>String(row.documento||'').trim()===String(actor.document||''))?.id;
+ if(roles.includes('mechanic')&&!roles.some(role=>['admin','assistant'].includes(role))&&responsible.id!==own)
+  throw new Error('El mecánico solo puede registrar consumos a su nombre.');
+ if(!/^[DTS]$/.test(shared.turno||''))throw new Error('Selecciona un turno válido.');
+ const catalog=window.SKSpareCatalog.merge(snapshot.parts||[],snapshot.inventoryCriteria||[]),seen=new Set();
+ return lines.map(row=>{
+  const quantity=Number(row.cantidad),origin=String(row.origen||'');
+  if(!Number.isSafeInteger(quantity)||quantity<1)throw new Error('Ingresa una cantidad entera mayor que cero para cada repuesto.');
+  if(row.tipoEquipo!==type||!/^(?:YT|Columna)(?:28|29)$/.test(origin)||!origin.startsWith(type))
+   throw new Error('Todos los repuestos deben corresponder al tipo de equipo seleccionado.');
+  const part=window.SKSpareCatalog.filter(catalog,type,origin).find(part=>part.id===row.partId||part.criterionId===row.partId);
+  if(!part)throw new Error('Un repuesto ya no está disponible en este inventario. Retíralo y selecciónalo de nuevo.');
+  const key=origin+'|'+part.id;
+  if(seen.has(key))throw new Error('El repuesto ya está agregado. Aumenta la cantidad en el renglón existente.');
+  seen.add(key);
+  return {...row,...shared,partId:part.id,itemId:part.criterionId||'',noItem:part.numero||'',nombreRepuesto:part.nombre,cantidad:quantity};
+ });
+}
 form.onsubmit=async event=>{
  event.preventDefault();if(saving||!draft.length)return;
  if(!session)return status('Inicia sesión para guardar.');
@@ -1089,13 +1122,15 @@ form.onsubmit=async event=>{
   if(lines.some(row=>!Number.isSafeInteger(row.cantidad)||row.cantidad<1))throw new Error('Ingresa una cantidad entera mayor que cero para cada repuesto.');
   if(lines.some(row=>row.tipoEquipo!==fields.tipoEquipo.value))throw new Error('Todos los repuestos deben corresponder al tipo de equipo seleccionado.');
   refreshShift();
-  const shared={turno:fields.turno.value,assetId:fields.assetId.value,responsableId:fields.responsableId.value,fechaISO:readDate(fields.fechaISO)};
+  const shared={turno:fields.turno.value,assetId:fields.assetId.value,responsableId:fields.responsableId.value,fechaISO:readDate(fields.fechaISO),tipoEquipo:fields.tipoEquipo.value};
   if(!shared.fechaISO){fields.fechaISO.reportValidity();return}
   if(!shared.responsableId)throw new Error('Selecciona el mecánico o responsable de la reparación.');
-  const records=lines.map(row=>({...shared,...row,syncState:'pending',registradoPorNombre:active.user.name,registradoPor:active.user.document,registradoPorId:active.user.personId,id:crypto.randomUUID(),createdAt:new Date().toISOString()}));
-  for(const row of records)window.SKRecordLimits?.check(row);
   form.inert=true;
-  const fresh=await changeState(active.user.document,current=>({...current,pending:[...(current.pending||[]),...records]}));
+  const fresh=await changeState(active.user.document,current=>{
+   const records=prepareConsumptionRows(lines,shared,current,active.user).map(row=>({...row,syncState:'pending',registradoPorNombre:active.user.name,registradoPor:active.user.document,registradoPorId:active.user.personId,id:crypto.randomUUID(),createdAt:new Date().toISOString()}));
+   for(const row of records)window.SKRecordLimits?.check(row);
+   return {...current,pending:[...(current.pending||[]),...records]};
+  });
   if(session===active){
    state=fresh;draft=[];form.reset();byId('inventoryOrigin').value=inventoryOrigin;
    fields.assetId.value='';selectedMachineLabel='';closeMachine();closeParts();

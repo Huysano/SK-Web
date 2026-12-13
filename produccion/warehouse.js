@@ -248,12 +248,9 @@
   const creating=fixed&&view==='income'&&f.assetMode.value==='new';
   find('[data-asset-mode]').hidden=!fixed||view!=='income';find('[data-new-asset]').hidden=!creating;
   find('[data-asset]').hidden=!fixed||creating;
-  f.assetId.required=Boolean(fixed&&!creating);f.quantity.min=selected?.isYtSpare||fixed?'1':'0.001';f.quantity.step=selected?.isYtSpare||fixed?'1':'any';f.quantity.readOnly=Boolean(fixed);if(fixed)f.quantity.value='1';
+  const wholeUnits=fixed||selected?.isYtSpare||selected&&!selected.fractionable;
+  f.assetId.required=Boolean(fixed&&!creating);f.quantity.min=wholeUnits?'1':'0.000001';f.quantity.step=wholeUnits?'1':'any';f.quantity.readOnly=Boolean(fixed);if(fixed)f.quantity.value='1';
   const selectedAssets=fixedAssets(selected,view);
-  if(satellite&&!fixed){
-   f.quantity.step=selected?.fractionable?'any':'1';
-   f.quantity.min=selected?.fractionable?'0.001':'1';
-  }
   selectOptions(f.assetId,selectedAssets.map(row=>[row.id,assetLabel(row)]),fixed&&outgoing(view)&&!selectedAssets.length?'Sin activos disponibles en '+name:'Seleccionar activo');
   find('[data-source-loan]').hidden=satellite||view!=='transfer_out';
   const sourceLoans=records().filter(row=>row.kind==='transfer_in'&&row.sourceLoan&&row.itemId===selected?.id&&!records().some(out=>out.sourceLoanId===row.sourceDeliveryId)&&!pending().some(out=>!out.syncRejected&&out.sourceLoanId===row.sourceDeliveryId));
@@ -719,6 +716,36 @@
    finally{busy=false;activeSync=null;if(session===active)paintWarehouse();}
   })();return activeSync;
  }
+ function prepareWarehouseMovement(request,criterion,currentDate,sourceLoan){
+  if(!criterion||criterion.deleted||criterion.active===false)throw new Error('Selecciona un elemento disponible del catálogo.');
+  const fixed=criterion.isFixedAsset===true,spare=flagged(criterion.isYtSpare),quantity=Number(request.quantity);
+  if(!Number.isFinite(quantity)||quantity<0.000001||quantity>1000000000)throw new Error('Escribe una cantidad válida, hasta 1.000.000.000.');
+  if(fixed&&quantity!==1)throw new Error('Registra una unidad por activo fijo.');
+  if(!fixed&&(spare||!criterion.fractionable)&&!Number.isSafeInteger(quantity))throw new Error('Este elemento debe registrarse en cantidades enteras.');
+  if(request.kind==='loan'&&!criterion.allowLoan)throw new Error('El criterio no permite préstamos.');
+  const date=String(request.fechaISO||''),parsed=new Date(date+'T00:00:00Z');
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(parsed.getTime())||parsed.toISOString().slice(0,10)!==date||date>currentDate)
+   throw new Error('Escribe una fecha válida que no sea posterior a hoy.');
+  const prepared={...request,quantity,destination:String(request.destination||'').trim()};
+  if(['delivery','loan'].includes(request.kind)&&!prepared.destination)throw new Error('Indica dónde estará el elemento.');
+  if(request.kind==='transfer_out'&&request.sourceLoanId){
+   if(!sourceLoan||sourceLoan.kind!=='transfer_in'||!sourceLoan.sourceLoan||sourceLoan.itemId!==criterion.id||fixed&&sourceLoan.assetId!==request.assetId)
+    throw new Error('Selecciona un préstamo de Plaza correspondiente a este elemento.');
+   if(quantity!==sourceLoan.quantity)throw new Error('El préstamo de Plaza debe devolverse completo.');
+  }
+  if(request.newAsset){
+   if(!fixed||request.kind!=='income')throw new Error('Solo se registran activos nuevos desde Ingresos.');
+   const asset={...request.newAsset};
+   for(const field of ['serial','modelo','marcaComercial','marcaAnterior','numeroClase','minaOrigen','longitud'])asset[field]=String(asset[field]||'').trim();
+   asset.minaOrigen=asset.minaOrigen||'Sandra K';
+   for(const [flag,field,label] of [['usesLength','longitud','el largo'],['usesModel','modelo','el modelo'],['usesManufacturer','marcaComercial','el fabricante']])
+    if(flagged(criterion[flag])&&!asset[field])throw new Error('Completa '+label+' del activo.');
+   if(!window.SKAssetRules.hasIdentity({...asset,clase:criterion.name},criterion))throw new Error('Ingresa el SERIAL real o «No registra».');
+   if(!window.SKAssetRules.automaticNumberEligible(criterion.name)&&!asset.numeroClase)throw new Error('Falta el número de clase del activo.');
+   prepared.newAsset=asset;
+  }
+  return prepared;
+ }
  form.onsubmit=async event=>{
   event.preventDefault();if(form.hidden||savingMovement||!session||!['income','delivery','loan','return','transfer_out'].includes(view))return;
   const active=session,returning=view==='return',loan=returning?returnLoan():null;
@@ -748,8 +775,9 @@
    const creating=selected.isFixedAsset&&view==='income'&&f.assetMode.value==='new';
    if(selected.isFixedAsset&&!assetId&&!creating)throw new Error('Selecciona el activo registrado.');
    if(selected.isFixedAsset&&outgoing(view)&&!fixedAssets(selected,view).some(asset=>asset.id===assetId))throw new Error('El activo no está disponible en la bodega de '+name+'.');
+   const sourceLoan=view==='transfer_out'?records().find(row=>row.sourceDeliveryId===f.sourceLoanId.value):null;
+   const row=prepareWarehouseMovement({id:crypto.randomUUID(),kind:view,recordedBy:actor.document,recordedByName:actor.name,shiftKeeperId:keeper.id,shiftKeeperDocument:keeper.documento,shiftKeeperName:keeper.nombre,itemId:selected.id,quantity,fechaISO:date,assetId,personId:f.personId.value,destination:f.destination.value,loanId:loan?.id||'',sourceLoanId:view==='transfer_out'?f.sourceLoanId.value:'',incomeType:view==='income'?f.incomeType.value:'',notes:f.notes.value.trim(),createdAt:new Date().toISOString(),...(creating?{newAsset:{id:crypto.randomUUID(),serial:f.newSerial.value,modelo:f.newModel.value,marcaComercial:f.newBrand.value,marcaAnterior:f.newMark.value,numeroClase:f.newNumber.value,minaOrigen:f.newMine.value,longitud:f.newLength.value}}:{})},selected,today(),sourceLoan);
    if(view==='transfer_out'&&!confirm('¿Enviar '+quantity+' '+selected.name+' a Plaza Blending? Al sincronizar se descontará en '+name+' y se registrará el ingreso en Plaza.'))return;
-   const row={id:crypto.randomUUID(),kind:view,recordedBy:actor.document,recordedByName:actor.name,shiftKeeperId:keeper.id,shiftKeeperDocument:keeper.documento,shiftKeeperName:keeper.nombre,itemId:selected.id,quantity,fechaISO:date,assetId,personId:f.personId.value,destination:f.destination.value.trim(),loanId:loan?.id||'',sourceLoanId:view==='transfer_out'?f.sourceLoanId.value:'',incomeType:view==='income'?f.incomeType.value:'',notes:f.notes.value.trim(),createdAt:new Date().toISOString(),...(creating?{newAsset:{id:crypto.randomUUID(),serial:f.newSerial.value,modelo:f.newModel.value,marcaComercial:f.newBrand.value,marcaAnterior:f.newMark.value,numeroClase:f.newNumber.value,minaOrigen:f.newMine.value,longitud:f.newLength.value}}:{})};
    savingMovement=true;form.inert=true;find('[type=submit]').disabled=true;
    await store.queue(active.user.document,row,()=>sessionPolicy.requireActive(active.token));
    if(session!==active)return;

@@ -5,7 +5,15 @@ SK Web es **local-first**. La tablet trabaja contra IndexedDB y no necesita Inte
 
 Flujo: `Interfaz -> IndexedDB local -> sincronización automática -> servicio SK Web -> Google Drive appDataFolder`.
 
-La sincronización remota se implementará como capa separada para poder comparar posteriormente appDataFolder con Google Sheets sin reescribir los módulos.
+La sincronización remota es una capa separada de los formularios y del almacenamiento local.
+
+## Validación y preparación
+
+Las apps revisan cantidades, catálogo, responsables y campos del movimiento antes de guardarlo en IndexedDB. Un ingreso común de Plaza actualiza el saldo local en la misma transacción que guarda su pendiente. Los consumos comprueban sus repuestos y evitan renglones repetidos. Los ajustes de SK Web vuelven a comprobar el criterio vigente antes de entrar en la cola.
+
+El servicio central confirma permisos, identifica reintentos y valida la operación contra los saldos y el estado compartido. Los identificadores se conservan hasta recibir la confirmación; una respuesta perdida no genera otra operación. Estas comprobaciones también protegen los envíos de versiones anteriores de las apps.
+
+Los índices de cada lote evitan buscar reiteradamente en los mismos catálogos. La respuesta de bodega prepara el catálogo de activos solo cuando cambia su revisión. Los saldos centrales se siguen calculando y confirmando en el servicio.
 
 ## Módulos primera etapa
 - Personal.
@@ -37,4 +45,4 @@ Apps Script asigna la marca durante la sincronización, bajo el mismo bloqueo qu
 
 El activo nuevo lleva `markingPolicy: letters-v1` y `markStatus: pending` hasta recibir confirmación central. La marca asignada se guarda en `marcaInterna`, `marcaActual` y `nuevaMarca`; el número de clase sigue siendo independiente. Sin conexión se permite registrar, pero no se muestra una marca provisional para pintar. Al sincronizar aparece un diálogo persistente con el nombre, la marca, el número de clase y el serial del activo. Las notificaciones pendientes sobreviven a la recarga del dispositivo que hizo el registro.
 
-**Despliegue:** además de publicar los archivos web, se debe actualizar `backend/apps-script/Code.gs` en la implementación activa de Apps Script. Una vez actualizado, el servicio completa las solicitudes de marca que se hubieran guardado con la versión anterior al siguiente sincronizar. La publicación en GitHub Pages por sí sola no actualiza Apps Script.
+**Despliegue:** además de publicar los archivos web, se debe instalar el [paquete central completo](../backend/archivo-inventario/README.md) en la implementación activa de Apps Script. Incluye `Code.gs`, `OperacionHistorial.gs`, `Historial.gs`, `MotorHistorial.gs` y el manifiesto. Una vez actualizado, el servicio completa las solicitudes de marca que se hubieran guardado con la versión anterior al siguiente sincronizar. La publicación en GitHub Pages por sí sola no actualiza Apps Script ni activa el archivado.
