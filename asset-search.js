@@ -10,6 +10,7 @@
     ['Mina','mina'],['Origen','minaOrigen']
   ];
   function eachIdentifier(asset,visit,ignoreClassNumber){
+    if(window.SKAssetHistory?.isLost?.(asset))visit('Novedad','Extravío','extravio');
     for(const [caption,key] of identifiers){
       if(caption==='N.º de clase'&&ignoreClassNumber)continue;
       if(key==='orden'&&(asset.numeroClase||asset.numeroYT))continue;

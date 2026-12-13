@@ -391,7 +391,7 @@ test('Extravío bloquea la operación al registrar, editar y consultar una ficha
  const rescuer={...yt,clase:'Autorrescatador',estado:'Apto según inspección',ubicacion:'Bodega de Superficie'};
  const lost=event('loss','2026-11-16','14:23',{descripcion:'Extravío',estado:rescuer.estado,ubicacion:rescuer.ubicacion});
  const data={novelties:[lost]},pending=history.project(rescuer,data).asset;
- assert.equal(pending.estado,'Extraviado/a');assert.equal(pending.ubicacion,'Extraviado');
+ assert.equal(pending.estado,'Extraviado');assert.equal(pending.ubicacion,'Extraviado');
  assert.equal(pending.disponibleEntrega,'No');
  assert.equal(history.available(rescuer,data,{allowNonOperational:true}),false);
  assert.equal(history.operationStatus({...rescuer,descripcionNovedad:' EXTRAVIO '}),'No');
@@ -405,7 +405,7 @@ test('Extravío bloquea la operación al registrar, editar y consultar una ficha
  assert.equal(s.get().assets[0].estado,rescuer.estado);
  s.sync([event('change','2026-11-17','13:00',{estado:rescuer.estado,ubicacion:rescuer.ubicacion})]);
  const edited=s.edit(correction(s.get().novelties.find(row=>row.id==='change'),{descripcion:'Extravío'}));
- assert.equal(edited.asset.estado,'Extraviado/a');assert.equal(edited.asset.disponibleEntrega,'No');
+ assert.equal(edited.asset.estado,'Extraviado');assert.equal(edited.asset.disponibleEntrega,'No');
  const fixed=s.edit(correction(edited.novelty,{descripcion:'Revista física',estado:'',ubicacion:''},'correction'));
  assert.equal(fixed.asset.estado,rescuer.estado);assert.equal(history.available(fixed.asset,s.get()),true);
 });
@@ -424,4 +424,30 @@ test('Extravíos históricos, eliminados o revertidos no bloquean. Un ingreso po
  const s=service({assets:[copy(base)],blendingIncomes:[income]});s.sync([{...report,syncState:'pending'}]);
  assert.equal(s.get().novelties[0].historyOnly,true);
  assert.equal(history.available(s.get().assets[0],s.get()),true);
+});
+
+test('Extravío define el estado en una ficha antigua con fecha pero sin vínculo y conserva la recuperación posterior',()=>{
+ const base={...yt,clase:'Autorrescatador',estado:'Apto según inspección',ubicacion:'Bodega de Superficie',descripcionNovedad:''};
+ const report=event('old-loss',base.fechaNovedad,base.horaNovedad,{descripcion:'Extravío',estado:base.estado,ubicacion:base.ubicacion,syncState:'synced'});
+ const data={novelties:[report]};
+ const loss=history.project(base,data);
+ assert.equal(loss.asset.estado,'Extraviado');
+ assert.equal(loss.asset.disponibleEntrega,'No');
+ assert.equal(loss.events[0].state,'Extraviado');
+ const income={id:'found',assetId:base.id,createdAt:'2026-11-15T14:30:25Z',recoveredLoss:true,receivedState:'Averiado/a'};
+ const recovered=history.project(base,{...data,blendingIncomes:[income]});
+ assert.equal(recovered.asset.estado,'Averiado/a');
+ assert.equal(recovered.events.find(row=>row.raw.id===report.id).state,'Extraviado');
+ assert.equal(report.estado,'Apto según inspección');
+});
+
+test('un auxiliar reintenta la misma novedad con el estado anterior o actual sin duplicarla',()=>{
+ const s=service();
+ const loss=event('loss','2026-11-16','13:00',{descripcion:'Extravío',estado:'Extraviado/a',ubicacion:'Extraviado'});
+ s.sync([loss],'assistant');
+ s.sync([loss],'assistant');
+ s.sync([{...loss,estado:'Extraviado'}],'assistant');
+ assert.equal(s.get().novelties.length,1);
+ assert.equal(s.get().novelties[0].estado,'Extraviado');
+ assert.equal(s.get().assets[0].estado,'Extraviado');
 });

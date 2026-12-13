@@ -22,7 +22,7 @@ La sincronización remota se implementará como capa separada para poder compara
 - Todo activo nuevo entra inicialmente a Bodega de Superficie.
 - MARCA INTERNA nueva: tres letras, generada automáticamente; MARCA ANTERIOR conserva la marcación histórica.
 - Las novedades especiales de activos recibidos para reparación se muestran únicamente para YT/Columnas.
-- Estados: Operativo/a, Averiado/a, En reparación, No apareció, Por dar de baja, Dado/a de baja, Extraviado/a.
+- Estados: Operativo/a, Averiado/a, En reparación, No apareció, Por dar de baja, Dado/a de baja, Extraviado.
 
 ## Sincronización
 Cada registro local tiene ID único, createdAt, updatedAt y syncState. El servicio concilia cada ID, conserva el `updatedAt` más reciente y usa un bloqueo para impedir escrituras simultáneas. La app sincroniza al abrir, al recuperar Internet, después de registrar y periódicamente. Si falla la red, conserva la operación en IndexedDB para el siguiente intento.

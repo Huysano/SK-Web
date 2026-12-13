@@ -225,7 +225,7 @@
   const singleMark=!!text(a.nuevaMarca)&&text(a.nuevaMarca).toLowerCase()!=='no aplica'&&!/^(yt(?:\b|\d)|columnas?\b)/i.test(text(a.clase));
   const previousMark=[a.marcaPrevia,canonical.marcaActual].find(value=>text(value)&&text(value).toLowerCase()!=='no aplica'&&text(value).toLowerCase()!==text(a.nuevaMarca).toLowerCase());
   const lost=window.SKAssetHistory.isLost(a),retired=window.SKAssetHistory.isRetiredState(a.estado);
-  const state=lost?lockIcon+'Extraviado/a · Entrega bloqueada':'Estado · '+esc(clean(a.estado)||'Sin registrar');
+  const state=lost?lockIcon+esc(window.SKAssetOwnership.pickerValues(a).state):'Estado · '+esc(clean(a.estado)||'Sin registrar');
   host.innerHTML=`<article class="assetQueryCard${lost?' isLost':''}" aria-labelledby="assetQueryTitle">
    <button type="button" data-back-to-assets>Cambiar activo</button>
    <h3 id="assetQueryTitle" tabindex="-1"><span>${esc(window.SKAssetOwnership.label(a))}</span><span class="assetQueryState${retired?' isRetired':''}">${state}</span></h3>

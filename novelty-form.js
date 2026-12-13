@@ -69,9 +69,9 @@ function updateRetiredLocation(){
  const loss=window.SKAssetHistory.isLossNotice(form.elements.descripcion.value);
  if(notice||loss){
   if(state.dataset.beforeActa===undefined)state.dataset.beforeActa=state.value;
-  const retiredState=loss?'Extraviado/a':isRescuer(selectedAsset)?'Dado de baja':'Dado/a de baja';
-  if(!Array.from(state.options).some(option=>option.value===retiredState))state.add(new Option(retiredState,retiredState));
-  state.value=retiredState;
+  const forcedState=loss?window.SKAssetHistory.lossFields().estado:isRescuer(selectedAsset)?'Dado de baja':'Dado/a de baja';
+  if(!Array.from(state.options).some(option=>option.value===forcedState))state.add(new Option(forcedState,forcedState));
+  state.value=forcedState;
  }else if(state.dataset.beforeActa!==undefined){state.value=state.dataset.beforeActa;delete state.dataset.beforeActa;}
  state.disabled=notice||loss;
  const retired=isRetiredState(state.value),locked=retired||loss;
@@ -113,6 +113,8 @@ async function update(){
   const asset=assets.find(row=>row.id===assetId&&!row.deleted),changed=selectedAsset?.id!==asset?.id;
   const visible=asset&&window.SKAssetHistory.project(asset,historyData).asset;
   selectedAsset=visible||null;
+  const summaryState=document.getElementById('novSelectedState');
+  if(summaryState)summaryState.textContent=selectionState(visible);
   const assigned=form.elements.areaAsignada,currentArea=changed?'':assigned.value;
   const areas=window.SKAssetRules.assignmentAreas(window.SKFormOptions?.values?.('personal.area'));
   if(currentArea&&!areas.includes(currentArea))areas.push(currentArea);
@@ -216,6 +218,11 @@ function renderSaveStatus(status,row,asset){
   status.textContent='✓ '+saved+' '+state+' '+[name,row.descripcion,row.fechaNovedad.split('-').reverse().join('/')+' '+row.horaNovedad].filter(Boolean).join(' · ');
 }
 
+function selectionState(asset){
+ if(!asset)return '';
+ if(window.SKAssetHistory.isLost(asset))return ' · '+window.SKAssetHistory.lossFields().estado+' · Entrega bloqueada';
+ return isRetiredState(asset.estado)?' · Dado de baja':'';
+}
 function installAssetPicker(){
  const form=document.querySelector('#noveltyForm'),select=document.querySelector('#novAsset');if(!form||!select||document.querySelector('#novAssetSearch'))return;
  const assetField=select.closest('label'),classField=document.createElement('label'),classes=document.createElement('select');
@@ -237,7 +244,8 @@ function installAssetPicker(){
  summary.className='novSelectedAsset wideField';summary.hidden=true;
  const selectedLabel=document.createElement('strong');
  const selectedData=document.createElement('span');selectedLabel.textContent='Activo seleccionado';
- const description=document.createElement('div');description.append(selectedLabel,selectedData);
+ const selectedState=document.createElement('span');selectedState.id='novSelectedState';
+ const description=document.createElement('div');description.append(selectedLabel,selectedData,selectedState);
  const changeAsset=document.createElement('button');changeAsset.type='button';changeAsset.className='novChangeAsset';
  changeAsset.textContent='Cambiar activo';changeAsset.setAttribute('aria-controls',input.id);
  summary.append(description,changeAsset);
@@ -257,7 +265,8 @@ function installAssetPicker(){
   form.toggleAttribute('data-asset-selected',Boolean(asset));
   form.toggleAttribute('data-asset-picker',!asset);
   summary.hidden=!asset;
-  selectedData.textContent=asset?' · '+label(asset)+(isRetiredState(asset.estado)?' · Dado de baja':window.SKAssetHistory.isLost(asset)?' · Extravío · Entrega bloqueada':''):'';
+  selectedData.textContent=asset?' · '+label(asset):'';
+  selectedState.textContent=selectionState(asset);
  };
  const choose=asset=>{if(![...select.options].some(option=>option.value===asset.id))select.add(new Option(label(asset),asset.id));select.value=asset.id;classes.value=[...classes.options].find(option=>norm(option.value)===norm(asset.clase))?.value||'';input.value=label(asset);input.setCustomValidity('');status.textContent='Activo seleccionado.';close();showSelected(asset);select.dispatchEvent(new Event('change',{bubbles:true}))};
  const draw=()=>{

@@ -16,7 +16,7 @@ const defaults={
   'asset.viewerColor':['Marrón','Azul celeste','Blanco','Negro','Amarillo','Averiado'],
   'asset.owner':['Sandra K','Providencia','El Silencio','Carla','Alianza'],
   'asset.location':['Bodega de Superficie','Bodega de Producción-N. 4','Socavón','Extraviado','Desechado/a'],
-  'asset.state.standard':['Operativo/a','Averiado/a','En reparación','No apareció','Por dar de baja','Dado/a de baja','Extraviado/a'],
+  'asset.state.standard':['Operativo/a','Averiado/a','En reparación','No apareció','Por dar de baja','Dado/a de baja','Extraviado'],
   'asset.state.autorrescatador':['Apto según inspección','Pendiente de inspección','No apto – Abierto o activado','No apto – Daño físico visible','No apto – Sello o precinto alterado','No apto – Indicador negro','No apto – Vida útil vencida','En oficina para garantía','Dado de baja'],
   'asset.physicallyMarked':['Sí','No','Desconocido'],
   'asset.deliveryAvailable':['Sí','No'],
@@ -50,7 +50,7 @@ const clean=value=>String(value||'').trim(),norm=value=>clean(value).toLocaleLow
 let config=null;
 function plazaRecord(){return(window.SKPlaza?.getData?.().inventoryCriteria||[]).find(row=>row.id===RECORD_ID||row.recordType==='formOptions')}
 async function adminRecord(){if(typeof all!=='function'||typeof db==='undefined'||!db)return null;return(await all('inventoryCriteria')).find(row=>row.id===RECORD_ID||row.recordType==='formOptions')}
-function normalized(raw){const out={};for(const [key,list] of Object.entries(defaults)){const supplied=raw?.options?.[key];out[key]=Array.isArray(supplied)?supplied.map(clean).filter(Boolean):[...list];if(key==='inventory.unit'&&!out[key].some(value=>norm(value)==='rollo'))out[key].push('Rollo');if(key==='delivery.destination'&&!out[key].some(value=>norm(value)===norm('A cargo de ARIS MINING')))out[key].push('A cargo de ARIS MINING')}return out}
+function normalized(raw){const out={};for(const [key,list] of Object.entries(defaults)){const supplied=raw?.options?.[key];out[key]=Array.isArray(supplied)?supplied.map(clean).filter(Boolean):[...list];if(key==='asset.state.standard')out[key]=[...new Set(out[key].map(value=>norm(value)==='extraviado/a'?'Extraviado':value))];if(key==='inventory.unit'&&!out[key].some(value=>norm(value)==='rollo'))out[key].push('Rollo');if(key==='delivery.destination'&&!out[key].some(value=>norm(value)===norm('A cargo de ARIS MINING')))out[key].push('A cargo de ARIS MINING')}return out}
 function values(key,fallback=[]){const list=[...(config?.[key]||defaults[key]||fallback)];return key==='personal.role'?list.sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})):list}
 function allowedPersonalAreas(company){return values('personal.area').filter(area=>!(norm(company)==='desmin'&&norm(area)==='produccion - selectivo (corteros)'))}
 function validPersonalArea(company,area){return allowedPersonalAreas(company).some(option=>norm(option)===norm(area))}

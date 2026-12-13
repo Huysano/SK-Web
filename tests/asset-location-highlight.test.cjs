@@ -64,10 +64,18 @@ test('Consultas muestra el estado en el resumen y retira el resaltado de extrav�
   window.openFixture(view);
   return detail.innerHTML.match(/<h3 id="assetQueryTitle"[^>]*>(.*?)<\/h3>/s)[1];
  }
- assert.match(render(),/Extraviado\/a · Entrega bloqueada/);
+ assert.match(render(),/Extraviado · Entrega bloqueada/);
+ assert.match(body.innerHTML,/Extraviado · Entrega bloqueada/);
+ assert.match(detail.innerHTML,/<dt>Estado<\/dt><dd>Extraviado<\/dd>/);
+ assert.match(detail.innerHTML,/<dt>Descripción de la novedad<\/dt><dd>Extravío<\/dd>/);
  assert.match(body.innerHTML,/assetRowLost/);
  assert.match(body.innerHTML,/assetQueryLock/);
  assert.match(detail.innerHTML,/assetQueryCard isLost/);
+ const legacy={...asset,estado:'Extraviado/a'};
+ const visible=window.SKAssetOwnership.searchablePickerText(window.SKAssetOwnership.pickerValues(legacy));
+ const query=window.SKAssetSearch.query('extravío');
+ assert.equal(query.matchesIndex(window.SKAssetSearch.indexText(legacy,visible)),true);
+ assert.equal(query.extra(legacy,visible),'Novedad: Extravío');
  data.blendingIncomes=[{id:'in',assetId:asset.id,createdAt:'2026-08-09T16:10:00Z',receivedState:'Operativo\/a',recoveredLoss:true}];
  assert.match(render(),/Estado · Operativo\/a/);
  assert.doesNotMatch(body.innerHTML+detail.innerHTML,/assetRowLost|assetQueryLock|assetQueryCard isLost/);

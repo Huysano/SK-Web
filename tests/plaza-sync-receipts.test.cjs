@@ -284,7 +284,7 @@ const offsite=row('exit',{assetId:'rescuer',itemId:'fixed',quantity:1,recipientI
 test('Extravío antiguo sin vínculo en la ficha bloquea salidas incluso con una copia local desactualizada',()=>{
  const b=backend({assets:[{id:'rescuer',clase:'Autorrescatador',estado:'Apto según inspección',ubicacion:'Bodega de Superficie'}],novelties:[lossNotice]});
  const view=b.sync({}).data;
- assert.equal(view.assets[0].estado,'Extraviado/a');
+ assert.equal(view.assets[0].estado,'Extraviado');
  assert.equal(view.assets[0].disponibleEntrega,'No');
  assert.equal(view.novelties,undefined);
  assert.equal(b.writes(),0);

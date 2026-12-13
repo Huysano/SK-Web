@@ -11,7 +11,7 @@ function createAssetHistory(){
  const retired=asset=>isRetiredState(asset?.estado)||/retirad[oa]|desechad[oa]/i.test(`${asset?.estado||''} ${asset?.ubicacion||''}`);
  const isLossNotice=value=>/^(?:extravio|extraviad[oa](?:\/[oa])?)$/.test(norm(value));
  const isLost=asset=>!!asset&&!retired(asset)&&[asset.descripcionNovedad,asset.estado,asset.ubicacion].some(isLossNotice);
- const lossFields=()=>({estado:'Extraviado/a',ubicacion:'Extraviado',disponibleEntrega:'No'});
+ const lossFields=()=>({estado:'Extraviado',ubicacion:'Extraviado',disponibleEntrega:'No'});
  const recoveryTitle='Ingreso a bodega · Recuperado tras extravío';
  // El ingreso es la única fuente de la recuperación, también en la cola sin conexión.
  function recover(asset,row){
@@ -75,7 +75,7 @@ function createAssetHistory(){
    const title=manual?(row.descripcion||'Novedad'):income?(row.recoveredLoss?recoveryTitle:'Ingreso a bodega'):back?'Devolución de préstamo':kind==='mineExit'?row.deliveryType+' · '+row.destinationMine:kind==='transfer'?'Traslado a bodega':kind==='loan'?'Préstamo':'Asignación';
    const key=source+':'+(row.id||[row.assetId,at,row.recipientId,row.broughtById,row.descripcion].join('|'));
    const entry={key,order:++order,assetId:row.assetId,source,kind,title,at,epoch:millis(at),...localTime(at),responsible,warehouse:warehouse(row,lookupPerson,manual),registeredBy:manual?null:registeredBy(row,lookupPerson),location:manual?row.ubicacion||'':income||back?'Bodega de Superficie':row.destination||'Operación',state:manual?row.estado||'':'',reversed:reversed(row),pending:row.syncState==='pending',raw:row};
-   if(manual&&isLossNotice(title)){entry.location='';entry.state='Extraviado/a';}
+   if(manual&&isLossNotice(title)){entry.location='';entry.state=lossFields().estado;}
    if(income&&row.recoveredLoss)entry.state=row.receivedState;
    const previous=entries.get(key);
    if(!previous||millis(row.updatedAt)>=millis(previous.raw.updatedAt))entries.set(key,entry);
@@ -121,6 +121,10 @@ function createAssetHistory(){
   }
   return patch;
  }
+ function sameField(key,a,b){
+  if(key==='estado'&&isLossNotice(a)&&isLossNotice(b))return true;
+  return JSON.stringify(a)===JSON.stringify(b);
+ }
  // Solo repone los campos afectados que no tienen otro cambio vigente posterior.
  // Los registros antiguos se reconstruyen con los valores documentados del historial.
  function restoreNovelty(asset,row,data={}){
@@ -140,11 +144,11 @@ function createAssetHistory(){
    text(asset.horaNovedad).slice(0,5)===target.time&&norm(asset.descripcionNovedad)===norm(target.title);
   for(const key of Object.keys(values)){
    const laterValue=later.some(entry=>applied(entry)&&!inactive(entry)&&Object.prototype.hasOwnProperty.call(entry.patch,key)&&
-    JSON.stringify(result[key])===JSON.stringify(entry.patch[key]));
+    sameField(key,result[key],entry.patch[key]));
    if(laterValue&&!(storedTarget&&metadata.includes(key)))continue;
    const expected=row.assetAfter&&Object.prototype.hasOwnProperty.call(row.assetAfter,key)?row.assetAfter[key]:values[key];
    // Current metadata may still be the original snapshot in records created by older clients.
-   if(JSON.stringify(result[key])!==JSON.stringify(expected))continue;
+   if(!sameField(key,result[key],expected))continue;
    let value=before?before[key]:undefined;
    if(!before){
     const known=older.find(entry=>applied(entry)&&!inactive(entry)&&Object.prototype.hasOwnProperty.call(entry.patch,key));
@@ -155,7 +159,7 @@ function createAssetHistory(){
      if(!applied(entry)||!Object.prototype.hasOwnProperty.call(entry.patch,key))continue;
      if(!inactive(entry))break;
      const after=entry.raw.assetAfter||entry.patch;
-     if(JSON.stringify(value)!==JSON.stringify(after[key]))break;
+     if(!sameField(key,value,after[key]))break;
      if(entry.raw.assetBefore)value=entry.raw.assetBefore[key];
      else{
       const known=older.slice(older.indexOf(entry)+1).find(previous=>applied(previous)&&!inactive(previous)&&Object.prototype.hasOwnProperty.call(previous.patch,key));
@@ -245,8 +249,10 @@ function createAssetHistory(){
   result.disponibleEntrega=assigned?.id?'No':operationStatus(result);
   // Fichas antiguas pueden conservar el estado de inspección o carecer del vínculo a la novedad.
   const lastReport=events.find(e=>!e.reversed&&!e.raw.historyOnly);
+  const profileTime=millis(eventTime(result));
   if(lastReport?.kind==='novelty'&&isLossNotice(lastReport.title)&&!retired(result)&&
-    (!result.fechaNovedad||lastReport.epoch>millis(eventTime(result))||(lastReport.raw.id&&result.currentNoveltyId===lastReport.raw.id))){
+    (!result.fechaNovedad||lastReport.epoch>profileTime||(lastReport.raw.id&&result.currentNoveltyId===lastReport.raw.id)||
+     (lastReport.epoch===profileTime&&!result.currentNoveltyId&&!text(result.descripcionNovedad)))){
    Object.assign(result,{fechaNovedad:lastReport.date,horaNovedad:lastReport.time,descripcionNovedad:lastReport.title,currentNoveltyId:lastReport.raw.id});
    latest=lastReport;
   }

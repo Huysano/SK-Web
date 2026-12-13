@@ -77,8 +77,9 @@
    const loss=window.SKAssetHistory.isLossNotice(type.value);
    state.disabled=retirement||loss;
    if(retirement||loss){
-    const retired=loss?'Extraviado/a':rescuer?'Dado de baja':'Dado/a de baja';if(![...state.options].some(o=>o.value===retired))state.add(new Option(retired,retired));
-    state.value=retired;
+    const forcedState=loss?window.SKAssetHistory.lossFields().estado:rescuer?'Dado de baja':'Dado/a de baja';
+    if(![...state.options].some(option=>option.value===forcedState))state.add(new Option(forcedState,forcedState));
+    state.value=forcedState;
    }else state.value=manualState;
    location.readOnly=loss||window.SKAssetHistory.isRetiredState(state.value);
    location.value=loss?'Extraviado':location.readOnly?'Desechado/a':manualLocation;

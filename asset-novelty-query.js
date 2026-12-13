@@ -16,7 +16,7 @@
   const flags=[entry.reversed&&'Revertido',row.historyOnly&&'Solo historial',entry.pending&&'Pendiente de sincronización'].filter(Boolean);
   const cells=[
    [date,entry.time], [title],
-   [entry.title,...flags,entry.state].filter(Boolean),
+   [entry.title,...flags,entry.state&&'Estado: '+entry.state].filter(Boolean),
    [entry.location], personLines(entry.responsible), personLines(entry.warehouse), window.SKAssetHistoryUI.registeredByLines(entry)
   ];
   const text=[...cells.flat(),notes,entry.date,asset?.numeroClase,asset?.numeroYT,asset?.modelo,asset?.fabricante,
