@@ -29,7 +29,7 @@ test('el marcador va en Ubicación y no reemplaza el estilo de baja',()=>{
  assert.equal(box.innerHTML.split('assetLocationAway').length,2);
 });
 
-test('Consultas usa el origen de la ficha proyectada y conserva texto de ubicación',()=>{
+function queryFixture(){
  const body={},nodes=new Map();
  const document={getElementById(id){
   if(!nodes.has(id))nodes.set(id,{value:'',replaceChildren(){}});
@@ -37,11 +37,50 @@ test('Consultas usa el origen de la ficha proyectada y conserva texto de ubicaci
  }};
  document.getElementById('assetQueryList').querySelector=()=>({tBodies:[body],tHead:{rows:[{}]},style:{setProperty(){}}});
  const {ctx,window}=load({document,Option:class {}});
+ const detail=document.getElementById('assetQueryDetail');
+ detail.querySelector=()=>null;
+ window.SKAssetHistoryUI={show(){}};
  const source=fs.readFileSync(require.resolve('../asset-query.js'),'utf8');
- vm.runInContext(source.replace(/ mount\(\);\n\}\)\(\);/,' window.drawFixture=fixture=>{rows=fixture;draw()};\n})();'),ctx);
- const asset={...base,mina:'Providencia'};
+ vm.runInContext(source.replace(/ mount\(\);\n\}\)\(\);/,' window.drawFixture=fixture=>{rows=fixture;draw()};window.openFixture=drawDetail;\n})();'),ctx);
  const record=(asset,projection)=>({asset,projection,clase:'YT',searchIndex:'',values:window.SKAssetOwnership.pickerValues(asset)});
+ return {body,detail,window,record};
+}
+
+test('Consultas usa el origen de la ficha proyectada y conserva texto de ubicación',()=>{
+ const {window,record,body}=queryFixture();
+ const asset={...base,mina:'Providencia'};
  window.drawFixture([record(asset,{asset:{...asset,minaOrigen:'Sandra K'}}),record({...base,id:'local',ubicacion:'Socavón'})]);
  const marked=body.innerHTML.match(/assetLocationAway" title="Ubicado en otra mina">([^<]*)/g);
  assert.deepEqual(marked,['assetLocationAway" title="Ubicado en otra mina">Mina Providencia']);
+});
+
+test('Consultas muestra el estado en el resumen y retira el resaltado de extravío al ingresar',()=>{
+ const {window,record,body,detail}=queryFixture();
+ const asset={...base,estado:'Apto según inspección',ubicacion:'Bodega de Superficie'};
+ const data={novelties:[{id:'loss',assetId:asset.id,descripcion:'Extravío',fechaNovedad:'2026-08-07',horaNovedad:'06:02'}]};
+ function render(){
+  const view=window.SKAssetHistory.project(asset,data);
+  window.drawFixture([record(view.asset,view)]);
+  window.openFixture(view);
+  return detail.innerHTML.match(/<h3 id="assetQueryTitle"[^>]*>(.*?)<\/h3>/s)[1];
+ }
+ assert.match(render(),/Extraviado\/a · Entrega bloqueada/);
+ assert.match(body.innerHTML,/assetRowLost/);
+ assert.match(body.innerHTML,/assetQueryLock/);
+ assert.match(detail.innerHTML,/assetQueryCard isLost/);
+ data.blendingIncomes=[{id:'in',assetId:asset.id,createdAt:'2026-08-09T16:10:00Z',receivedState:'Operativo\/a',recoveredLoss:true}];
+ assert.match(render(),/Estado · Operativo\/a/);
+ assert.doesNotMatch(body.innerHTML+detail.innerHTML,/assetRowLost|assetQueryLock|assetQueryCard isLost/);
+});
+
+test('La baja conserva su propio estilo y los estados se muestran como texto',()=>{
+ const {window,record,body,detail}=queryFixture();
+ const retired={...base,estado:'Dado de baja',descripcionNovedad:'Extravío'};
+ window.drawFixture([record(retired)]);
+ window.openFixture({asset:retired,events:[]});
+ assert.match(body.innerHTML,/assetRowRetired/);
+ assert.match(detail.innerHTML,/assetQueryState isRetired/);
+ assert.doesNotMatch(body.innerHTML+detail.innerHTML,/assetRowLost|assetQueryLock|assetQueryCard isLost/);
+ window.openFixture({asset:{...base,estado:'<revisar>'},events:[]});
+ assert.match(detail.innerHTML,/Estado · &#60;revisar&#62;/);
 });

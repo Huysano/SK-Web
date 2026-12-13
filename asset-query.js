@@ -29,6 +29,7 @@
  const classKey=value=>text(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const clean=value=>/^no aplica$/i.test(text(value))?'':text(value);
  const find=id=>document.getElementById(id);
+ const lockIcon='<svg class="assetQueryLock" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><rect x="3.5" y="8.5" width="13" height="9" rx="2"/><path d="M6 8.5v-3a4 4 0 0 1 8 0v3M10 12v2"/></svg>';
  function classModel(asset){
   const raw=clean(asset.clase).replace(/\s+/g,' '),model=clean(asset.modelo);
   const family=raw.match(/^(YT|Columnas?)(?=\b|\d)[\s.-]*(.*)$/i);
@@ -169,10 +170,20 @@
    #assetQueryList tbody tr{cursor:pointer}
    #assetQueryList .assetQueryLink{background:none;border:0;padding:0;color:#15547a;text-align:left;font:inherit}
    #assetQueryList a.assetQueryLink{text-decoration:underline}
+   #assetQuery .assetQueryLock{width:1.1em;height:1.1em;vertical-align:-.16em;margin-right:.32em;flex:none}
+   #assetQueryList .assetRowLost{background:#f1eaff;box-shadow:inset 4px 0 #8050b0}
+   #assetQueryList .assetRowLost.assetRowExternal{box-shadow:inset 4px 0 #b7791f}
+   #assetQueryList .assetRowLost:is(:hover,:focus-within){background:#e7dafb}
+   #assetQueryList .assetRowLost :is(button.assetQueryLink,.assetStateValue){color:#552786;font-weight:650}
    #assetQuery button:focus-visible{outline:3px solid #3981aa;outline-offset:2px}
    #assetQueryDetail[hidden]{display:none}
    #assetQuery .assetQueryCard{border:1px solid #cdd9e2;border-radius:14px;background:#fff;padding:20px;overflow-wrap:anywhere}
    #assetQuery h3{margin:12px 0 18px;line-height:1.4;font-size:1.15rem}
+   #assetQueryTitle{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .75rem}
+   #assetQuery .assetQueryState{display:inline-flex;align-items:center;border-radius:7px;padding:.3rem .65rem;color:#174763;background:#e5f1f9;font-size:.9rem;font-weight:600}
+   #assetQuery .assetQueryState.isRetired{color:#842b34;background:#fceceb}
+   #assetQuery .assetQueryCard.isLost{background:#faf7ff;border-color:#c2abdf;box-shadow:inset 5px 0 #8050b0}
+   #assetQuery .assetQueryCard.isLost .assetQueryState{color:#fff;background:#633493}
    #assetQuery h4{margin:20px 0 12px;padding-bottom:9px;border-bottom:1px solid #dce4ea;font-size:.95rem;color:#254b65;text-transform:uppercase}
    #assetQuery dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0}
    #assetQuery dt{font-size:.78rem;font-weight:700;color:#526777;text-transform:uppercase;margin-bottom:4px}
@@ -213,9 +224,11 @@
   const selfRescuer=/autorrescatador/i.test(text(a.clase));
   const singleMark=!!text(a.nuevaMarca)&&text(a.nuevaMarca).toLowerCase()!=='no aplica'&&!/^(yt(?:\b|\d)|columnas?\b)/i.test(text(a.clase));
   const previousMark=[a.marcaPrevia,canonical.marcaActual].find(value=>text(value)&&text(value).toLowerCase()!=='no aplica'&&text(value).toLowerCase()!==text(a.nuevaMarca).toLowerCase());
-  host.innerHTML=`<article class="assetQueryCard" aria-labelledby="assetQueryTitle">
+  const lost=window.SKAssetHistory.isLost(a),retired=window.SKAssetHistory.isRetiredState(a.estado);
+  const state=lost?lockIcon+'Extraviado/a · Entrega bloqueada':'Estado · '+esc(clean(a.estado)||'Sin registrar');
+  host.innerHTML=`<article class="assetQueryCard${lost?' isLost':''}" aria-labelledby="assetQueryTitle">
    <button type="button" data-back-to-assets>Cambiar activo</button>
-   <h3 id="assetQueryTitle" tabindex="-1">${esc(window.SKAssetOwnership.label(a))}</h3>
+   <h3 id="assetQueryTitle" tabindex="-1"><span>${esc(window.SKAssetOwnership.label(a))}</span><span class="assetQueryState${retired?' isRetired':''}">${state}</span></h3>
    ${group('Información principal',[
     field('Clase',identity.clase),field('Modelo',a.modelo||(identity.equipment?identity.label.slice(identity.clase.length+1):'')),
     column&&window.SKAssetOwnership.isSK(a)?'':field('Serial',a.serial||window.SKAssetRules?.serialStatusLabel(a)),
@@ -419,8 +432,9 @@
   }
   body.innerHTML=visible.map(({asset,values,projection})=>{
    const appearance=window.SKAssetOwnership.externalAppearance(asset);
-   const title='Abrir ficha de '+[appearance.hint||values.label,values.number,values.serial,values.mark].filter(Boolean).join(' · ');
-   const link='<button type="button" class="assetQueryLink" aria-controls="assetQueryDetail" aria-label="'+esc(title)+'">'+highlight(values.label||'Sin clase')+'</button>';
+   const lost=window.SKAssetHistory.isLost(asset);
+   const title='Abrir ficha de '+[appearance.hint||values.label,values.number,values.serial,values.mark,lost&&values.state].filter(Boolean).join(' · ');
+   const link='<button type="button" class="assetQueryLink" aria-controls="assetQueryDetail" aria-label="'+esc(title)+'">'+(lost?lockIcon:'')+highlight(values.label||'Sin clase')+'</button>';
    const retired=window.SKAssetHistory.isRetiredState(values.state);
    const detail=[appearance.note,query.extra(asset,window.SKAssetOwnership.searchablePickerText(values))].filter(Boolean).join(' · ');
    const cells=shownColumns.map(col=>{
@@ -435,7 +449,7 @@
     return '<td class="assetListField"><span class="assetListCaption">'+col.title+'</span><span class="'+valueClass+'"'+(away?' title="Ubicado en otra mina"':'')+'>'+value+'</span>'+(col.key==='label'&&detail?'<small>'+highlight(detail)+'</small>':'')+'</td>';
    });
    const hint=appearance.hint?' title="'+appearance.hint+'"':'';
-   return '<tr class="assetListFields assetRow'+appearance.classes+(retired?' assetRowRetired':'')+'"'+hint+' data-query-asset-id="'+esc(asset.id)+'">'+cells.join('')+'</tr>';
+   return '<tr class="assetListFields assetRow'+appearance.classes+(retired?' assetRowRetired':lost?' assetRowLost':'')+'"'+hint+' data-query-asset-id="'+esc(asset.id)+'">'+cells.join('')+'</tr>';
   }).join('');
   find('assetQueryCount').textContent=visible.length===1?'1 activo encontrado':visible.length+' activos encontrados';
   find('assetQueryAutoWidth').disabled=find('assetQueryExcel').disabled=find('assetQueryPdf').disabled=!visible.length;
