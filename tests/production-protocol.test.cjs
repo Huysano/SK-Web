@@ -30,12 +30,20 @@ test('incomplete snapshots, missing receipts and contradictory quantities cannot
  const repeated=response();repeated.acknowledgements.push(repeated.acknowledgements[0]);
  assert.throws(()=>reconcile(repeated,[request],current),/repetidas/);
  assert.equal(current.pending.length,1);
+ assert.throws(()=>reconcile(response(),[request],{...current,historyState:{version:1,epoch:1}}),/base del historial/);
 });
 test('legacy confirmation requires the ID and exact saved amount',()=>{
  const data=response();delete data.syncProtocol;delete data.acknowledgements;data.ack=[request.id];
  assert.equal(reconcile(data,[request],{pending:[request]}).pending.length,0);
  data.incomes[0]={...request,cantidad:8};
  assert.equal(reconcile(data,[request],{pending:[request]}).pending.length,1);
+});
+test('compacted production sync requires one complete stock snapshot beside its confirmations',()=>{
+ const current={pending:[request]},good={...response(),historyState:{version:1,epoch:1},stockSnapshot:{at:'2026-12-13T18:00:00Z',revision:'r1',balances:[{origin:'YT29',partId:request.partId,quantity:4}]}};
+ assert.equal(reconcile(good,[request],current).pending.length,0);
+ for(const snapshot of [undefined,{...good.stockSnapshot,balances:[{origin:'YT29',partId:request.partId,quantity:NaN}]},{...good.stockSnapshot,balances:[...good.stockSnapshot.balances,...good.stockSnapshot.balances]}])
+  assert.throws(()=>reconcile({...good,stockSnapshot:snapshot},[request],current),/saldos centrales/);
+ assert.equal(current.pending.length,1);
 });
 test('a hard deadline settles even if fetch or the response body ignores abort',async()=>{
  const app=fs.readFileSync('produccion/app.js','utf8');

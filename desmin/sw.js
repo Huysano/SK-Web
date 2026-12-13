@@ -1,5 +1,5 @@
-const CACHE='sk-desmin-shell-20261213-162256';
-const files=[
+const CACHE='sk-desmin-shell-20261213-170506';
+const files=['../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
  "./",
@@ -27,8 +27,8 @@ const files=[
  "../date-calendar.js?v=desmin-20261211-094057",
  "../consumption-query-v2.js?v=desmin-20261211-094057",
  "app.js?v=20261213-100906",
- "../produccion/warehouse-store.js?v=obras-20261211",
- "../produccion/warehouse.js?v=20261213-162256",
+ "../produccion/warehouse-store.js?v=20261213-170506",
+ "../produccion/warehouse.js?v=20261213-170506",
  "../produccion/install-ui.js?v=obras-20261211"
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{

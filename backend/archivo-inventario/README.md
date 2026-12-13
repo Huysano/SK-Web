@@ -1,24 +1,42 @@
-# Histórico de inventario en SQLite
+# Histórico de inventario
 
-La copia lee los archivos de Drive ya guardados por el servicio central. Respalda movimientos de Plaza, novedades de activos, ajustes e historial de movimientos de Producción. Los saldos, el personal, los criterios de inventario, las fichas y los préstamos abiertos siguen a cargo de las apps. El archivo SQLite conserva las cantidades, horas, responsables y referencias presentes en el movimiento original. La columna datos conserva el registro completo, incluso los campos antiguos o específicos de una bodega.
+El servicio central guarda el estado operativo en JSON y archiva los registros anteriores en SQLite. Las consultas del histórico se hacen desde SK Web; la sincronización ordinaria no inicia el motor SQL.
 
-## Activación en Google Drive
+## Instalación
 
-1. Abre la [página del histórico de inventario](https://controlesmineras.github.io/SK-Web/produccion/copiar-historial.html) y pulsa **Copiar código**. Si usas Historial-SQLite.zip, puedes descomprimirlo y copiar el contenido de Codigo.gs con un editor de texto.
-2. Con la cuenta que administra el Drive de inventario, crea un **proyecto nuevo** en Google Apps Script. Llámalo «Histórico de inventario». Pega el contenido de Codigo.gs en el editor y guarda el proyecto. El motor SQLite viene incluido.
-3. En el selector de funciones ejecuta **activarHistorialInventario** y concede los permisos de Drive y de creación de un activador. Esta función hace la primera copia y programa una actualización cada hora. Si ya existe el activador, lo reutiliza. Para hacer solo una copia de prueba, ejecuta **copiarHistorialConfirmado**.
-4. En Drive abre **SK - Histórico de inventario SQLite**. Encontrarás archivos separados para la base central y para Producción. El registro de ejecución muestra el ID de la copia vigente y cuántas filas leyó, incorporó, actualizó u omitió.
+1. Descarga `SK-Web-Apps-Script.zip` y abre el proyecto de Apps Script que ya atiende las aplicaciones.
+2. Reemplaza `Code.gs` y agrega los archivos `OperacionHistorial.gs`, `Historial.gs` y `MotorHistorial.gs` del paquete. Usa también su `appsscript.json`; incluye el permiso necesario para programar el archivo automático.
+3. Guarda el proyecto y actualiza la versión de la implementación web existente. Conserva la URL que utilizan las apps. Abre las apps actualizadas y comprueba que sincronizan antes de activar el recorte.
+4. Selecciona `activarHistorialInventario` y ejecútala. Concede los permisos solicitados. Esta función hace el primer archivo y programa las siguientes ejecuciones cada hora. Puede ejecutarse de nuevo sin duplicar el activador.
 
-Por defecto se busca exactamente un sk-web-central.json y un sk-web-production.json. Si hay varios con el mismo nombre, configura en las propiedades del proyecto ARCHIVO_CENTRAL_ID y ARCHIVO_PRODUCCION_ID con los ID de los dos archivos oficiales. El proyecto recuerda los ID al identificarlos por primera vez. El acceso de la carpeta de salida debe ser privado.
+Para una ejecución manual posterior usa `archivarHistorialInventario`. No crees otro proyecto para esta versión. Publicar los archivos web en GitHub no instala ni activa Apps Script.
 
-## Verificación
+Si una ronda alcanza su presupuesto de ejecución, guarda las fuentes pendientes y programa una continuación. La siguiente ejecución retoma esa lista; una fuente grande no obliga a comenzar siempre por la misma bodega. No se recorta una fuente que haya quedado sin verificar.
 
-Cada fila se identifica por la bodega, la serie y el ID original. Dos entregas confirmadas con IDs distintos quedan por separado, aunque coincidan persona, cantidad y hora. La reversión se conserva con su referencia al original y los saldos que aplicó la app. Un reintento de copia con el mismo contenido conserva una sola fila. En Producción, Mecánica guarda algunos registros confirmados sin etiqueta de sincronización. Solo se admiten las formas que genera el servidor. Las filas con confirmación ambigua se omiten y entran en el contador «omitidos».
+## Archivos y consultas
 
-Antes de cambiar la copia vigente, el proceso comprueba la integridad SQLite y relee en Drive la huella SHA-256 de la nueva versión. Mantiene también la versión anterior. Una interrupción puede dejar un archivo adicional en la carpeta. El ID registrado en la propiedad SQLITE_COPIA_central o SQLITE_COPIA_produccion identifica la copia verificada. Los registros que ya estén en el archivo se conservan incluso si desaparecen del JSON de entrada.
+Cada fuente tiene su archivo SQLite: central, Producción, DESMIN, Obras Civiles y Selectivos. La carpeta privada de salida se llama **SK - Histórico operativo**. Las propiedades `SK_HISTORY_SQL_<fuente>` identifican la versión vigente y su huella SHA-256.
 
-Esta primera etapa es de copia. El recorte de dos meses está pendiente de comprobar contra los datos reales qué préstamos, novedades y movimientos necesitan las apps para sus consultas, fichas y existencias. El JSON operativo mantiene su historial completo durante esa verificación.
+El proceso copia las filas presentes en el snapshot, incluso las antiguas sin estado de confirmación. Conserva el contenido completo de cada registro. Después comprueba las filas, la integridad SQLite y la lectura del archivo guardado en Drive. Solo entonces solicita al servicio central el recorte de los registros que cumplen sus reglas de confirmación y conservación. Una fila que cambió después del snapshot no se recorta con un recibo anterior.
 
-## Código y pruebas
+Las consultas usan filtros y páginas. Combinan los registros archivados con los operativos; una versión operativa del mismo ID prevalece sin modificar el archivo histórico. El motor se carga únicamente para archivar, consultar o recuperar un registro antiguo para una operación que lo necesite.
 
-Con Node.js 22.13 o posterior, ejecuta npm ci, npm test y npm run build en esta carpeta. El empaquetado usa Python 3. La versión de sql.js está fijada en package-lock.json. El proyecto de Apps Script funciona sin servicios externos de base de datos.
+Las copias SQLite del proyecto independiente anterior se importan desde **SK - Histórico de inventario SQLite**, siempre que correspondan al mismo JSON de origen. Sus archivos originales se conservan. El servicio nuevo mantiene su versión vigente y la anterior. No borres las copias anteriores ni los JSON manualmente. El proyecto anterior puede desactivar su activador después de verificar la primera ejecución del servicio integrado.
+
+## Comprobación
+
+El registro de ejecución muestra las fuentes procesadas, las filas incorporadas o actualizadas, las copias anteriores importadas y el resultado del recorte. Un fallo de escritura, integridad, versión o lectura impide recortar esa fuente. La ejecución no toma el bloqueo central durante todo el trabajo SQL; el servicio vuelve a validar las versiones bajo bloqueo antes de guardar el JSON.
+
+El empaquetado fija sql.js 1.17.0 y comprueba la huella de su distribución asm.js. Solo adapta su arranque para usarlo de forma síncrona en Apps Script, sin descargas ni evaluación dinámica. No usa WebAssembly. El archivo del motor es generado; sus cambios se hacen en `motor-sincrono.cjs`.
+
+## Desarrollo
+
+Con Node 22.13 o posterior y Python 3:
+
+```sh
+npm ci
+npm run test:central
+npm run build:central
+```
+
+`ArchivoInventario.gs`, `empaquetar.cjs` y `Historial-SQLite.zip` conservan el formato del archivador independiente anterior para compatibilidad. El paquete para la instalación integrada es `SK-Web-Apps-Script.zip`.

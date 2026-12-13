@@ -82,6 +82,18 @@ test('la pantalla incluye préstamos antiguos, cierra el original y muestra pend
  data.blendingDeliveries.push({...loan,id:'new-loan'});assert.equal(front.loanState(data,data.blendingDeliveries[2]),'PENDIENTE');
  data.assets[0].ubicacion='Reparación';assert.equal(front.loanState(data,data.blendingDeliveries[2]),'REVISAR');
 });
+test('un archivo ambiguo no cierra préstamos ni habilita devoluciones y conserva el préstamo local pendiente',()=>{
+ const data=seed();
+ for(const flags of [{_historyConfirmed:false},{status:'rejected'},{syncRejected:true},{bridgePending:true},{syncError:'Sin confirmar'}]){
+  const ambiguous={...back({syncState:'synced'}),...flags};data.blendingDeliveries=[clone(loan),ambiguous];
+  assert.equal(front.loanState(data,loan),'PENDIENTE');assert.equal(front.returned(data,loan),undefined);
+  const badLoan={...loan,id:'ambiguous-loan',...flags};data.blendingDeliveries.push(badLoan);
+  assert.equal(front.loans(data).length,1);assert.equal(front.loanState(data,badLoan),'REVISAR');
+  assert.throws(()=>front.createReturn(data,badLoan.id,{returnedById:'carrier',returnedAt:backDate},people[2],new Date(backDate)),/ya no está pendiente/);
+ }
+ const local={...loan,id:'local',syncState:'pending'};data.blendingDeliveries=[local];
+ assert.equal(front.loanState(data,local),'PENDIENTE');assert.equal(front.createReturn(data,local.id,{returnedById:'carrier',returnedAt:backDate},people[2],new Date(backDate)).loanId,'local');
+});
 test('el registro local vincula personas y préstamo sin mutar la copia previa',()=>{
  const data=seed(),before=clone(data);
  const row=front.createReturn(data,'loan',{returnedById:'carrier',returnedAt:backDate,notes:'Recibido completo'},people[2],new Date(backDate));

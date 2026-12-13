@@ -36,3 +36,26 @@ test('incremental reconciliation and replay keep one confirmed event per ID',asy
  const {store}=runtime(),one=op('one');await store.queue('a',one);await store.reconcile('a',response([one]),[one]);
  const r={...response([]),catalog:undefined,cursor:1};await store.reconcile('a',r,[]);assert.equal((await store.read('a')).records.length,1);
 });
+test('a compact reset starts after its base revision, keeps open loans and preserves offline work',async()=>{
+ const {store}=runtime(),old=op('old'),waiting=op('waiting');await store.reconcile('a',{...response([old]),receipts:[]},[]);await store.queue('a',waiting);
+ const loan={...op('loan'),kind:'loan',revision:2,status:'synced'},recent={...op('recent'),revision:101,status:'synced'};
+ const compact={...response([]),reset:true,cursor:101,historyBaseRevision:100,historyState:{version:1,epoch:1},pinnedRows:[loan],rows:[recent],balances:[{itemId:'tool',quantity:17}]};
+ await store.reconcile('a',compact,[]);const saved=await store.read('a');
+ assert.deepEqual(Array.from(saved.records,row=>row.id).sort(),['loan','recent']);assert.equal(saved.pending[0].id,waiting.id);assert.equal(saved.balances[0].quantity,17);
+ const next={...compact,reset:false,rows:[{...recent,id:'next',revision:102}],cursor:102,pinnedRows:[]};await store.reconcile('a',next,[]);
+ assert.equal((await store.read('a')).records.length,3);
+});
+test('old warehouse receipts validate without replaying archived records into the operational ledger',async()=>{
+ const {store}=runtime(),request=op('archived-retry');await store.queue('a',request);
+ const compact={...response([]),reset:true,cursor:100,historyBaseRevision:100,historyState:{version:1,epoch:1},pinnedRows:[],rows:[],balances:[{itemId:'tool',quantity:9}],receipts:[{id:request.id,status:'already-applied'}],confirmationRows:[{...request,revision:5,requestSignature:JSON.stringify(request)}]};
+ await store.reconcile('a',compact,[request]);const saved=await store.read('a');
+ assert.equal(saved.pending.length,0);assert.equal(saved.records.length,0);assert.equal(saved.balances[0].quantity,9);assert.equal(saved.confirmationRows,undefined);
+});
+test('compact history cannot hide a missing recent revision or change epoch without a reset',async()=>{
+ const {store}=runtime(),request=op('waiting');await store.queue('a',request);
+ const compact={...response([]),reset:true,cursor:102,historyBaseRevision:100,historyState:{version:1,epoch:1},pinnedRows:[],rows:[{...op('recent'),revision:102}]};
+ await assert.rejects(store.reconcile('a',compact,[]),/Faltan movimientos/);assert.equal((await store.read('a')).pending.length,1);
+ compact.rows.unshift({...op('first'),revision:101});await store.reconcile('a',compact,[]);
+ await assert.rejects(store.reconcile('a',{...compact,reset:false,historyState:{version:1,epoch:2},rows:[]},[]),/historial cambió/);
+ assert.equal((await store.read('a')).historyState.epoch,1);assert.equal((await store.read('a')).pending.length,1);
+});

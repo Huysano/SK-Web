@@ -264,11 +264,17 @@
   void showHistory(host.querySelector('#assetQueryHistory'),a,projection.events);
  }
 
- async function readActas(ids){
+ async function readActas(ids,{historical=false}={}){
   const keys=[...new Set(ids.filter(Boolean))];
   if(!keys.length)return [];
   const store=db.transaction('actas').objectStore('actas');
-  return (await Promise.all(keys.map(id=>idbResult(store.get(id))))).filter(Boolean);
+  const result=(await Promise.all(keys.map(id=>idbResult(store.get(id))))).filter(Boolean);
+  if(historical&&navigator.onLine&&window.SKHistoryClient){
+   const found=new Set(result.map(row=>row.id));
+   const archived=await Promise.all(keys.filter(id=>!found.has(id)).slice(0,10).map(id=>window.SKHistoryClient.record({warehouse:'plaza',series:['actas'],id})));
+   result.push(...archived.filter(Boolean));
+  }
+  return result;
  }
 
  async function showHistory(host,asset,events){
@@ -277,7 +283,7 @@
   if(ids.length){
    host.textContent='Cargando historial…';
    try{
-    documents=await readActas(ids);
+    documents=await readActas(ids,{historical:true});
    }catch(error){console.error('Lectura de actas del activo:',error)}
    if(!host.isConnected)return;
   }
@@ -458,7 +464,7 @@
 
  async function readList(){
   const [assets,history]=await Promise.all([all('assets'),window.SKAssetHistoryUI.read({assetsOnly:true})]);
-  const project=window.SKAssetHistory.batchProjector(history);
+  const project=window.SKHistoryClient?.state?.()?asset=>window.SKAssetHistoryUI.project(asset,history):window.SKAssetHistory.batchProjector(history);
   const list=assets.filter(asset=>!asset.deleted).map(asset=>describe(project(asset))).sort((a,b)=>window.SKAssetOwnership.compare(a.asset,b.asset));
   const linked=[];
   for(const row of list){

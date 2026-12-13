@@ -1,4 +1,4 @@
-// Consulta de documentos: lee las actas/oficios locales y abre sus enlaces con acceso a la edición de registros autorizados.
+// Consulta de documentos.
 (()=>{
  'use strict';
  const text=value=>String(value??'').trim();
@@ -17,7 +17,7 @@
   const main=document.querySelector('main');if(!main)return;
   const section=document.createElement('section');section.id='documentQuery';section.className='view';
   section.innerHTML=`<div class="sectionHead"><h2>Consultar documentos · actas y oficios</h2><button type="button" data-document-query-back>Volver a consultas</button></div>
-   <p class="hint">Consulta los documentos guardados en este dispositivo. Sincroniza para recibir los registros de otros equipos. Los enlaces digitalizados pueden requerir conexión.</p>
+   <p class="hint">Registros recientes.</p>
    <div class="documentQueryFilters">
     <label class="documentQuerySearchLabel" for="documentQuerySearch">Buscar documento<input id="documentQuerySearch" type="search" autocomplete="off" placeholder="Número, área, motivo, asunto o destinatario…"></label>
     <div class="documentQueryTypeFilter">
@@ -38,6 +38,7 @@
    </div>
    <div id="documentQueryList" aria-busy="false"></div>`;
   main.append(section);
+  window.SKHistoryClient?.attach?.(section.querySelector('.sectionHead'),()=>{const year=node('documentQueryYear')?.value||'';return {warehouse:'plaza',series:['actas'],search:node('documentQuerySearch')?.value||'',from:year?year+'-01-01':'',to:year?year+'-12-31':'',title:'Historial de documentos'};});
   section.addEventListener('keydown',event=>{if(event.target.matches('[data-edit-document]')&&['Enter',' '].includes(event.key)){event.preventDefault();event.target.click()}});
   section.addEventListener('click',async event=>{
    if(event.target.closest('a'))return;
@@ -107,7 +108,7 @@
   const query=normalize(search.value),year=yearInput.value;
   const yearOf=row=>originDate(row).slice(0,4)||text(row.fecha).match(/^\d{2}\/\d{2}\/(\d{4})$/)?.[1]||'';
   const byType=records.filter(row=>!row.deleted&&typeOf(row)===type);
-  const years=[...new Set(byType.map(yearOf).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
+  const years=[...new Set([...byType,...(window.SKHistoryClient?.documentIndex?.()||[]).filter(row=>!row.deleted&&typeOf(row)===type)].map(yearOf).filter(Boolean))].sort((a,b)=>b.localeCompare(a));
   const yearOptions=[...new Set([...years,...(year?[year]:[])])].sort((a,b)=>b.localeCompare(a));
   yearInput.innerHTML='<option value="">Todos los años</option>'+yearOptions.map(value=>'<option>'+esc(value)+'</option>').join('');
   yearInput.value=year;
@@ -123,7 +124,7 @@
    const haystack=normalize([typeOf(row),row.sinNumero===true?'Acta sin número':row.consecutivo,row.fecha,displayDate(row.fecha),row.area,row.motivo,row.asunto,row.dirigidoA].join(' '));
    return query.split(/\s+/).every(word=>haystack.includes(word));
   }).sort((a,b)=>numberDirection*((Number(a.consecutivo)||0)-(Number(b.consecutivo)||0))||originDate(b).localeCompare(originDate(a)));
-  count.textContent=`${rows.length} documento${rows.length===1?'':'s'} encontrado${rows.length===1?'':'s'}`;
+  count.textContent=`${rows.length} documento${rows.length===1?'':'s'} encontrado${rows.length===1?'':'s'}`+(window.SKHistoryClient?.state?.()?' · Registros recientes':'');
   host.innerHTML=rows.map(row=>{
    const type=typeOf(row),title=row.sinNumero===true&&type==='ACTA'?'Acta sin número':`${type==='ACTA'?'Acta':'Oficio'} N.º ${text(row.consecutivo)||'Sin número'}`,url=documentUrl(row.enlace);
    const reserved=row.documentStatus==='not_created';
@@ -133,7 +134,7 @@
     <dl>${field('Fecha de origen',displayDate(row.fecha))}${reserved?'<div class="documentQueryReserved"><dt>Estado</dt><dd><strong>Acta no elaborada</strong> · N.º reservado</dd></div>':type==='ACTA'?field('Área',row.area)+field('Motivo',row.motivo):field('Dirigido a',row.dirigidoA)+field('Asunto',row.asunto)}</dl>
     ${showReason?`<p class="documentQueryReason">${esc(reason)}</p>`:''}
     ${row.syncState==='pending'?'<p class="documentQueryPending">Pendiente de sincronizar</p>':''}</article>`;
-  }).join('')||'<p class="hint">No hay documentos que coincidan. Revisa los filtros o sincroniza para recibir registros de otros dispositivos.</p>';
+  }).join('')||'<p class="hint">No hay registros recientes. Consulta el historial para otras fechas.</p>';
  }
 
  async function render(){

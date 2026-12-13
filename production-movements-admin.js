@@ -40,18 +40,19 @@
     more.hidden = true;
     more.textContent = 'Ver más movimientos';
     host.append(status,rows,more);
+    window.SKHistoryClient?.attach?.(host,()=>({warehouse:'produccion',series:['warehouseMovements','incomes','consumptions'],...filters,title:'Historial de Producción'}));
     let offset = 0;
 
     async function load() {
       more.disabled = true;
       status.textContent = 'Consultando movimientos confirmados…';
       try {
-        const result = await window.SKAdminAuth.request('adminProductionMovements',{...filters,offset});
+        const result = await window.SKHistoryClient.page({warehouse:'produccion',series:['warehouseMovements','incomes','consumptions'],...filters,offset});
         if (generations.get(host)!==generation || !host.isConnected) return;
-        rows.append(...result.rows.map(movementCard));
+        rows.append(...result.rows.filter(window.SKHistoryClient.productionConfirmed).map(entry=>movementCard(window.SKHistoryClient.productionRow(entry))));
         offset += result.rows.length;
-        status.textContent = offset ? offset+' movimientos confirmados' : 'No hay movimientos confirmados en esta consulta.';
-        more.hidden = !result.more;
+        status.textContent = offset ? offset+' de '+result.total+' registros' : 'No hay movimientos en esta consulta.';
+        more.hidden = !result.hasMore;
         more.textContent = 'Ver más movimientos';
       } catch (error) {
         if (generations.get(host)!==generation || !host.isConnected) return;

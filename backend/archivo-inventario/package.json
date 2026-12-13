@@ -3,7 +3,9 @@
   "private": true,
   "scripts": {
     "build": "node empaquetar.cjs",
-    "test": "node --test archivo.test.cjs"
+    "build:central": "node empaquetar-central.cjs",
+    "test": "node --test archivo.test.cjs",
+    "test:central": "node --test historial-central.test.cjs"
   },
   "devDependencies": {
     "acorn": "8.19.0",

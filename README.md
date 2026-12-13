@@ -14,6 +14,16 @@ Sistema web de inventario y control de activos SK 3.7.
 
 Primera etapa: aplicación local-first para tablet con Personal, registro de activos fijos, novedades administrativas y consumo de repuestos YT/Columnas. La operación se almacena en IndexedDB para funcionar sin conexión; un servicio privado sincroniza automáticamente con Google Drive `appDataFolder` sin solicitar una cuenta de Google al operario.
 
+## Servicio central e historial
+
+La instalación actual incluye cuatro archivos: `Code.gs`, `OperacionHistorial.gs`, `Historial.gs` y `MotorHistorial.gs`, además del manifiesto. Usa el [paquete completo](backend/archivo-inventario/SK-Web-Apps-Script.zip) y sigue las [instrucciones de instalación](backend/archivo-inventario/README.md). Primero se actualiza la implementación web; después se ejecuta `activarHistorialInventario` en el mismo proyecto. Las indicaciones de versiones anteriores que mencionan solo `Code.gs` quedan sustituidas por este paquete.
+
+El JSON conserva Personal, catálogo, saldos, fichas de activos con su estado vigente, registros de los últimos siete días y operaciones todavía abiertas. El historial completo se consulta en SQLite por fechas y páginas. Las consultas mantienen los permisos de cada aplicación y no vuelven a guardar el archivo completo en el dispositivo.
+
+El primer corte conserva los saldos registrados. Los conteos físicos y sus diferencias se registran desde **SK Web → Inventario de bodega**, con rol Administrador. El archivado comprueba la copia antes de retirar registros del JSON; mantiene los préstamos abiertos, traslados sin recibir y controles de reintentos. Los pendientes locales se conservan al actualizar.
+
+Publicar las apps en GitHub Pages no instala el servicio de Google ni ejecuta el corte. Con el servicio anterior siguen disponibles las listas locales; las consultas que requieren el módulo nuevo solicitan su actualización. Una vez activado el corte, todas las apps deben usar esta versión o una posterior.
+
 ## Estado
 - Interfaz inicial: implementada.
 - Almacenamiento local IndexedDB: implementado.

@@ -468,7 +468,7 @@ async function availableFixedQuantity(item,warehouse,assets){
  for(const [i,asset] of members.entries()){
   const history=histories[i];
   // Estado vigente del activo
-  const profile=history?window.SKAssetHistory.project(asset,{...history,personal:people}).asset:asset;
+  const profile=history&&!window.SKHistoryClient?.state?.()?window.SKAssetHistory.project(asset,{...history,personal:people}).asset:asset;
   const location=norm(profile.ubicacion),state=norm(profile.estado);
   const inWarehouse=warehouse==='plaza'?location==='bodega de superficie':
    isSatellite(warehouse)?location===norm('Bodega '+warehouseNames[warehouse]):
@@ -554,7 +554,7 @@ function settleQuantity(adjustment,confirmed,conflict,receipt){
     const stock=current.result;
     const isNewer=adjustment.warehouse&&adjustment.warehouse!=='plaza'?stock?.sampledAt<=confirmed.sampledAt:stockRevision(stock)<=stockRevision(confirmed);
     if(!stock||stock.syncState!=='pending'&&isNewer)stocks.put(confirmed);
-    if(receipt)tx.objectStore('warehouseQuantityHistory').put(receipt);
+    if(receipt)tx.objectStore('warehouseQuantityHistory').put({...receipt,syncState:'synced',localConfirmedAt:new Date().toISOString()});
     queue.delete(adjustment.id);
    };
   };

@@ -25,7 +25,17 @@
   function timeout(promise,ms,label){return Promise.race([promise,new Promise((_,reject)=>setTimeout(()=>reject(new Error(label)),ms))])}
   async function normalizeLocal(store,rows){const out=[];for(const original of rows){let x=original;if(!x?.id){x={...x,id:uuid(),updatedAt:now(),createdAt:x?.createdAt||now(),syncState:'pending'};await put(store,x)}out.push(x)}return out}
   async function mergeLatest(cloud){const merged={schema:5,updatedAt:now()};for(const store of stores){const local=await normalizeLocal(store,await all(store));const remote=Array.isArray(cloud?.[store])?cloud[store]:[];const map=new Map();for(const x of remote)if(x?.id)map.set(x.id,x);for(const x of local)if(x?.id)map.set(x.id,chooseLatest(x,map.get(x.id)));merged[store]=[...map.values()]}return merged}
-  async function writeMergedLocal(data,sentSnapshot){for(const store of [...stores,'warehouseQuantityHistory']){if(!Array.isArray(data[store]))continue;if(typeof replaceStoreRows==='function')await replaceStoreRows(store,data[store],sentSnapshot?.[store]);else{await clearStore(store);for(const x of data[store])await put(store,x)}}}
+  async function writeMergedLocal(data,sentSnapshot){
+    for(const store of [...stores,'warehouseQuantityHistory']){
+      if(!Array.isArray(data[store]))continue;
+      if(typeof replaceStoreRows==='function'){
+        const accepted=await replaceStoreRows(store,data[store],sentSnapshot?.[store],{historyState:data.historyState,snapshotAt:data.updatedAt});
+        if(accepted===false)throw new Error('Otra pestaña recibió datos más recientes. Vuelve a sincronizar.');
+      }else{await clearStore(store);for(const x of data[store])await put(store,x)}
+    }
+    if(typeof saveHistoryMetadata==='function')await saveHistoryMetadata(data);
+    await window.SKHistoryClient?.refreshState?.();
+  }
   window.writeSyncedSnapshot=writeMergedLocal;
   async function syncLatest(){
     if(window.skSyncApi?.configured())return window.skSyncApi.sync();

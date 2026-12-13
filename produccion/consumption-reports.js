@@ -1,4 +1,4 @@
-/* Consultas de solo lectura sobre la copia local de Mecánica. */
+// Consultas de consumo
 (()=>{
  'use strict';
  const el=id=>document.getElementById(id);
@@ -30,7 +30,7 @@
  }
  function afterCut(row,cut){
   if(row.fechaISO!==cut.date)return row.fechaISO>cut.date;
-  return Date.parse(row.recordedAt||row.createdAt)>Date.parse(cut.closedAt);
+  return Date.parse(((row.kind==='transfer_in'||row.sourceDeliveryId)&&row.sourceCreatedAt)||row.recordedAt||row.createdAt)>Date.parse(cut.closedAt);
  }
  function selectedOrigin(){
   return el('consumptionInventory').querySelector('input:checked').value;
@@ -51,7 +51,7 @@
   for(const row of state.pending||[]){
    if(!row.kind&&!row.syncRejected&&!records.has(row.id))records.set(row.id,row);
   }
-  return Array.from(records.values()).filter(row=>!row.deleted&&!row.syncRejected).map(row=>{
+  return Array.from(records.values()).filter(row=>!row.deleted&&!row.syncRejected&&!row.syncError&&!row.bridgePending&&row.status!=='rejected'&&row._historyConfirmed!==false).map(row=>{
    const origen=movementOrigin(row,assets.get(row.assetId));
    return origen===row.origen?row:{...row,origen};
   });
@@ -80,7 +80,7 @@
   const legacy=new Map((state.parts||[]).filter(part=>window.SKSpareCatalog.equipment(part)===origin.toLowerCase()).map(part=>[part.id,part]));
   function count(movement,income){
    const {fechaISO:day,cantidad,partId}=movement;
-   if(!partId||movement.deleted||movement.syncRejected||movement.origen!==origin||!day||day<range.from||day>range.to)return;
+   if(!partId||movement.deleted||movement.syncRejected||movement.syncError||movement.bridgePending||movement.status==='rejected'||movement._historyConfirmed===false||movement.origen!==origin||!day||day<range.from||day>range.to)return;
    if(range.start&&!afterCut(movement,range.start)||range.end&&afterCut(movement,range.end))return;
    const qty=Number(cantidad);
    if(!Number.isFinite(qty)||qty<=0)return;
@@ -199,7 +199,9 @@
    range={from:key+'-01',to:monthEnd(Number(year.value),Number(month.value))};
    note.textContent='Del '+formatDay(range.from)+' al '+formatDay(range.to)+'.';
   }
-  const rows=aggregate(context,origin,range);
+  const source=context.history?.(range,note);
+  if(source===null)return;
+  const rows=aggregate(source?{...context,state:source}:context,origin,range);
   if(!rows.length){note.textContent+=' No hay repuestos en este inventario.';return}
   excel.disabled=false;
   if(download){
@@ -224,7 +226,9 @@
   const note=el('dashboardDates'),results=el('dashboardResults');
   results.hidden=true;
   if(!Array.isArray(state.consumptions)||!Array.isArray(state.incomes)){note.textContent='Sincroniza Producción para cargar los movimientos.';return}
-  const range=rollingRange(today),rows=rank(aggregate(context,origin,range),stockFor,origin);
+  const range=rollingRange(today),source=context.history?.(range,note);
+  if(source===null)return;
+  const rows=rank(aggregate(source?{...context,state:source}:context,origin,range),stockFor,origin);
   note.textContent='Últimos tres meses · '+formatDay(range.from)+' al '+formatDay(range.to)+'.';
   if(!rows.length){note.textContent+=' Sin consumos registrados en '+origin+' durante este período.';return}
   const max=rows[0].consumed;

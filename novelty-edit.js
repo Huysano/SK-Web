@@ -4,13 +4,16 @@
  const clean=value=>String(value||'').trim();
  const personLabel=person=>[person.nombre,person.documento].filter(Boolean).join(' · ');
  const description=value=>clean(value).replace(/\s*\([^()]*\)\s*$/,'').trim();
- async function open(id){
+ async function open(id,selected){
   if(!window.SKAdminAuth?.isAdmin?.())throw new Error('Solo un administrador puede editar novedades.');
   if(document.getElementById('noveltyEditDialog'))return;
-  const original=await read('novelties',id);
+  const local=await read('novelties',id);
+  if(selected&&local?.syncState==='pending')throw new Error('Esta novedad tiene cambios pendientes. Sincroniza antes de editarla.');
+  const original=selected||local;
   if(!original||original.deleted||original.reversed||original.reversedAt||original.reversado||original.syncState==='pending')
    throw new Error('Selecciona una novedad vigente y sincronizada.');
-  const [asset,people,documents]=await Promise.all([read('assets',original.assetId),all('personal'),window.SKActasAdmin.rows('ACTA')]);
+  const [asset,people,currentDocuments]=await Promise.all([read('assets',original.assetId),all('personal'),window.SKActasAdmin.rows('ACTA')]);
+  const documents=[...new Map([...(window.SKHistoryClient?.documentIndex?.()||[]).filter(row=>!row.deleted&&row.tipo!=='OFICIO'),...currentDocuments].map(row=>[row.id,row])).values()];
   if(!asset||asset.deleted)throw new Error('Este activo ya no está disponible.');
   if(document.getElementById('noveltyEditDialog'))return;
   const dialog=document.createElement('dialog');dialog.id='noveltyEditDialog';dialog.setAttribute('aria-labelledby','noveltyEditTitle');

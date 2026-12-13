@@ -181,6 +181,15 @@ test('reversión local de un registro confirmado restaura los campos y tolera la
  assert.equal(history.project(current,data).asset.estado,yt.estado);
  s.sync(data.novelties);assert.equal(s.get().assets[0].estado,yt.estado);
 });
+test('revertir una novedad seleccionada del archivo encola solo esa acción sin cargar las demás',async()=>{
+ const s=service();s.sync([event('archived','2026-11-21','12:00',{estado:'Averiado/a'})]);
+ const original=s.get().novelties[0],c=await localReversals();await c.ctx.put('assets',s.get().assets[0]);
+ assert.equal((await c.ctx.all('novelties')).length,0);
+ await c.ui.changeNovelty(original.id,'revert',original);
+ const [pending]=await c.ctx.all('novelties');assert.equal(pending.id,original.id);assert.equal(pending.syncState,'pending');assert.equal(pending.noveltyAction.localOnly,false);
+ assert.equal((await c.ctx.all('assets'))[0].estado,yt.estado);
+ await assert.rejects(c.ui.changeNovelty(original.id,'delete',original),/cambios pendientes/);
+});
 test('una confirmación cancelada o una transacción fallida no altera el registro ni su efecto',async()=>{
  const c=await localReversals();await c.ctx.put('assets',{...yt,syncState:'synced'});await c.ctx.put('novelties',event('a','2026-11-21','12:00',{estado:'Averiado/a'}));
  c.ctx.confirm=()=>false;assert.equal(await c.ui.changeNovelty('a','delete'),false);assert.equal((await c.ctx.all('novelties'))[0].deleted,undefined);

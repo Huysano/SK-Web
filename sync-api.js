@@ -108,7 +108,7 @@
         })}:snapshot;
         // Los servidores anteriores asignan siempre una marca a las altas del auxiliar.
         const legacyAssistant=snapshot.assets?.some(row=>row.legacyUnmarked===true)&&!window.SKAdminAuth?.isAdmin?.();
-        const r=await fetch(c.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({productionBalanceVersions:versions,action:legacyAssistant?'syncLegacyAssets':snapshot.personal?.some(row=>row.deleted)?'syncPersonDeletion':snapshot.novelties?.some(row=>row.noveltyAction?.status==='pending')?'syncNoveltyChanges':snapshot.novelties?.some(row=>row.datedNovelty)?'syncDatedNovelties':'sync',key:c.apiKey,token:window.SKAdminAuth?.token?.()||'',since:forceFull||collaboratorRevisionApi!==c.apiUrl?'':(localStorage.getItem('skWebServerUpdatedAt')||''),data}),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
+        const r=await fetch(c.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({operationalHistoryV1:true,productionBalanceVersions:versions,action:legacyAssistant?'syncLegacyAssets':snapshot.personal?.some(row=>row.deleted)?'syncPersonDeletion':snapshot.novelties?.some(row=>row.noveltyAction?.status==='pending')?'syncNoveltyChanges':snapshot.novelties?.some(row=>row.datedNovelty)?'syncDatedNovelties':'sync',key:c.apiKey,token:window.SKAdminAuth?.token?.()||'',since:forceFull||collaboratorRevisionApi!==c.apiUrl?'':(localStorage.getItem('skWebServerUpdatedAt')||''),data}),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
         if(!r.ok)throw new Error(`El servicio respondió ${r.status}`);
         let result;try{result=await r.json()}catch(error){if(controller.signal.aborted||error?.name==='AbortError')throw error;throw new Error('El servicio devolvió una respuesta incompleta. Pulsa la nube para reintentar.');}
         if(legacyAssistant&&!result?.ok&&/solicitud no válida/i.test(result?.error))throw new Error('El activo antiguo sigue pendiente. Actualiza la implementación de Apps Script para sincronizar altas de auxiliares sin marca nueva.');
@@ -146,7 +146,7 @@
     const result=await send({schema:6},true);
     const rows=result.data?.actas;
     if(!Array.isArray(rows)&&!allowMissing)throw new Error('La base central no devolvió la lista de actas.');
-    return {rows,capabilities:result.capabilities};
+    return {rows,index:result.data?.historyDocumentIndex||[],capabilities:result.capabilities};
   }
   function sameActaRevision(a,b){
     return a.updatedAt===b.updatedAt&&a.fecha===b.fecha&&Number(a.consecutivo)===Number(b.consecutivo)&&
@@ -154,11 +154,12 @@
   }
   async function deletionCandidate(id,reviewed){
     if(window.SKAdminAuth?.isAdmin?.()!==true)throw new Error('Solo el administrador puede eliminar actas.');
-    const localRows=await all('actas'),local=localRows.find(row=>row.id===id&&!row.deleted);
+    const localRows=await all('actas'),local=localRows.find(row=>row.id===id&&!row.deleted)||reviewed;
     if(!local||local.syncState==='pending')throw new Error('Sincroniza los cambios de esta acta antes de eliminarla.');
-    const {rows,capabilities}=await readCentralActas();
-    const active=rows.filter(row=>!row.deleted&&row.tipo!=='OFICIO');
-    const selected=active.find(row=>row.id===id);
+    const {rows,index,capabilities}=await readCentralActas();
+    const active=[...new Map([...index,...rows].map(row=>[row.id,row])).values()].filter(row=>!row.deleted&&row.tipo!=='OFICIO');
+    let selected=active.find(row=>row.id===id);
+    if(selected&&!rows.some(row=>row.id===id)&&window.SKHistoryClient)selected=await window.SKHistoryClient.record({warehouse:'plaza',series:['actas'],id});
     if(!selected)throw new Error('El acta ya no está disponible en la base central. Sincroniza para actualizar la lista.');
     const {yearOf,compareActas}=window.SKActasAdmin,year=yearOf(selected.fecha);
     if(!year)throw new Error('Corrige la fecha del acta antes de eliminarla.');
@@ -180,8 +181,8 @@
       throw new Error('El acta cambió en la base central. Sincroniza y vuelve a seleccionarla.');
     return selected;
   }
-  async function actaDeletionBlock(id){
-    try{await deletionCandidate(id);return ''}
+  async function actaDeletionBlock(id,reviewed){
+    try{await deletionCandidate(id,reviewed);return ''}
     catch(error){return error.message}
   }
   async function applyConfirmedActaChange(prepare,confirmed){
@@ -195,7 +196,7 @@
       const rows=result.data?.actas;
       if(!Array.isArray(rows)||!rows.some(remote=>remote.id===row.id&&confirmed(remote,row)))
         throw new Error('La base central no confirmó el cambio. Sincroniza para comprobar el estado del acta.');
-      await window.writeSyncedSnapshot({actas:rows});
+      await window.writeSyncedSnapshot({actas:rows,historyState:result.data?.historyState,historyDocumentIndex:result.data?.historyDocumentIndex,updatedAt:result.data?.updatedAt||result.updatedAt});
       window.dispatchEvent(new Event('skweb-documents-changed'));
     }finally{changingRecord=false;schedule(300)}
   }
@@ -245,7 +246,7 @@
   function saveArchiveDate(row,original){
     return applyConfirmedActaChange(async()=>{
       const {rows,capabilities}=await readCentralActas();
-      const current=rows.find(remote=>remote.id===row.id&&!remote.deleted);
+      const current=rows.find(remote=>remote.id===row.id&&!remote.deleted)||(window.SKHistoryClient?await window.SKHistoryClient.record({warehouse:'plaza',series:['actas'],id:row.id}):null);
       if(!current||current.updatedAt!==original.updatedAt||current.fecha!==original.fecha||Number(current.consecutivo)!==Number(original.consecutivo))
         throw new Error('El acta cambió en la base central. Sincroniza antes de corregir su fecha.');
       if(capabilities?.archiveDateCorrectionV1!==true)

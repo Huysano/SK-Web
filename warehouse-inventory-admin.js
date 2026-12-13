@@ -249,6 +249,7 @@ async function loadHistory(id=''){
  const version=view,username=owner,target=warehouse;
  try{
   if(administrator()!==username)return;
+  if(window.SKHistoryClient)return await window.SKHistoryClient.open({warehouse:target,series:['warehouseInventories'],...(id?{id}:{}),title:'Historial de inventarios'});
   if(!navigator.onLine)throw new Error('Conéctate para consultar el historial.');
   busy=true;controls();message('Consultando inventarios…');
   const result=await window.SKAdminAuth.request('adminWarehouseInventoryV1',{mode:'history',warehouse:target,...(id?{id}:{})});

@@ -5,7 +5,7 @@ const source=fs.readFileSync(path.join(__dirname,'../plaza/plaza.js'),'utf8').sp
 function client(wide=false){
  const nodes=new Map(),alerts=[],downloads=[],radios={delivery:['all','epp','assets','reversals'],income:['all','reversals']};
  for(const kind of Object.keys(radios))radios[kind]=radios[kind].map(value=>({value,checked:value==='all'}));
- const blank=()=>({value:'',textContent:'',innerHTML:'',addEventListener(){},setAttribute(name,value){this[name]=value}});
+ const blank=()=>({value:'',textContent:'',innerHTML:'',addEventListener(){},append(){},replaceChildren(){this.innerHTML=''},setAttribute(name,value){this[name]=value}});
  const node=key=>{if(!nodes.has(key))nodes.set(key,blank());return nodes.get(key)};
  for(const kind of ['delivery','income']){
   const label={classList:{contains:()=>false},_refreshItemSearch(){},_clearItemSearch(){select.value=''}},select={value:'',innerHTML:'',closest:()=>label};
@@ -23,10 +23,11 @@ function client(wide=false){
   row(kind+'-different-id','b6','2026-10-02T11:00:00',{itemName:'Barreno 4 ft'}),row(kind+'-bad-date','b4','invalid'),
   row(kind+'-epp','epp','2026-10-02T11:00:00'),row(kind+'-asset','asset','2026-10-02T11:00:00')
  ];
- const ctx=vm.createContext({Blob,console,alert:message=>alerts.push(message),document:{querySelector:key=>{const match=key.match(/^#(delivery|income)CategoryFilter input\[value="all"\]$/);return match?radios[match[1]][0]:node(key)},querySelectorAll:key=>{const match=key.match(/^#(delivery|income)CategoryFilter input$/);return match?radios[match[1]]:[]}},window:{SKEntry:entry,matchMedia:()=>({matches:wide,addEventListener(){}}),alert:message=>alerts.push(message)},sessionStorage:{getItem:()=>null},localStorage:{getItem:()=>null},setTimeout(){},clearTimeout(){},crypto:{}});
+ const ctx=vm.createContext({Blob,console,navigator:{onLine:true},alert:message=>alerts.push(message),document:{querySelector:key=>{const match=key.match(/^#(delivery|income)CategoryFilter input\[value="all"\]$/);return match?radios[match[1]][0]:node(key)},querySelectorAll:key=>{const match=key.match(/^#(delivery|income)CategoryFilter input$/);return match?radios[match[1]]:[]}},window:{SKEntry:entry,matchMedia:()=>({matches:wide,addEventListener(){}}),alert:message=>alerts.push(message)},sessionStorage:{getItem:()=>null},localStorage:{getItem:()=>null},setTimeout(){},clearTimeout(){},crypto:{}});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../produccion/history-query.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../asset-history.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../asset-record-rules.js'),'utf8'),ctx);
- vm.runInContext(source+`\ndownloadBlob=(blob,name)=>window.capture(blob,name);window.audit={movementTimes,resetMovementTime,setRole:role=>{user={role}},set:value=>{data=value},sort:recentSort,priority:changeRecentPriority,rows:recentQueryRows,render:renderRecentQueries,reset:resetRecentFilters,excel:exportMovementExcel,pdf:exportMovementPdf};})();`,ctx);
+ vm.runInContext(source+`\ndownloadBlob=(blob,name)=>window.capture(blob,name);window.audit={movementTimes,resetMovementTime,setRole:role=>{user={role}},set:value=>{data=value},sort:recentSort,priority:changeRecentPriority,rows:recentQueryRows,render:renderRecentQueries,reset:resetRecentFilters,excel:exportMovementExcel,pdf:exportMovementPdf,connectHistory:request=>{token='plaza-session';post=request},view:value=>{currentView=value},history:query=>plazaHistory().load(query)};})();`,ctx);
  ctx.window.capture=(blob,name)=>downloads.push({blob,name});ctx.window.audit.set(data);
  return{api:ctx.window.audit,data,node,alerts,downloads,select(kind,id){node('#'+kind+'HistoryQueryForm').elements.itemId.value=id},category(value,kind='delivery'){radios[kind].forEach(r=>r.checked=r.value===value)}};
 }
@@ -40,6 +41,37 @@ test('exact catalog IDs and inclusive dates apply independently to deliveries an
  }
  assert.equal(JSON.stringify(c.data),before,'consulting does not change movements, pending data or balances');
  c.select('delivery','b6');assert.ok(c.api.rows('delivery').every(r=>r.itemId==='b6'));assert.ok(c.api.rows('income').every(r=>r.itemId==='b4'||!r.itemId));
+});
+test('Plaza loads archived movements only for the requested view and exports without changing operational stock or queues',async()=>{
+ const c=client(),calls=[];
+ const pending={id:'pending',itemId:'b4',itemName:'Barreno 4 ft',quantity:2,createdAt:'2026-10-02T14:00:00',syncState:'pending'};
+ c.data.historyState={version:1,epoch:1};c.data.blendingDeliveries=[pending];c.data.blendingIncomes=[];c.data.inventoryStock=[{itemId:'b4',quantity:7}];
+ const archived={id:'archived',itemId:'b4',itemName:'Barreno 4 ft',quantity:3,createdAt:'2026-10-01T14:00:00',syncState:'synced'};
+ c.api.connectHistory(async request=>{calls.push(request);return {ok:true,protocol:'history-v1',offset:0,total:2,hasMore:false,archivedAt:'2026-12-13T18:00:00Z',revision:'revision-1',rows:[{series:'blendingDeliveries',confirmed:true,row:archived},{series:'blendingDeliveries',confirmed:true,row:{...pending,quantity:99,syncState:'synced'}}]}});
+ const before=JSON.stringify(c.data);c.api.render();assert.equal(calls.length,0);
+ c.api.view('recentDeliveries');c.api.render();assert.equal(calls.length,1);assert.equal(c.node('#exportDeliveriesExcel').disabled,true);
+ await c.api.history({series:['blendingDeliveries'],from:'2026-10-01',to:'2026-10-02'});
+ assert.equal(calls[0].token,'plaza-session');assert.equal(calls[0].sessionScope,'plaza');assert.equal(calls[0].warehouse,'plaza');
+ assert.deepEqual(Array.from(c.api.rows('delivery'),row=>[row.id,row.quantity]),[['pending',2],['archived',3]]);
+ assert.equal(c.node('#exportDeliveriesExcel').disabled,false);c.api.excel('delivery');
+ const text=await c.downloads.at(-1).blob.text();assert.match(text,/Barreno 4 ft/);assert.equal((text.match(/<Row[ >]/g)||[]).length,3);
+ assert.equal(JSON.stringify(c.data),before);assert.equal(calls.length,1);
+});
+test('Plaza keeps archived reversal pairs together across dates and labels unconfirmed copies in exports',async()=>{
+ const c=client(),calls=[],series='blendingDeliveries';
+ c.data.historyState={version:1,epoch:1};c.data.blendingDeliveries=[];c.data.blendingIncomes=[];
+ const original={id:'original',itemId:'b4',itemName:'Barreno 4 ft',quantity:3,createdAt:'2026-09-01T14:00:00',reversed:true,reversalMovementId:'reverse',syncState:'synced'};
+ const reversal={...original,id:'reverse',createdAt:'2026-10-01T14:00:00',reversed:false,reversalMovementId:'',reversalOf:'original',movementType:'REVERSIÓN'};
+ const ambiguous={...original,id:'unknown',createdAt:'2026-10-01T14:00:00',reversed:false,reversalMovementId:'',syncState:undefined};
+ c.api.connectHistory(async request=>{calls.push(request);const rows=request.id?[{series,confirmed:true,row:original}]:[{series,confirmed:true,row:reversal},{series,confirmed:false,row:ambiguous}];return {ok:true,protocol:'history-v1',offset:0,total:rows.length,hasMore:false,archivedAt:'2026-12-13T18:00:00Z',revision:'revision-1',rows}});
+ const before=JSON.stringify(c.data);c.api.view('recentDeliveries');c.api.render();
+ await c.api.history({series:[series],from:'2026-10-01',to:'2026-10-02'});
+ assert.equal(calls.length,2);assert.equal(calls[1].id,'original');assert.equal(calls[1].from,undefined);
+ assert.match(c.node('#recentDeliveriesList').innerHTML,/SIN CONFIRMAR/);
+ c.api.excel('delivery');assert.match(await c.downloads.at(-1).blob.text(),/SIN CONFIRMAR/);
+ c.category('reversals');c.api.render();assert.deepEqual(Array.from(c.api.rows('delivery'),row=>row.id),['original','reverse']);
+ c.api.excel('delivery');assert.equal((String(await c.downloads.at(-1).blob.text()).match(/<Row[ >]/g)||[]).length,3);
+ assert.equal(JSON.stringify(c.data),before);
 });
 test('time, category, historical ranges, all elements and inverted dates compose with the element filter',()=>{
  const c=client();c.select('delivery','b4');c.node('#deliveryTimeFrom').value='12:00';c.node('#deliveryDateFrom').value='2026-10-02';c.node('#deliveryTimeTo').value='14:00';

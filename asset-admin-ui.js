@@ -285,7 +285,7 @@ async function hydrateEdit(){
  const [assets,data,actas]=await Promise.all([all('assets'),window.SKAssetHistoryUI.read(),all('actas')]);
  if(f.elements.id.value!==id||loadToken!==f.dataset.assetLoadToken||revision!==(f.dataset.historyEditRevision||''))return;
  const stored=assets.find(x=>x.id===id&&!x.deleted);if(!stored)return;
- const projection=window.SKAssetHistory.project(stored,data),a=projection.asset;
+ const projection=(window.SKAssetHistoryUI.project||window.SKAssetHistory.project)(stored,data),a=projection.asset;
  f.dataset.autoMarkPolicy=a.markingPolicy||'';
  const arrivalUnrecorded=f.querySelector?.('#assetArrivalUnrecorded');
  if(arrivalUnrecorded)arrivalUnrecorded.checked=!txt(a.fechaIngreso);
