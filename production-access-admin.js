@@ -7,22 +7,18 @@ function mount(){
  if(!home||document.getElementById('productionUsersBtn'))return;
  const button=document.createElement('button');
  button.type='button';button.id='productionUsersBtn';button.className='homeAccessBtn';button.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE PRODUCCIÓN</span><img class="adminAccessLogo" src="produccion/produccion-perforadora-512.png" width="34" height="34" alt="">';button.style.gridColumn='1 / -1';
- 
- const adminButton=document.getElementById('adminUsersBtn');
- if(adminButton)adminButton.before(button);
- else (home.querySelector('.adminAccessRow')||home).append(button);
  const desmin=document.createElement('button');
  desmin.type='button';desmin.id='desminUsersBtn';desmin.className='homeAccessBtn';
  desmin.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE DESMIN</span><img class="adminAccessLogo" src="desmin/icon-192.png?v=20261212-114858" width="34" height="34" alt="">';
- button.after(desmin);
  const obras=document.createElement('button');
  obras.type='button';obras.id='obrasUsersBtn';obras.className='homeAccessBtn';
  obras.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE OBRAS CIVILES</span><img class="adminAccessLogo" src="obras-civiles/icon-192.png?v=20261212-101602" width="34" height="34" alt="">';
- desmin.after(obras);
  const selectivos=document.createElement('button');
  selectivos.type='button';selectivos.id='selectivosUsersBtn';selectivos.className='homeAccessBtn';
  selectivos.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE SELECTIVOS</span><img class="adminAccessLogo" src="selectivos/icon-192.png?v=20261212-182716" width="34" height="34" alt="">';
- obras.after(selectivos);
+ const row=home.querySelector('.adminAccessRow')||home;
+ const labor=row.querySelector('#laborUsersBtn');
+ for(const access of [button,selectivos,obras,desmin])row.insertBefore(access,labor);
 }
 
 const apps={
