@@ -7,7 +7,11 @@
   const loanLabel = (data, loan) => window.SKAssetRules?.movementLabel(loan, data.assets || []) || loan.assetLabel || loan.itemName || 'Elemento';
   const active = row => row && !row.deleted && !row.reversed && !row.reversado && !row.syncRejected && !row.syncError && !row.bridgePending && row.status!=='rejected' && row._historyConfirmed!==false;
   const isReturn = row => row?.movementType === 'DEVOLUCIÓN';
-  const returned = (data, loan) => (data.blendingDeliveries || []).find(row => active(row) && isReturn(row) && row.loanId === loan.id);
+  const received = (data, loan) => loan.assetId ? (data.blendingIncomes || []).find(row =>
+    active(row) && row.syncState !== 'pending' && !row.reversedAt && !row.reversalOf && norm(row.movementType) !== 'reversion' &&
+    row.loanId === loan.id && row.assetId === loan.assetId && row.itemId === loan.itemId &&
+    Number(row.quantity) === Number(loan.quantity) && Date.parse(row.createdAt) > Date.parse(loan.createdAt)) : undefined;
+  const returned = (data, loan) => (data.blendingDeliveries || []).find(row => active(row) && isReturn(row) && row.loanId === loan.id) || received(data, loan);
   function loanState(data, loan) {
     if(!active(loan))return 'REVISAR';
     if (returned(data, loan)) return 'DEVUELTO';
@@ -63,7 +67,7 @@
     const query = norm($('#assetReturnSearch').value), filter = $('#assetReturnFilter input:checked')?.value || 'PENDIENTE';
     let data = window.SKPlaza.getData();
     if(filter!=='PENDIENTE'&&window.SKPlaza.getHistoryData&&(!window.SKPlaza.getView||window.SKPlaza.getView()==='assetReturns')){
-      data=window.SKPlaza.getHistoryData({series:['blendingDeliveries']},$('#assetReturnSyncError'),refresh,'loan-history');
+      data=window.SKPlaza.getHistoryData({series:['blendingDeliveries','blendingIncomes']},$('#assetReturnSyncError'),refresh,'loan-history');
       if(!data){host.replaceChildren();return;}
     }
     const people = new Map((data.personal || []).map(person => [person.id, person]));
@@ -74,8 +78,8 @@
     const count = loans(data).filter(loan => loanState(data, loan) === 'PENDIENTE').length;
     $('#assetReturnCount').textContent = `${count} ${count === 1 ? 'préstamo pendiente' : 'préstamos pendientes'} · Sin límite de fecha`;
     host.innerHTML = rows.map(({loan, state}) => {
-      const person = people.get(loan.recipientId), back = returned(data, loan);
-      return `<article class="assetReturnCard"><div><b>${esc(loanLabel(data, loan))}</b><span>Prestado a: ${esc(loan.destinationMine || person?.nombre || loan.recipientName || 'No informado')}</span>${loan.exitKind === 'mine' ? (loan.recipientName || person ? '<span>Quién transporta: '+esc(loan.recipientName || person?.nombre)+' · '+esc(loan.recipientDocument || person?.documento || 'Sin documento')+'</span>' : '') : '<span>Documento: '+esc(person?.documento || loan.recipientDocument || 'No informado')+'</span>'}<span>Préstamo: ${esc(dateLabel(loan.createdAt))}</span>${loan.assetId ? '' : `<span>Cantidad: ${esc(loan.quantity)} ${esc(loan.unit || 'Unidad')}</span>`}<strong class="loanState">${state}</strong>${back ? `<span>Devolución: ${esc(dateLabel(back.returnedAt || back.createdAt))}</span><span>Devuelve: ${esc(back.returnedByName || back.returnedByDocument)}</span><span>Bodeguero/a de turno: ${esc(back.shiftKeeperName || 'Sin dato histórico')}</span><span>Registrado por: ${esc(back.operatorName || back.actorDocument || back.operatorDocument)}</span>${back.notes ? `<span>Observaciones: ${esc(back.notes)}</span>` : ''}<span>${back.syncState === 'pending' ? 'Pendiente de sincronizar' : 'Sincronizado'}</span>` : state === 'REVISAR' ? '<span>El activo tiene otro movimiento o ubicación. Sincroniza y revisa su historial.</span>' : ''}</div>${!readOnly && state === 'PENDIENTE' ? `<button type="button" data-return-loan="${esc(loan.id)}">RETORNAR ELEMENTOS</button>` : ''}</article>`;
+      const person = people.get(loan.recipientId), back = returned(data, loan), byIncome = back && !isReturn(back);
+      return `<article class="assetReturnCard"><div><b>${esc(loanLabel(data, loan))}</b><span>Prestado a: ${esc(loan.destinationMine || person?.nombre || loan.recipientName || 'No informado')}</span>${loan.exitKind === 'mine' ? (loan.recipientName || person ? '<span>Quién transporta: '+esc(loan.recipientName || person?.nombre)+' · '+esc(loan.recipientDocument || person?.documento || 'Sin documento')+'</span>' : '') : '<span>Documento: '+esc(person?.documento || loan.recipientDocument || 'No informado')+'</span>'}<span>Préstamo: ${esc(dateLabel(loan.createdAt))}</span>${loan.assetId ? '' : `<span>Cantidad: ${esc(loan.quantity)} ${esc(loan.unit || 'Unidad')}</span>`}<strong class="loanState">${state}</strong>${back ? `<span>${byIncome?'Recepción por Ingresos':'Devolución'}: ${esc(dateLabel(back.returnedAt || back.createdAt))}</span><span>${byIncome?'Trae':'Devuelve'}: ${esc(byIncome?(back.broughtByName || back.broughtByDocument):(back.returnedByName || back.returnedByDocument))}</span><span>Bodeguero/a de turno: ${esc(back.shiftKeeperName || 'Sin dato histórico')}</span><span>Registrado por: ${esc(back.operatorName || back.actorDocument || back.operatorDocument)}</span>${back.notes ? `<span>Observaciones: ${esc(back.notes)}</span>` : ''}<span>${back.syncState === 'pending' ? 'Pendiente de sincronizar' : 'Sincronizado'}</span>` : state === 'REVISAR' ? '<span>El activo tiene otro movimiento o ubicación. Sincroniza y revisa su historial.</span>' : ''}</div>${!readOnly && state === 'PENDIENTE' ? `<button type="button" data-return-loan="${esc(loan.id)}">RETORNAR ELEMENTOS</button>` : ''}</article>`;
     }).join('') || '<p class="permission">No hay préstamos que coincidan con esta búsqueda.</p>';
     if (selectedId) {
       const selected = loans(data).find(row => row.id === selectedId);

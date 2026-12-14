@@ -6,7 +6,7 @@ const data={personal:[{id:'p1',documento:'1'},{id:'p2',documento:'2'}],inventory
 const fields={'#personQueryForm':{elements:{itemId:{value:''}}},'#personFrom':{value:'2026-01-01'},'#personTo':{value:'2026-12-31'}};
 const ctx={window:{SKAssetHistory:require('../asset-history.js')},data,historyPersonId:'p1',$:key=>fields[key],norm:v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),itemName:item=>item?.name||'',findItem:id=>data.inventoryCriteria.find(i=>i.id===id),isFixedItem:item=>item.isFixedAsset===true,isRetired:asset=>asset.estado==='Dado/a de baja',itemAvailability:item=>data.inventoryStock.find(s=>s.itemId===item.id)?.quantity||0};
 ctx.plazaQueryData=()=>data;
-vm.createContext(ctx);vm.runInContext("const validQueryRow=row=>!row.deleted&&!row.reversed&&!row.reversado;"+['assetAvailableForDelivery','movementDate','queryMatchesPerson','queryMatchesItem','personHistoryRows','queryStock','queryAssignedAssets','stockEntries'].map(functionSource).join('\n'),ctx);
+vm.createContext(ctx);vm.runInContext("const validQueryRow=row=>!row.deleted&&!row.reversed&&!row.reversado;"+['movementUsable','plazaAssetProjection','assetAvailableForDelivery','movementDate','queryMatchesPerson','queryMatchesItem','personHistoryRows','queryStock','queryAssignedAssets','stockEntries'].map(functionSource).join('\n'),ctx);
 vm.runInContext(fs.readFileSync('spare-groups.js','utf8'),ctx);
 ctx.recentCollator=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
 const run=code=>vm.runInContext(code,ctx);

@@ -37,11 +37,12 @@
       const reasons = [];
       if (eligible(asset)) {
         if (!api.assetAvailableForDelivery(asset,availabilityOptions())) {
-          const {asset: current, events} = window.SKAssetHistory.project(asset, api.getData());
+          const {asset: current, events} = api.assetProjection ? api.assetProjection(asset) : window.SKAssetHistory.project(asset, api.getData());
           const hadEntry = events.some(e => (e.kind === 'income' || e.kind === 'return') &&
             !e.reversed && !e.raw.reversalOf && normalize(e.raw.movementType) !== 'reversion');
           if (!eligible(current)) reasons.push('Este activo ya no está habilitado para salidas fuera de mina.');
           else if (window.SKAssetHistory.isLost(current)) reasons.push('Extravío · Salida bloqueada. Registra su ingreso en Plaza Blending.');
+          else if (asset.requiresWarehouseIncome === true) reasons.push('Registra primero el ingreso del activo en Plaza Blending.');
           else if (normalize(current.ubicacion)==='bodega de superficie') reasons.push('El estado del activo impide esta salida.');
           else if (!hadEntry) reasons.push('No puedes darle salida porque no tiene un ingreso. Debes darle ingreso primero a Plaza Blending.');
           else reasons.push('El activo está fuera de Plaza Blending.' +

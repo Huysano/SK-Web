@@ -140,7 +140,8 @@ function historyPins_(book,key){
   }
  }
  for(const loan of deliveries.filter(row=>valid(row)&&cargoNorm_(row.deliveryType)==='prestamo'&&row.movementType!=='DEVOLUCIÓN')){
-  const returns=deliveries.filter(row=>valid(row)&&row.loanId===loan.id&&row.movementType==='DEVOLUCIÓN');
+  const returns=deliveries.filter(row=>valid(row)&&row.loanId===loan.id&&row.movementType==='DEVOLUCIÓN')
+   .concat((book.blendingIncomes||[]).filter(row=>valid(row)&&loan.assetId&&row.assetId===loan.assetId&&row.loanId===loan.id));
   if(!returns.length){pin(loan);for(const row of deliveries)if(row.loanId===loan.id)pin(row);}
  }
  for(const loan of movements.filter(row=>valid(row)&&(row.kind==='loan'||row.sourceLoan))){

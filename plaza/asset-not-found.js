@@ -15,6 +15,7 @@ const itemName=item=>clean(item?.name||item?.element||item?.nombre||item?.elemen
 const flag=(item,key,legacy)=>{const value=item?.[key]??item?.[legacy];return value===true||['true','si','sí','1','yes'].includes(norm(value))};
 const isFixed=item=>flag(item,'isFixedAsset','CI_ES_A_FIJO')||flag(item,'esActivoFijo','fixedAsset');
 const recovering=asset=>!!asset&&window.SKAssetHistory?.isLost?.(asset);
+const returningFromIncident=asset=>!!asset&&(recovering(asset)||asset.requiresWarehouseIncome===true||norm(asset.estado)==='en reparacion');
 const isRepairClass=value=>/^(yt(?:\b|\d)|columnas?\b)/i.test(clean(value));
 const minePrefixes={'Providencia':'P','El Silencio':'S','Carla':'C','Alianza':'L'};
 const prefixFor=mine=>Object.entries(minePrefixes).find(([name])=>norm(name)===norm(mine))?.[1]||'';
@@ -233,7 +234,9 @@ function mountIncome(){
  <select name="assetId" id="incomeAssetId" hidden aria-label="Activo seleccionado"><option value="">Seleccionar…</option></select>
  <label class="incomeAssetSearchField">BUSCAR ACTIVO<input type="search" id="incomeAssetSearch" placeholder="Buscar por serial, marca o número de clase…" autocomplete="off" aria-controls="incomeAssetResults" aria-describedby="incomeAssetSearchStatus"></label>
  <p id="incomeAssetSearchStatus" role="status" aria-live="polite"></p><div id="incomeAssetResults"></div>
- <label data-income-area-field>DESTINADO A<select data-income-asset-input="areaAsignada"></select></label>\n <label id="incomeConditionField">ESTADO AL INGRESAR<select id="incomeCondition" required><option value="">Seleccionar…</option><option>Operativo/a</option><option>Averiado/a</option></select></label> <label id="incomeTypeField">TIPO DE INGRESO<select id="incomeType"><option value="">Seleccionar…</option><option value="TRASLADO">TRASLADO</option><option value="REPARACIÓN">REPARACIÓN</option></select></label>
+ <label data-income-area-field>DESTINADO A<select data-income-asset-input="areaAsignada"></select></label>
+ <fieldset id="incomeConditionField" class="incomeArrivalState"><legend>ESTADO EN QUE LLEGA</legend><div class="incomeArrivalChoices"><label><input type="radio" name="receivedState" value="Operativo/a" required><span>Operativo</span></label><label><input type="radio" name="receivedState" value="Averiado/a" required><span>Averiado</span></label></div></fieldset>
+ <label id="incomeTypeField">TIPO DE INGRESO<select id="incomeType"><option value="">Seleccionar…</option><option value="TRASLADO">TRASLADO</option><option value="REPARACIÓN">REPARACIÓN</option></select></label>
  <label id="incomeOriginField">MINA DE ORIGEN<select id="incomeOriginMine"><option value="">Seleccionar…</option></select></label>
  <p id="incomeOriginHint" class="assetRegisterHint"></p>
  <label class="assetClassNumberField" data-income-asset-field="numeroYT">NÚMERO DE CLASE<button type="button" class="assetFieldInfo" data-class-number-info aria-label="¿Qué es el número de clase?"></button><input data-income-asset-input="numeroYT" autocomplete="off"></label><label data-income-asset-field="fabricante">MARCA COMERCIAL<input data-income-asset-input="fabricante" autocomplete="off"></label><label data-income-asset-field="modelo">MODELO<input data-income-asset-input="modelo" autocomplete="off"></label><label data-income-asset-field="serial">SERIAL<input data-income-asset-input="serial" list="plazaNoRegistraOptions" placeholder="Serial o No registra" autocomplete="off"></label><label data-income-asset-field="largo">LARGO FT<input data-income-asset-input="largo" type="number" min="0" step="any"></label><label data-income-asset-field="marcaInterna">MARCA INTERNA<input data-income-asset-input="marcaInterna" list="plazaNoRegistraOptions" placeholder="Marca o No registra" autocomplete="off"></label>`;
@@ -242,11 +245,13 @@ function mountIncome(){
  quantityField.after(panel);
  const style=document.createElement('style');style.textContent=`#incomeAssetPanel .incomeAssetMode,#incomeAssetPanel .incomeAssetSearchField,#incomeAssetSearchStatus,#incomeAssetResults{grid-column:1/-1}#incomeAssetPanel [hidden]{display:none!important}.incomeAssetMode{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e1e9ef;padding:4px;border-radius:12px}.incomeAssetMode button{min-width:0;padding:12px 8px;background:transparent;color:#36556c;border-radius:9px;font-size:.85rem;white-space:normal}.incomeAssetMode button[aria-pressed="true"]{background:#173d59;color:#fff;box-shadow:0 2px 5px #173d5926}.incomeAssetMode button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}#incomeAssetSearchStatus{margin:0;font-size:.9rem;color:#52687a;overflow-wrap:anywhere}#incomeAssetResults{display:grid;gap:8px;max-height:260px;overflow:auto}#incomeAssetResults button{text-align:left;background:#fff;color:#173d59;border:1px solid #c8d6df;display:grid;gap:5px;overflow-wrap:anywhere}#incomeAssetResults button small{color:#52687a}#incomeAssetResults button:disabled{opacity:.75;cursor:default}#incomeAssetResults button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}`;document.head.append(style);
  const select=panel.querySelector('#incomeAssetId'),search=panel.querySelector('#incomeAssetSearch'),results=panel.querySelector('#incomeAssetResults'),status=panel.querySelector('#incomeAssetSearchStatus'),incomeType=panel.querySelector('#incomeType'),originMine=panel.querySelector('#incomeOriginMine'),originHint=panel.querySelector('#incomeOriginHint');
+ const conditionField=panel.querySelector('#incomeConditionField'),conditions=Array.from(conditionField.querySelectorAll('input'));
+ const clearCondition=()=>{for(const control of conditions){control.checked=false;control.setCustomValidity('');}};
  const updateSelection=mountAssetSelection(form,summary,search);
  let mode='registered',lastItemId='',newValues={},registeredId='';
  const input=name=>panel.querySelector(`[data-income-asset-input="${name}"]`),currentItem=()=>{const data=window.SKPlaza?.getData?.()||{};return(data.inventoryCriteria||[]).find(item=>item.id===form.elements.itemId.value)},selectedAsset=()=> (window.SKPlaza?.getData?.().assets||[]).find(row=>row.id===registeredId);
  const classAssets=item=>{const type=norm(itemName(item));return(window.SKPlaza?.getData?.().assets||[]).filter(asset=>!window.SKPlaza.incomeHasAsset(asset.id)&&!asset.deleted&&!/dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)&&norm(asset.clase)===type).sort((a,b)=>assetNumber(a).localeCompare(assetNumber(b),'es',{numeric:true}))};
- const blockedReason=asset=>/dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)?'Este activo está dado de baja o retirado.':!recovering(asset)&&norm(asset.ubicacion)==='bodega de superficie'?'Este activo ya está en Bodega de Superficie. No necesita otro ingreso.':'';
+ const blockedReason=asset=>/dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)?'Este activo está dado de baja o retirado.':!recovering(asset)&&asset.requiresWarehouseIncome!==true&&norm(asset.ubicacion)==='bodega de superficie'?'Este activo ya está en Bodega de Superficie. No necesita otro ingreso.':'';
  const matches=query=>query.rows(classAssets(currentItem()),asset=>[
   assetLabel(asset),recovering(asset)?'Extravío · Registrar recuperación':blockedReason(asset)||[asset.ubicacion||'Sin ubicación registrada',asset.minaOrigen&&'Origen: '+asset.minaOrigen].filter(Boolean).join(' · ')
  ]);
@@ -254,8 +259,12 @@ function mountIncome(){
  const markingContext=()=>{const special=isRepairClass(itemName(currentItem())),external=special&&incomeType.value==='REPARACIÓN'&&!!originMine.value&&!isSandraK(originMine.value);return{clase:itemName(currentItem()),minaOrigen:originMine.value,activoExterno:external,incomeMarking:special&&!!originMine.value&&!!incomeType.value&&window.SKPlaza?.getData?.().capabilities?.externalIncomeV1===true}};
  const rememberNew=()=>{if(mode==='new')newValues.areaAsignada=input('areaAsignada').value;if(mode==='new')for(const name of Object.keys(incomeFields(currentItem(),true,markingContext())))newValues[name]=input(name).value};
  const configure=()=>{
-  const item=currentItem(),fixed=isFixed(item),isNew=mode==='new',asset=isNew?null:selectedAsset(),special=fixed&&isRepairClass(itemName(item))&&!recovering(asset),fields=incomeFields(item,isNew,markingContext());
+  const item=currentItem(),fixed=isFixed(item),isNew=mode==='new',asset=isNew?null:selectedAsset(),special=fixed&&isRepairClass(itemName(item))&&!returningFromIncident(asset),fields=incomeFields(item,isNew,markingContext());
   panel.hidden=!fixed;quantityField.hidden=!!fixed;quantityField.style.display=fixed?'none':'';form.elements.quantity.disabled=!!fixed;form.elements.quantity.required=!fixed;if(fixed)form.elements.quantity.value='1';
+  const forRepair=special&&incomeType.value==='REPARACIÓN',chooseCondition=fixed&&!forRepair&&(isNew||!!asset);
+  conditionField.hidden=!chooseCondition;conditionField.disabled=!chooseCondition;
+  for(const control of conditions){control.disabled=!chooseCondition;control.required=chooseCondition;}
+  if(forRepair)clearCondition();
   for(const button of panel.querySelectorAll('[data-income-mode]'))button.setAttribute('aria-pressed',String(button.dataset.incomeMode===mode));
   const editing=fixed&&isNew;
   panel.querySelector('.incomeAssetSearchField').hidden=isNew;
@@ -289,7 +298,7 @@ function mountIncome(){
   hint.textContent=isNew?newAssetHint(item):'Busca y selecciona un activo existente. Si aún no está registrado, elige ACTIVO NUEVO.';
   select.replaceChildren(new Option('Seleccionar…',''));if(fixed&&(isNew||asset)){select.add(new Option(isNew?'Nuevo activo':assetLabel(asset),isNew?'__new__':asset.id));select.value=isNew?'__new__':asset.id}
  };
- const choose=asset=>{if(blockedReason(asset))return;registeredId=asset.id;search.value=window.SKAssetRules.isColumn(asset)?(window.SKAssetRules.columnIdentity(asset).number||window.SKAssetRules.columnIdentity(asset).mark):(window.SKAssetRules.searchSerial(asset.serial)||asset.marcaActual||asset.marcaInterna||assetNumber(asset));const mine=clean(asset.mina||asset.minaOrigen);if(mine){if(!Array.from(originMine.options).some(option=>option.value===mine))originMine.add(new Option(mine,mine));originMine.value=mine}configure()};
+ const choose=asset=>{if(blockedReason(asset))return;if(registeredId!==asset.id)clearCondition();registeredId=asset.id;search.value=window.SKAssetRules.isColumn(asset)?(window.SKAssetRules.columnIdentity(asset).number||window.SKAssetRules.columnIdentity(asset).mark):(window.SKAssetRules.searchSerial(asset.serial)||asset.marcaActual||asset.marcaInterna||assetNumber(asset));const mine=clean(asset.mina||asset.minaOrigen);if(mine){if(!Array.from(originMine.options).some(option=>option.value===mine))originMine.add(new Option(mine,mine));originMine.value=mine}configure()};
  const renderSearch=()=>{
   const item=currentItem();if(!isFixed(item)||mode!=='registered')return;
   const query=clean(search.value),matcher=window.SKAssetSearch.query(query),rows=matches(matcher);results.replaceChildren();results.hidden=false;
@@ -301,11 +310,12 @@ function mountIncome(){
    button.append(label,note);button.addEventListener('click',()=>choose(asset));results.append(button);
   });
  };
- const refresh=()=>{const id=form.elements.itemId.value;if(id!==lastItemId){lastItemId=id;mode='registered';newValues={};registeredId='';search.value='';incomeType.value='';originMine.value='';panel.querySelector('#incomeCondition').value=''}fillMines();configure();if(!registeredId)renderSearch()};
+ const refresh=()=>{const id=form.elements.itemId.value;if(id!==lastItemId){lastItemId=id;mode='registered';newValues={};registeredId='';search.value='';incomeType.value='';originMine.value='';clearCondition()}fillMines();configure();if(!registeredId)renderSearch()};
  panel.querySelector('[data-class-number-info]').addEventListener('click',()=>alert(CLASS_NUMBER_HELP));
- panel.querySelectorAll('[data-income-mode]').forEach(button=>button.addEventListener('click',()=>{rememberNew();mode=button.dataset.incomeMode;configure();if(mode==='registered'&&!registeredId)renderSearch()}));
+ panel.querySelectorAll('[data-income-mode]').forEach(button=>button.addEventListener('click',()=>{rememberNew();if(mode!==button.dataset.incomeMode)clearCondition();mode=button.dataset.incomeMode;configure();if(mode==='registered'&&!registeredId)renderSearch()}));
  search.addEventListener('input',()=>{
   if(registeredId&&originMine.disabled)originMine.value='';
+  if(registeredId)clearCondition();
   registeredId='';configure();renderSearch();
  });
  search.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){const first=results.querySelector('button:not(:disabled)');if(first){event.preventDefault();first.focus()}}if(event.key==='Enter'){event.preventDefault();const rows=matches(window.SKAssetSearch.query(search.value)).filter(({asset})=>!blockedReason(asset));if(rows.length===1)choose(rows[0].asset)}});
@@ -317,12 +327,13 @@ function mountIncome(){
  window.addEventListener('skweb-options-applied',()=>{rememberNew();refresh()});
  const captureCurrent=()=>{
   const item=currentItem();if(!isFixed(item))return{};
-  const special=isRepairClass(itemName(item))&&!(mode==='registered'&&recovering(selectedAsset())),context=special?{incomeType:incomeType.value,originMine:clean((mode==='registered'&&(selectedAsset()?.mina||selectedAsset()?.minaOrigen))||originMine.value)}:{};
+  const special=isRepairClass(itemName(item))&&!(mode==='registered'&&returningFromIncident(selectedAsset())),context={assetAvailabilityVersion:1,...(special?{incomeType:incomeType.value,originMine:clean((mode==='registered'&&(selectedAsset()?.mina||selectedAsset()?.minaOrigen))||originMine.value)}:{})};
   if(special&&!['TRASLADO','REPARACIÓN'].includes(context.incomeType)){alert('Selecciona TIPO DE INGRESO: TRASLADO o REPARACIÓN.');return null}if(special&&!context.originMine){alert('Selecciona la MINA DE ORIGEN.');return null}
-  const condition=panel.querySelector('#incomeCondition');
-  const receivedState=condition.value;
-  if(!receivedState){alert('Selecciona el ESTADO AL INGRESAR.');condition.focus();return null}
-  context.receivedState=receivedState;
+  if(context.incomeType!=='REPARACIÓN'){
+   const receivedState=conditions.find(control=>control.checked)?.value;
+   if(!['Operativo/a','Averiado/a'].includes(receivedState)){alert('Selecciona el ESTADO EN QUE LLEGA.');conditions[0].focus();return null}
+   context.receivedState=receivedState;
+  }
   if(mode==='registered'){const asset=selectedAsset();if(!asset){alert('Busca y selecciona el ACTIVO REGISTRADO.');return null}const reason=blockedReason(asset);if(reason){alert(reason);return null}return{assetId:asset.id,assetLabel:assetLabel(asset),...context}}
   rememberNew();if(automaticClassNumber(itemName(item)))input('numeroYT').value=nextClassNumber(itemName(item));const candidate=readAssetFields(incomeFields(item,true,markingContext()),input,itemName(item));
   if(automaticClassNumber(candidate.clase))candidate.classNumberPolicy='auto-v1';candidate.areaAsignada=clean(input('areaAsignada').value);candidate.numeroClase=candidate.numeroYT;candidate.marcaActual=candidate.marcaInterna||'';
@@ -351,11 +362,12 @@ function mountIncome(){
    return asset;
   }
   if(asset){asset.ubicacion='Bodega de Superficie';asset.updatedAt=recordedAt;asset.syncState='pending';if(draft.incomeType){asset.ultimoTipoIngreso=draft.incomeType;asset.ultimaMinaOrigen=draft.originMine;if(!asset.minaOrigen)asset.minaOrigen=draft.originMine;if(draft.incomeType==='TRASLADO')asset.mina='Sandra K';else if(!asset.mina)asset.mina=draft.originMine;asset.activoExterno=!isSandraK(asset.mina);asset.ingresoTemporal=draft.incomeType==='REPARACIÓN'&&!isSandraK(asset.mina||asset.minaOrigen);if(draft.incomeType==='REPARACIÓN'){asset.estado='En reparación';asset.disponibleEntrega='No'}}}
-  if(asset&&draft.receivedState){asset.estado=draft.receivedState;asset.disponibleEntrega=draft.receivedState==='Operativo/a'?'Sí':'No'}
+  if(asset&&draft.receivedState&&draft.incomeType!=='REPARACIÓN'){asset.estado=draft.receivedState;asset.disponibleEntrega=draft.receivedState==='Operativo/a'?'Sí':'No'}
   return asset||null;
  };
  const validateBatch=batch=>{
   const data=window.SKPlaza?.getData?.(),known=data?.assets||[],candidates=[],ids=new Set();
+  for(const draft of batch)if(draft.assetAvailabilityVersion===1&&draft.incomeType!=='REPARACIÓN'&&!['Operativo/a','Averiado/a'].includes(draft.receivedState))throw new Error('Selecciona el ESTADO EN QUE LLEGA para cada activo.');
   for(const draft of batch){if(draft.assetCandidate){checkDraft(draft,data,known.concat(candidates));draft.assetLabel=assetLabel(draft.assetCandidate);const found=duplicate(known.concat(candidates),draft.assetCandidate);if(found)throw new Error('El lote contiene un activo ya registrado o repetido. Revisa marca, serial y número de clase.');candidates.push(draft.assetCandidate)}else if(draft.assetId){if(ids.has(draft.assetId))throw new Error('Este activo ya está agregado al ingreso.');ids.add(draft.assetId);const asset=known.find(row=>row.id===draft.assetId&&!row.deleted);if(!asset)throw new Error('El activo seleccionado ya no está disponible.');const reason=blockedReason(asset);if(reason)throw new Error(reason);
    if(draft.incomeType==='TRASLADO'){
     const target={...asset,mina:'Sandra K'},conflict=window.SKAssetRules.mineIdentifierConflict(known.concat(candidates),target,asset);

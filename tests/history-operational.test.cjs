@@ -161,3 +161,45 @@ test('un cierre archivado sigue impidiendo movimientos de repuestos anteriores a
  const response=r.c.productionWarehouseSync_({token:'prod',operationalHistoryV1:true,pending:[{id:randomUUID(),kind:'income',itemId:'spare',quantity:1,personId:'person',createdAt:'2020-01-01T12:00:00Z',fechaISO:'2020-01-01'}]});
  assert.equal(response.receipts[0].status,'rejected');assert.match(response.receipts[0].error,/inventario.*cerrado/);
 });
+
+test('el ingreso de recuperación cierra el préstamo de Plaza y ambos conservan su vínculo en SQL',()=>{
+ const r=service(),book=r.book('central');
+ book.blendingDeliveries=[
+  {id:'lost-loan',assetId:'machine',deliveryType:'PRÉSTAMO',quantity:1,createdAt:old,syncState:'synced'},
+  {id:'later-delivery',assetId:'machine',deliveryType:'ASIGNACIÓN',quantity:1,createdAt:now,syncState:'synced'}
+ ];
+ book.blendingIncomes=[
+  {id:'recovery',assetId:'machine',loanId:'lost-loan',recoveredLoss:true,receivedState:'Operativo/a',quantity:1,createdAt:old,syncState:'synced'},
+  {id:'later-income',assetId:'machine',quantity:1,createdAt:now,syncState:'synced'}
+ ];
+ assert.equal(r.compact('central').removed,2);
+ assert.deepEqual(r.book('central').blendingDeliveries.map(row=>row.id),['later-delivery']);
+ assert.deepEqual(r.book('central').blendingIncomes.map(row=>row.id),['later-income']);
+ assert.equal(r.archives.get('central').blendingIncomes.find(row=>row.id==='recovery').loanId,'lost-loan');
+});
+
+test('un ingreso rechazado, reversado o de otro activo no cierra el préstamo al consolidar',()=>{
+ for(const extra of [{status:'rejected'},{reversed:true},{assetId:'another-machine'}]){
+  const r=service(),book=r.book('central');
+  book.blendingDeliveries=[
+   {id:'lost-loan',assetId:'machine',deliveryType:'PRÉSTAMO',quantity:1,createdAt:old,syncState:'synced'},
+   {id:'later-delivery',assetId:'machine',deliveryType:'ASIGNACIÓN',quantity:1,createdAt:now,syncState:'synced'}
+  ];
+  book.blendingIncomes=[{id:'recovery',assetId:'machine',loanId:'lost-loan',recoveredLoss:true,quantity:1,createdAt:old,syncState:'synced',...extra}];
+  assert.equal(r.c.historyPins_(book,'central').has('lost-loan'),true);
+ }
+});
+
+test('el ingreso ligado a un préstamo de bodega consolida sin duplicar el saldo',()=>{
+ const r=service(),book=r.book('desmin');book.warehouseRevision=3;
+ book.warehouseMovements=[
+  movement('lost-loan',-1,1,{kind:'loan',assetId:'machine'}),
+  movement('recovery',1,2,{kind:'income',assetId:'machine',loanId:'lost-loan',recoveredLoss:true,receivedState:'Operativo/a'}),
+  movement('later',1,3,{assetId:'machine',createdAt:now})
+ ];
+ const target=vm.runInContext('DESMIN_',r.c),before=r.c.productionWarehouseBalance_(book,common,r.book('central'),target);
+ assert.equal(r.compact('desmin').removed,2);
+ assert.equal(r.c.productionWarehouseBalance_(r.book('desmin'),common,r.book('central'),target),before);
+ assert.deepEqual(r.book('desmin').warehouseMovements.map(row=>row.id),['later']);
+ assert.equal(r.archives.get('desmin').warehouseMovements.find(row=>row.id==='recovery').loanId,'lost-loan');
+});

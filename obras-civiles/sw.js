@@ -1,4 +1,4 @@
-const CACHE='sk-obras-shell-20261214-165515';
+const CACHE='sk-obras-shell-20261214-173429';
 const files=['../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
@@ -15,7 +15,7 @@ const files=['../produccion/history-query.js?v=20261213-170506',
  "../app-update-icon.css?v=obras-20261211",
  "../inventory-reference.css?v=obras-20261211",
  "../date-calendar.css?v=obras-20261211",
- "../produccion/warehouse.css?v=obras-20261211",
+ "../produccion/warehouse.css?v=20261214-173429",
  "../desmin/app.css?v=20261212-125457",
  "../sync-config.js",
  "../app-entry.js?v=20261213-100906",
@@ -31,7 +31,7 @@ const files=['../produccion/history-query.js?v=20261213-170506',
  "../consumption-query-v2.js?v=obras-20261211",
  "../desmin/app.js?v=20261213-100906",
  "../produccion/warehouse-store.js?v=20261214-162701",
- "../produccion/warehouse.js?v=20261214-165515",
+ "../produccion/warehouse.js?v=20261214-173429",
  "../produccion/install-ui.js?v=obras-20261211"
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{

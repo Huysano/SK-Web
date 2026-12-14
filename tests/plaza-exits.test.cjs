@@ -169,7 +169,8 @@ test('el supervisor sincroniza la entrega extemporánea con su propio rol y otro
   assert.equal(stored.actorRole,'plaza_supervisor');
   assert.equal(f.send([row]).acknowledgements.blendingDeliveries[0].status,'already-applied');
   assert.equal(f.data().inventoryStock[0].quantity,6);
-  const refreshed=f.ctx.plazaSync_({since:f.data().updatedAt,data:{}});
+  assert.equal(result.capabilities.assetAvailabilityV1,true);
+  const refreshed=f.ctx.plazaSync_({since:f.data().updatedAt,data:{},assetAvailabilityVersion:1});
   assert.equal(refreshed.notModified,true);
   assert.equal(refreshed.sessionRole,'plaza_supervisor');
 });
