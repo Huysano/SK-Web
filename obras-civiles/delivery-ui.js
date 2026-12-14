@@ -25,8 +25,8 @@
    if(text)node.textContent=text;
    return node;
   };
-  const timeRow=create('div','obrasDeliveryTime'),hourLabel=create('label','','HORA (AUTOMÁTICA)');
-  const hour=create('input');hour.type='text';hour.readOnly=true;hour.autocomplete='off';
+  const timeRow=create('div','obrasDeliveryTime'),hourLabel=create('label','','HORA');
+  const hour=create('input');hour.type='time';hour.name='horaRegistro';hour.step='1';hour.autocomplete='off';
   hourLabel.append(hour);
   const details=create('div','obrasDeliveryDetails'),detailsTitle=create('h3');
   detailsTitle.id='obrasDeliveryDetailsTitle';
@@ -36,11 +36,55 @@
   cancel.addEventListener('click',()=>document.getElementById('changeProductionModule')?.click());
   const fallbackClock=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
   let active=false,queued=false,disposed=false,clock=null,restorePoint=null;
+  let manualTime=false,editingTime=false,focusValue='',focusWasManual=false;
 
+  const formatHour=value=>window.SKMovementTime?.hour(value)||fallbackClock.format(new Date(value));
   function refreshClock(){
-   if(!active)return;
-   const now=new Date(),value=window.SKMovementTime?.hour(now.toISOString())||fallbackClock.format(now);
+   if(!active||manualTime||editingTime)return;
+   const value=formatHour(new Date().toISOString());
    if(hour.value!==value)hour.value=value;
+  }
+  function resetTime(){
+   manualTime=false;editingTime=false;focusValue='';focusWasManual=false;
+   hour.setCustomValidity('');
+   if(active){
+    refreshClock();
+    if(document.activeElement===hour){editingTime=true;focusValue=hour.value;}
+   }else hour.value='';
+  }
+  function focusHour(){
+   if(!active)return;
+   refreshClock();editingTime=true;focusValue=hour.value;focusWasManual=manualTime;
+  }
+  function editHour(){
+   if(!active)return;
+   manualTime=true;hour.setCustomValidity('');
+  }
+  function blurHour(){
+   if(!active||!editingTime)return;
+   const changed=hour.value!==focusValue||hour.validity.badInput;
+   editingTime=false;manualTime=focusWasManual||changed;focusValue='';focusWasManual=false;
+   refreshClock();
+  }
+  hour.addEventListener('focus',focusHour);
+  hour.addEventListener('input',editHour);
+  hour.addEventListener('change',editHour);
+  hour.addEventListener('blur',blurHour);
+  function readMovementTime(date,capturedAt){
+   const captured=Date.parse(capturedAt);
+   if(!Number.isFinite(captured))throw new Error('No se pudo determinar la hora actual. Vuelve a intentar guardar.');
+   const day=String(date||''),parsedDay=new Date(day+'T00:00:00Z');
+   if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(parsedDay.getTime())||parsedDay.toISOString().slice(0,10)!==day)
+    throw new Error('Escribe una fecha válida para la entrega.');
+   const edited=manualTime||editingTime&&(hour.value!==focusValue||hour.validity.badInput);
+   const value=edited?hour.value:formatHour(capturedAt);
+   if(edited&&hour.validity.badInput||!/^([01]\d|2[0-3]):[0-5]\d(?::[0-5]\d)?$/.test(value))
+    throw new Error('Completa una hora válida para la entrega.');
+   const horaRegistro=value.length===5?value+':00':value;
+   // La fecha del formulario y la hora elegida se interpretan en Colombia, sin cambiar la captura real.
+   if(Date.parse(day+'T'+horaRegistro+'-05:00')>captured)
+    throw new Error('La fecha y la hora de la entrega no pueden ser futuras.');
+   return {horaRegistro};
   }
   function enter(){
    active=true;
@@ -62,11 +106,11 @@
    // Mover los nodos conserva selectores, calendario, validaciones y manejadores originales.
    form.replaceChildren(timeRow,keeper,recipient,itemField,...spareFields,details,...children.filter(node=>!moved.has(node)),actions);
    panel.classList.add('obrasDelivery');
-   refreshClock();clock=setInterval(refreshClock,1000);
+   hour.required=true;resetTime();clock=setInterval(refreshClock,1000);
   }
   function leave(){
    if(!active)return;
-   active=false;clearInterval(clock);clock=null;
+   active=false;clearInterval(clock);clock=null;hour.required=false;
    for(const [control,disabled] of restorePoint.disabled)control.disabled=disabled;
    // setView puede haber escrito ya el texto de Ingresos, Préstamos o Reintegros.
    for(const caption of restorePoint.captions){
@@ -74,7 +118,7 @@
    }
    form.replaceChildren(...restorePoint.children);
    if(!restorePoint.hadClass)panel.classList.remove('obrasDelivery');
-   restorePoint=null;
+   restorePoint=null;resetTime();
   }
   function refresh(){
    const delivery=!panel.hidden&&!form.hidden&&deliveryButton.getAttribute('aria-pressed')==='true';
@@ -98,16 +142,27 @@
    // El formulario compartido termina primero de actualizar la vista o el elemento.
    queueMicrotask(()=>{queued=false;if(!disposed)refresh();});
   }
+  function resetForm(event){
+   // El reset nativo vacía primero el input; después comienza una hora automática nueva.
+   queueMicrotask(()=>{
+    if(disposed||event.defaultPrevented)return;
+    resetTime();scheduleRefresh();
+   });
+  }
   const observer=new MutationObserver(scheduleRefresh);
   observer.observe(deliveryButton,{attributes:true,attributeFilter:['aria-pressed']});
   observer.observe(panel,{attributes:true,attributeFilter:['hidden']});
   observer.observe(form,{attributes:true,attributeFilter:['hidden']});
   observer.observe(fields.itemId,{childList:true});
-  for(const type of ['input','change','reset'])form.addEventListener(type,scheduleRefresh);
+  for(const type of ['input','change'])form.addEventListener(type,scheduleRefresh);
+  form.addEventListener('reset',resetForm);
   document.addEventListener('visibilitychange',refreshClock);
-  mounted={destroy(){
+  mounted={movementTime:readMovementTime,destroy(){
    disposed=true;observer.disconnect();
-   for(const type of ['input','change','reset'])form.removeEventListener(type,scheduleRefresh);
+   for(const type of ['input','change'])form.removeEventListener(type,scheduleRefresh);
+   form.removeEventListener('reset',resetForm);
+   hour.removeEventListener('focus',focusHour);hour.removeEventListener('input',editHour);
+   hour.removeEventListener('change',editHour);hour.removeEventListener('blur',blurHour);
    document.removeEventListener('visibilitychange',refreshClock);
    leave();
   }};
@@ -117,6 +172,10 @@
   if(!mounted)return false;
   const current=mounted;mounted=null;current.destroy();return true;
  }
- window.SKObrasDeliveryUI=Object.freeze({mount,unmount});
+ function movementTime(date,capturedAt){
+  if(!mounted)throw new Error('Vuelve a abrir Entregas para registrar la fecha y la hora.');
+  return mounted.movementTime(date,capturedAt);
+ }
+ window.SKObrasDeliveryUI=Object.freeze({mount,unmount,movementTime});
  mount();
 })();
