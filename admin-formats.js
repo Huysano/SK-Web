@@ -37,7 +37,7 @@
  if(!button)return;
  let context=null,dialog=null,ui=null,formats=[],loaded=false,savedAt='',draft=null;
  let viewVersion=0,readVersion=0,draftVersion=0,reading=null,writing=null,sessionTimer=null;
- let deleteOperation=null;
+ let deleteOperation=null,managing=false,returnToRegister=false;
  function access(){
   const auth=window.SKAdminAuth;
   if(!auth?.ready?.())return null;
@@ -51,7 +51,7 @@
   button.disabled=!next;
   if(next?.key!==context?.key){
    viewVersion++;readVersion++;reading=null;writing=null;
-   context=next;formats=[];loaded=false;savedAt='';draft=null;draftVersion++;deleteOperation=null;
+   context=next;formats=[];loaded=false;savedAt='';draft=null;draftVersion++;deleteOperation=null;managing=false;returnToRegister=false;
    // Una respuesta de la sesión anterior no puede abrir el modal ni poblar su caché.
    if(dialog?.open)dialog.close();
    stopSessionTimer();
@@ -75,14 +75,16 @@
   renderList();
  }
  function setStatus(target,message,state=''){target.textContent=message;target.dataset.state=state;}
+ function canManage(){return managing&&Boolean(context?.owner);}
  function live(ticket,{editor=false}={}){
   const current=syncAccess();
-  return Boolean(current&&dialog?.open&&ticket.key===current.key&&ticket.view===viewVersion&&(!editor||ticket.draftVersion===draftVersion));
+  return Boolean(current&&dialog?.open&&ticket.key===current.key&&ticket.view===viewVersion&&(!editor||canManage()&&ticket.draftVersion===draftVersion));
  }
  function stopSessionTimer(){if(sessionTimer!==null){clearInterval(sessionTimer);sessionTimer=null;}}
  function renderControls(){
   if(!ui)return;
-  const owner=Boolean(context?.owner),busy=Boolean(writing&&writing.key===context?.key),offline=navigator.onLine===false;
+  const owner=canManage(),busy=Boolean(writing&&writing.key===context?.key),offline=navigator.onLine===false;
+  ui.title.textContent=managing?'REGISTRO DE FORMATOS':'FORMATOS';
   ui.add.hidden=!owner;ui.add.disabled=busy||offline;
   ui.refresh.disabled=Boolean(reading)||busy||offline;
   ui.form.hidden=!owner||!draft;
@@ -109,7 +111,7 @@
    const name=document.createElement('span');name.textContent=row.name;
    const icon=document.createElement('span');icon.className='adminFormatExternal';icon.textContent='↗';icon.setAttribute('aria-hidden','true');
    link.append(name,icon);item.append(link);
-   if(context?.owner){
+   if(canManage()){
     const actions=document.createElement('div');actions.className='adminFormatsRowActions';
     for(const [action,label] of [['edit','Editar'],['delete','Retirar']]){
      const control=document.createElement('button');control.type='button';control.dataset.formatAction=action;control.dataset.formatId=row.id;control.textContent=label;control.setAttribute('aria-label',label+' '+row.name);actions.append(control);
@@ -125,20 +127,20 @@
  }
  function renderEditor(){
   if(!ui)return;
-  ui.form.hidden=!context?.owner||!draft;
+  ui.form.hidden=!canManage()||!draft;
   if(draft){ui.name.value=draft.name;ui.url.value=draft.url;ui.editorTitle.textContent=draft.baseRevision?'EDITAR FORMATO':'REGISTRAR FORMATO';ui.save.textContent=draft.baseRevision?'GUARDAR CAMBIOS':'GUARDAR FORMATO';}
   else ui.form.reset();
   renderControls();
  }
  function dirtyDraft(){return Boolean(draft&&(draft.name!==draft.initialName||draft.url!==draft.initialUrl));}
  function edit(row){
-  if(!syncAccess()?.owner||writing||navigator.onLine===false)return;
+  if(!syncAccess()?.owner||!managing||writing||navigator.onLine===false)return;
   if(dirtyDraft()&&!window.confirm('Tienes un borrador sin guardar. ¿Descartarlo y continuar?'))return;
   draft={id:row?.id||newId('FMT-'),name:row?.name||'',url:row?.url||'',initialName:row?.name||'',initialUrl:row?.url||'',baseRevision:row?.updatedAt||'',operation:null};
   draftVersion++;setStatus(ui.editorStatus,'');renderEditor();ui.name.focus();
  }
  function changed(){
-  if(!draft)return;
+  if(!canManage()||!draft)return;
   draft.name=ui.name.value;draft.url=ui.url.value;draftVersion++;
   ui.name.setCustomValidity('');ui.url.setCustomValidity('');
  }
@@ -162,7 +164,7 @@
  async function save(event){
   event.preventDefault();
   const current=syncAccess();
-  if(!current?.owner||!dialog?.open||!draft||writing)return;
+  if(!current?.owner||!managing||!dialog?.open||!draft||writing)return;
   if(navigator.onLine===false){setStatus(ui.editorStatus,'Conéctate para guardar. El borrador se conserva.','error');return;}
   const name=ui.name.value.trim(),url=ui.url.value.trim(),error=fieldsError(name,url);
   if(error){setStatus(ui.editorStatus,error,'error');(name&&name.length<=150?ui.url:ui.name).focus();return;}
@@ -186,10 +188,10 @@
  }
  async function remove(row){
   const current=syncAccess();
-  if(!current?.owner||!dialog?.open||writing||navigator.onLine===false)return;
+  if(!current?.owner||!managing||!dialog?.open||writing||navigator.onLine===false)return;
   if(!window.confirm('¿Retirar «'+row.name+'» de Formatos? El archivo del enlace se conserva.'))return;
   // La confirmación puede haber quedado abierta mientras cambiaba la sesión.
-  if(syncAccess()?.key!==current.key||!context?.owner)return;
+  if(syncAccess()?.key!==current.key||!canManage())return;
   const body={id:row.id,baseRevision:row.updatedAt};deleteOperation=operationFor(deleteOperation,'delete',body);body.operationId=deleteOperation.operationId;
   const ticket={key:current.key,view:viewVersion,draftVersion,action:'delete'};writing=ticket;readVersion++;reading=null;
   setStatus(ui.listStatus,'Retirando formato…');renderControls();
@@ -217,10 +219,16 @@
    <form id="adminFormatsForm" class="adminFormatsEditor" hidden><h3 id="adminFormatsEditorTitle">REGISTRAR FORMATO</h3><label for="adminFormatName">NOMBRE DEL FORMATO<input id="adminFormatName" name="name" type="text" maxlength="150" autocomplete="off" required></label><label for="adminFormatUrl">ENLACE<input id="adminFormatUrl" name="url" type="url" maxlength="2048" autocomplete="off" placeholder="https://" spellcheck="false" required></label><p id="adminFormatsEditorStatus" class="adminFormatsStatus" role="status" aria-live="polite"></p><div class="adminFormatsEditorActions"><button type="submit" id="adminFormatsSave">GUARDAR FORMATO</button><button type="button" id="adminFormatsCancel">CANCELAR</button></div></form></div>`;
   document.body.append(dialog);
   const find=id=>document.getElementById(id);
-  ui={search:find('adminFormatsSearch'),refresh:find('adminFormatsRefresh'),add:find('adminFormatsAdd'),meta:find('adminFormatsMeta'),listStatus:find('adminFormatsStatus'),count:find('adminFormatsCount'),list:find('adminFormatsList'),empty:find('adminFormatsEmpty'),form:find('adminFormatsForm'),editorTitle:find('adminFormatsEditorTitle'),name:find('adminFormatName'),url:find('adminFormatUrl'),editorStatus:find('adminFormatsEditorStatus'),save:find('adminFormatsSave'),cancel:find('adminFormatsCancel')};
+  ui={title:find('adminFormatsTitle'),search:find('adminFormatsSearch'),refresh:find('adminFormatsRefresh'),add:find('adminFormatsAdd'),meta:find('adminFormatsMeta'),listStatus:find('adminFormatsStatus'),count:find('adminFormatsCount'),list:find('adminFormatsList'),empty:find('adminFormatsEmpty'),form:find('adminFormatsForm'),editorTitle:find('adminFormatsEditorTitle'),name:find('adminFormatName'),url:find('adminFormatUrl'),editorStatus:find('adminFormatsEditorStatus'),save:find('adminFormatsSave'),cancel:find('adminFormatsCancel')};
   find('adminFormatsClose').addEventListener('click',close);
   dialog.addEventListener('cancel',event=>{event.preventDefault();close();});
-  dialog.addEventListener('close',()=>{if(dialog.open)return;viewVersion++;readVersion++;reading=null;stopSessionTimer();renderControls();if(context&&button.isConnected)button.focus();});
+  dialog.addEventListener('close',()=>{
+   if(dialog.open)return;
+   const restoreMenu=returnToRegister;returnToRegister=false;managing=false;
+   viewVersion++;readVersion++;reading=null;stopSessionTimer();renderControls();
+   if(restoreMenu&&syncAccess()?.owner){window.SKAdminNav?.openRegisterMenu?.();document.querySelector('#adminRegisterMenu [data-open-formats]')?.focus();}
+   else if(context&&button.isConnected)button.focus();
+  });
   ui.search.addEventListener('input',()=>{if(syncAccess())renderList();});
   ui.refresh.addEventListener('click',()=>void refresh());
   ui.add.addEventListener('click',()=>edit(null));
@@ -230,20 +238,25 @@
    const current=syncAccess();
    if(!current){event.preventDefault();return;}
    const action=event.target.closest('[data-format-action]');
-   if(!action||!current.owner||writing)return;
+   if(!action||!current.owner||!managing||writing)return;
    const row=formats.find(value=>value.id===action.dataset.formatId);if(!row)return;
    if(action.dataset.formatAction==='edit')edit(row);else if(action.dataset.formatAction==='delete')void remove(row);
   });
  }
- function open(){
-  if(!syncAccess())return;
-  mount();if(dialog.open){ui.search.focus();return;}
-  viewVersion++;ui.search.value='';setStatus(ui.listStatus,'');
-  if(!loaded)readCache();renderList();renderEditor();dialog.showModal();
-  if(draft){setStatus(ui.editorStatus,writing?'Esperando la confirmación del guardado…':'Tu borrador sigue disponible.');ui.name.focus();}else ui.search.focus();
+ function openMode(manage){
+  const current=syncAccess();if(!current||manage&&!current.owner)return;
+  mount();if(dialog.open&&managing===manage){ui.search.focus();return;}
+  managing=manage;returnToRegister=manage;
+  viewVersion++;readVersion++;reading=null;ui.search.value='';setStatus(ui.listStatus,'');
+  if(!loaded)readCache();renderList();renderEditor();if(!dialog.open)dialog.showModal();
+  if(managing&&draft){setStatus(ui.editorStatus,writing?'Esperando la confirmación del guardado…':'Tu borrador sigue disponible.');if(!writing)ui.name.focus();else ui.search.focus();}
+  else if(managing&&!writing&&navigator.onLine!==false)edit(null);
+  else ui.search.focus();
   stopSessionTimer();sessionTimer=setInterval(()=>{if(syncAccess())renderControls();},15000);
   void refresh();
  }
+ function open(){openMode(false);}
+ function openManage(){openMode(true);}
  function close(){if(!dialog?.open)return;viewVersion++;readVersion++;reading=null;dialog.close();stopSessionTimer();}
  function onEnvironmentChange(){
   if(!syncAccess()||!dialog?.open)return;
@@ -254,6 +267,6 @@
  window.addEventListener('online',onEnvironmentChange);window.addEventListener('offline',onEnvironmentChange);
  window.addEventListener('focus',()=>{syncAccess();renderControls();});
  document.addEventListener('visibilitychange',()=>{if(!document.hidden){syncAccess();renderControls();}});
- window.addEventListener('pagehide',close);
- window.SKAdminFormats={open,close,refresh};syncAccess();
+ window.addEventListener('pagehide',()=>{returnToRegister=false;close();});
+ window.SKAdminFormats={open,openManage,close,refresh};syncAccess();
 })();
