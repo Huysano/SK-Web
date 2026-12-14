@@ -1,0 +1,58 @@
+.homeAccess>#skLinksOpen,.homeAccess>#adminFormatsOpen{grid-column:auto}
+#adminFormatsOpen{gap:12px}
+#adminFormatsOpen .adminFormatsIcon{display:block;flex:0 0 52px;width:52px;height:36px;color:#12547d}
+#adminFormatsOpen .adminFormatsIcon svg{display:block;width:100%;height:100%}
+#adminFormatsOpen:disabled{opacity:.55;cursor:default}
+#adminFormatsDialog{box-sizing:border-box;width:min(960px,calc(100% - 28px));max-width:960px;max-height:calc(100vh - 28px);max-height:calc(100dvh - 28px);margin:auto;padding:0 22px 22px;border:1px solid #d4dde5;border-radius:17px;background:#fff;color:#102f45;box-shadow:0 24px 70px #07192655;overflow:auto}
+#adminFormatsDialog::backdrop{background:rgb(7 25 38 / .62)}
+#adminFormatsDialog *,#adminFormatsDialog *::before,#adminFormatsDialog *::after{box-sizing:border-box}
+#adminFormatsDialog [hidden]{display:none!important}
+#adminFormatsDialog .adminFormatsHeading{display:flex;align-items:center;justify-content:space-between;gap:16px;margin:0 -22px 20px;padding:16px 20px;background:#102f45;color:#fff}
+#adminFormatsDialog h2{margin:0;padding:0;background:transparent;color:inherit;text-align:left;font-size:1.15rem;line-height:1.3;letter-spacing:.025em}
+#adminFormatsDialog button{min-height:42px;border:1px solid #bdcdd8;border-radius:9px;padding:10px 13px;background:#eef4f8;color:#173d59;font:inherit;font-size:.875rem;font-weight:700;line-height:1.25;white-space:normal;cursor:pointer}
+#adminFormatsDialog button:disabled{opacity:.5;cursor:default}
+#adminFormatsDialog button:focus-visible,#adminFormatsDialog a:focus-visible{outline:3px solid #d39a00;outline-offset:3px}
+#adminFormatsDialog #adminFormatsClose{flex:0 0 40px;width:40px;min-height:40px;padding:0;border:0;border-radius:50%;background:#fff;color:#102f45;font-size:1.6rem;font-weight:500}
+#adminFormatsDialog .adminFormatsToolbar{display:flex;align-items:flex-end;flex-wrap:wrap;gap:12px}
+#adminFormatsDialog .adminFormatsToolbar>label{flex:1 1 260px;min-width:0}
+#adminFormatsDialog label{display:flex;flex-direction:column;gap:7px;font-size:.82rem;font-weight:700;letter-spacing:.015em;text-transform:uppercase}
+#adminFormatsDialog input{display:block;min-width:0;width:100%;min-height:44px;margin:0;padding:10px 11px;border:1px solid #b9c9d5;border-radius:9px;background:#fff;color:#243e50;font:inherit;font-size:1rem;letter-spacing:normal;text-transform:none}
+#adminFormatsDialog input:focus{outline:2px solid #2877a8;outline-offset:1px}
+#adminFormatsDialog .adminFormatsToolbarActions{display:flex;flex-wrap:wrap;gap:9px}
+#adminFormatsDialog #adminFormatsAdd,#adminFormatsDialog #adminFormatsSave{background:#173d59;color:#fff;border-color:#173d59}
+#adminFormatsDialog .adminFormatsMeta,#adminFormatsDialog .adminFormatsCount{margin:12px 0;color:#617282;font-size:.8rem;line-height:1.45}
+#adminFormatsDialog .adminFormatsMeta:empty,#adminFormatsDialog .adminFormatsStatus:empty{display:none}
+#adminFormatsDialog .adminFormatsStatus{margin:12px 0;padding:10px 12px;border-radius:9px;background:#edf4f9;color:#294c63;font-size:.9rem;line-height:1.5;overflow-wrap:anywhere}
+#adminFormatsDialog .adminFormatsStatus[data-state="error"]{background:#fff0ec;color:#9c3425}
+#adminFormatsDialog .adminFormatsStatus[data-state="success"]{background:#e9f6ec;color:#22633c}
+#adminFormatsDialog .adminFormatsBody{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;align-items:start}
+#adminFormatsDialog[data-editing="true"] .adminFormatsBody{grid-template-columns:minmax(0,1fr) minmax(285px,.95fr)}
+#adminFormatsDialog .adminFormatsListPane{min-width:0}
+#adminFormatsDialog #adminFormatsList{display:grid;gap:9px;margin:0;padding:0;list-style:none}
+#adminFormatsDialog .adminFormatRow{display:flex;flex-wrap:wrap;align-items:center;gap:9px;padding:12px;border:1px solid #d7e1e8;border-radius:11px;background:#f7fafc}
+#adminFormatsDialog .adminFormatLink{display:flex;align-items:center;gap:12px;flex:1 1 220px;min-width:0;min-height:36px;color:#155e8b;font-size:1rem;font-weight:650;text-decoration:none;line-height:1.4}
+#adminFormatsDialog .adminFormatLink>span:first-child{flex:1;min-width:0;overflow-wrap:anywhere}
+#adminFormatsDialog .adminFormatLink:hover{text-decoration:underline}
+#adminFormatsDialog .adminFormatExternal{flex:none;font-size:1.25rem;font-weight:500}
+#adminFormatsDialog .adminFormatsRowActions{display:flex;flex-wrap:wrap;gap:7px;margin-left:auto}
+#adminFormatsDialog .adminFormatsRowActions button{min-height:40px;padding:8px 11px;background:#fff;font-size:.8rem}
+#adminFormatsDialog [data-format-action="delete"]{color:#9b352d;border-color:#dfbfb9}
+#adminFormatsDialog .adminFormatsEmpty{margin:0;padding:28px 18px;border:1px dashed #bbcedc;border-radius:11px;background:#f8fafc;color:#5b6f7e;text-align:center;line-height:1.5}
+#adminFormatsDialog .adminFormatsEditor{display:grid;grid-template-columns:minmax(0,1fr);gap:15px;min-width:0;margin:0;padding:18px;border:1px solid #bdd2e1;border-radius:12px;background:#eef5fa}
+#adminFormatsDialog .adminFormatsEditor>*{min-width:0;grid-column:1/-1}
+#adminFormatsDialog h3{margin:0;font-size:.94rem;line-height:1.4;letter-spacing:.015em}
+#adminFormatsDialog .adminFormatsEditor .adminFormatsStatus{margin:0}
+#adminFormatsDialog .adminFormatsEditorActions{display:flex;flex-wrap:wrap;gap:9px}
+#adminFormatsDialog .adminFormatsEditorActions>button{flex:1 1 120px;min-width:0;min-height:46px}
+#adminFormatsDialog #adminFormatsCancel{background:#fff}
+@media(max-width:700px){
+ #adminFormatsDialog{width:calc(100% - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:0 14px 16px;border-radius:13px}
+ #adminFormatsDialog .adminFormatsHeading{margin:0 -14px 16px;padding:14px}
+ #adminFormatsDialog .adminFormatsToolbar{gap:10px}
+ #adminFormatsDialog .adminFormatsToolbarActions{width:100%}
+ #adminFormatsDialog .adminFormatsToolbarActions>button{flex:1 1 125px}
+ #adminFormatsDialog[data-editing="true"] .adminFormatsBody{grid-template-columns:minmax(0,1fr)}
+ #adminFormatsDialog .adminFormatsEditor{grid-row:1;padding:14px}
+ #adminFormatsDialog .adminFormatLink{flex-basis:100%}
+ #adminFormatsDialog .adminFormatsRowActions{margin-left:0}
+}
