@@ -1,12 +1,12 @@
-const CACHE='sk-obras-shell-20261214-160620';
+const CACHE='sk-obras-shell-20261214-162701';
 const files=['../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
  "../desmin/logo-desmin.webp?v=20261212-114858",
  "./",
  "./index.html",
- "./delivery-ui.css?v=20261214-160620",
- "./delivery-ui.js?v=20261214-160620",
+ "./delivery-ui.css?v=20261214-162701",
+ "./delivery-ui.js?v=20261214-162701",
  "./icon-512.png?v=20261212-101602",
  "./icon.svg?v=20261212-101602",
  "manifest.webmanifest?v=20261212-101602",
@@ -30,8 +30,8 @@ const files=['../produccion/history-query.js?v=20261213-170506',
  "../date-calendar.js?v=obras-20261211",
  "../consumption-query-v2.js?v=obras-20261211",
  "../desmin/app.js?v=20261213-100906",
- "../produccion/warehouse-store.js?v=20261213-170506",
- "../produccion/warehouse.js?v=20261213-172657",
+ "../produccion/warehouse-store.js?v=20261214-162701",
+ "../produccion/warehouse.js?v=20261214-162701",
  "../produccion/install-ui.js?v=obras-20261211"
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{

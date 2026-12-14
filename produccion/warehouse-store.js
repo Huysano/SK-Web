@@ -70,6 +70,7 @@
    const receipt=receipts.get(request.id),saved=records.get(request.id);
    if(!receipt||!['accepted','already-applied','rejected'].includes(receipt.status))throw new Error('Confirmación no válida.');
    if(receipt.status!=='rejected'&&saved?.requestSignature!==JSON.stringify(clean(request)))throw new Error('El movimiento confirmado no coincide con lo enviado.');
+   if(receipt.status!=='rejected'&&scope==='obras'&&request.kind==='delivery'&&request.horaRegistro!==undefined&&saved?.horaRegistro!==request.horaRegistro)throw new Error('El servicio no confirmó la hora de la entrega. Se conserva el movimiento pendiente.');
   }
   return receipts;
  }

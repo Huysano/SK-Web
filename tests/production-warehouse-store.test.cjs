@@ -1,6 +1,6 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),{IDBFactory}=require('fake-indexeddb');
 const code=fs.readFileSync('produccion/warehouse-store.js','utf8');
-function runtime(factory=new IDBFactory()){const context=vm.createContext({indexedDB:factory,window:{}});vm.runInContext(code,context);return{store:context.window.SKProductionWarehouseStore,factory};}
+function runtime(factory=new IDBFactory(),scope){const context=vm.createContext({indexedDB:factory,window:{SKWarehouseScope:scope}});vm.runInContext(code,context);return{store:context.window.SKProductionWarehouseStore,factory};}
 const op=id=>({id,kind:'income',itemId:'tool',quantity:5,fechaISO:'2026-11-17',personId:'person'});
 const response=(sent,cursor=sent.length)=>({ok:true,protocol:'production-warehouse-v1',cursor,rows:sent.map((request,i)=>({...request,revision:i+1,requestSignature:JSON.stringify(request)})),receipts:sent.map(row=>({id:row.id,status:'accepted'})),balances:[{itemId:'tool',quantity:5*sent.length}],roles:['warehouse'],settings:{enabled:true},catalog:{criteria:[],assets:[],personal:[]},syncedAt:new Date().toISOString()});
 test('offline queue survives reopen and never crosses accounts',async()=>{
@@ -16,6 +16,31 @@ test('offline openings precede subsequent deliveries on retry regardless of UUID
  assert.deepEqual(JSON.parse(JSON.stringify(pending)),[opening,delivery]);
  await reopened.reconcile('a',response(pending),pending);
  assert.equal((await reopened.read('a')).pending.length,0);
+});
+test('la hora editada de Obras sobrevive al cierre y no reordena la cola offline',async()=>{
+ const {store,factory}=runtime(new IDBFactory(),'obras');
+ const income={...op('z-income'),createdAt:'2026-12-14T18:00:00Z'};
+ const delivery={...op('a-delivery'),kind:'delivery',fechaISO:'2026-12-13',horaRegistro:'06:15:20',createdAt:'2026-12-14T18:01:00Z'};
+ await store.queue('a',income);await store.queue('a',delivery);
+ const reopened=runtime(factory,'obras').store,{pending}=await reopened.read('a');
+ assert.deepEqual(JSON.parse(JSON.stringify(pending)),[income,delivery]);
+ const result={...response(pending),protocol:'obras-warehouse-v1'};
+ result.rows[1].recordedAt=delivery.createdAt;result.rows[1].createdAt='2026-12-14T19:00:00Z';
+ await reopened.reconcile('a',result,pending);
+ const state=await reopened.read('a'),saved=state.records.find(row=>row.id===delivery.id);
+ assert.equal(state.pending.length,0);assert.equal(saved.horaRegistro,'06:15:20');assert.equal(saved.recordedAt,delivery.createdAt);
+});
+test('Obras conserva el pendiente si el servidor no confirma explícitamente la hora elegida',async()=>{
+ const {store}=runtime(new IDBFactory(),'obras');
+ const request={...op('manual-delivery'),kind:'delivery',horaRegistro:'06:15:20'};await store.queue('a',request);
+ for(const missingHour of [undefined,'06:15:21']){
+  const result={...response([request]),protocol:'obras-warehouse-v1'};
+  if(missingHour===undefined)delete result.rows[0].horaRegistro;else result.rows[0].horaRegistro=missingHour;
+  await assert.rejects(store.reconcile('a',result,[request]),/no confirmó la hora/);
+  const state=await store.read('a');assert.equal(state.pending[0].horaRegistro,request.horaRegistro);assert.equal(state.cursor,undefined);assert.equal(state.records.length,0);
+ }
+ await store.reconcile('a',{...response([request]),protocol:'obras-warehouse-v1'},[request]);
+ assert.equal((await store.read('a')).pending.length,0);
 });
 test('a response cannot delete work added while its request was running',async()=>{
  const {store}=runtime(),one=op('one'),two=op('two');await store.queue('a',one);await store.queue('a',two);
