@@ -35,13 +35,44 @@
   cancel.id='obrasDeliveryCancel';cancel.type='button';
   cancel.addEventListener('click',()=>document.getElementById('changeProductionModule')?.click());
   const fallbackClock=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  const fallbackDay=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'});
   let active=false,queued=false,disposed=false,clock=null,restorePoint=null;
-  let manualTime=false,editingTime=false,focusValue='',focusWasManual=false;
+  let manualTime=false,editingTime=false,focusValue='',focusWasManual=false,editAllowed=null;
 
+  const canEditTime=()=>window.SKProductionWarehouse?.canEditMovementTime?.()===true;
   const formatHour=value=>window.SKMovementTime?.hour(value)||fallbackClock.format(new Date(value));
+  const formatDay=value=>window.SKMovementTime?.day(value)||fallbackDay.format(new Date(value));
+  function refreshTimeAccess(capturedAt){
+   const allowed=canEditTime();
+   if(!active)return allowed;
+   const changed=editAllowed!==allowed;editAllowed=allowed;
+   if(!allowed){
+    manualTime=false;editingTime=false;focusValue='';focusWasManual=false;
+    hour.setCustomValidity('');fields.fechaISO.setCustomValidity('');
+   }
+   for(const [control,original] of restorePoint.timeControls){
+    const disabled=!allowed||original.disabled,readOnly=!allowed||original.readOnly;
+    if(control.disabled!==disabled)control.disabled=disabled;
+    if(control.readOnly!==readOnly)control.readOnly=readOnly;
+   }
+   if(!allowed){
+    const date=formatDay(capturedAt).split('-').reverse().join('/'),value=formatHour(capturedAt);
+    // Escribir en el input original también descarta un borrador inválido del calendario.
+    if(changed||fields.fechaISO.value!==date)fields.fechaISO.value=date;
+    if(hour.value!==value)hour.value=value;
+    if(changed){
+     for(const popup of document.querySelectorAll('.skDatePopover')){
+      try{popup.hidePopover?.();}catch{}
+     }
+    }
+   }
+   return allowed;
+  }
   function refreshClock(){
-   if(!active||manualTime||editingTime)return;
-   const value=formatHour(new Date().toISOString());
+   if(!active)return;
+   const capturedAt=new Date().toISOString();
+   if(!refreshTimeAccess(capturedAt)||manualTime||editingTime)return;
+   const value=formatHour(capturedAt);
    if(hour.value!==value)hour.value=value;
   }
   function resetTime(){
@@ -49,19 +80,23 @@
    hour.setCustomValidity('');
    if(active){
     refreshClock();
-    if(document.activeElement===hour){editingTime=true;focusValue=hour.value;}
+    if(editAllowed&&document.activeElement===hour){editingTime=true;focusValue=hour.value;}
    }else hour.value='';
   }
   function focusHour(){
    if(!active)return;
+   if(!canEditTime()){refreshClock();return;}
    refreshClock();editingTime=true;focusValue=hour.value;focusWasManual=manualTime;
   }
   function editHour(){
    if(!active)return;
+   if(!canEditTime()){refreshClock();return;}
    manualTime=true;hour.setCustomValidity('');
   }
   function blurHour(){
-   if(!active||!editingTime)return;
+   if(!active)return;
+   if(!canEditTime()){refreshClock();return;}
+   if(!editingTime)return;
    const changed=hour.value!==focusValue||hour.validity.badInput;
    editingTime=false;manualTime=focusWasManual||changed;focusValue='';focusWasManual=false;
    refreshClock();
@@ -73,6 +108,8 @@
   function readMovementTime(date,capturedAt){
    const captured=Date.parse(capturedAt);
    if(!Number.isFinite(captured))throw new Error('No se pudo determinar la hora actual. Vuelve a intentar guardar.');
+   // La autorización viene de la sesión real, nunca de disabled, readOnly o el contenido del DOM.
+   if(!refreshTimeAccess(capturedAt))return {horaRegistro:formatHour(capturedAt)};
    const day=String(date||''),parsedDay=new Date(day+'T00:00:00Z');
    if(!/^\d{4}-\d{2}-\d{2}$/.test(day)||!Number.isFinite(parsedDay.getTime())||parsedDay.toISOString().slice(0,10)!==day)
     throw new Error('Escribe una fecha válida para la entrega.');
@@ -93,6 +130,7 @@
    restorePoint={
     children,hadClass:panel.classList.contains('obrasDelivery'),
     disabled:new Map(controls.map(control=>[control,control.disabled])),
+    timeControls:new Map([fields.fechaISO,hour].map(control=>[control,{disabled:control.disabled,readOnly:control.readOnly}])),
     captions:[
      {node:heading,original:heading.textContent,value:title},
      {node:recipientLabel,original:recipientLabel.textContent,value:'RECEPTOR'},
@@ -112,13 +150,14 @@
    if(!active)return;
    active=false;clearInterval(clock);clock=null;hour.required=false;
    for(const [control,disabled] of restorePoint.disabled)control.disabled=disabled;
+   for(const [control,original] of restorePoint.timeControls){control.disabled=original.disabled;control.readOnly=original.readOnly;}
    // setView puede haber escrito ya el texto de Ingresos, Préstamos o Reintegros.
    for(const caption of restorePoint.captions){
     if(caption.node.textContent===caption.value)caption.node.textContent=caption.original;
    }
    form.replaceChildren(...restorePoint.children);
    if(!restorePoint.hadClass)panel.classList.remove('obrasDelivery');
-   restorePoint=null;resetTime();
+   restorePoint=null;editAllowed=null;resetTime();
   }
   function refresh(){
    const delivery=!panel.hidden&&!form.hidden&&deliveryButton.getAttribute('aria-pressed')==='true';

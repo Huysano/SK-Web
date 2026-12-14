@@ -29,6 +29,9 @@ html[data-warehouse="obras"] .obrasDelivery #warehouseForm .obrasDeliveryTime in
  appearance:none;min-width:0;max-width:100%;height:46px;padding-inline:8px;
  color:#16394e;background:#fff;font-variant-numeric:tabular-nums;
 }
+html[data-warehouse="obras"] .obrasDelivery #warehouseForm .obrasDeliveryTime input[type="time"]:disabled{
+ color:#687983;background:#edf2f5;opacity:1;
+}
 html[data-warehouse="obras"] .obrasDelivery #warehouseForm [data-person]{
  display:grid;gap:8px;padding:12px 14px;border:1px solid #9bbacf;
  border-inline-start:5px solid #295c7d;border-radius:10px;background:#edf5fa;

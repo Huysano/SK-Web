@@ -11,6 +11,12 @@
  const openingHistoryLabel='CONSULTAR SALDOS DE APERTURA';
  const kinds={quantity_adjustment:'Ajuste de cantidad',income:'Ingreso externo',opening:'Saldo de apertura',delivery:'Entrega',loan:'Préstamo',return:'Reintegro',transfer_in:'Ingreso desde Plaza',transfer_out:'Traslado a Plaza'};
  const roles=user=>Array.isArray(user?.roles)?user.roles:[user?.role||'assistant'];
+ function canEditMovementTime(){
+  const user=session?.user;
+  if(scope!=='obras'||!user)return false;
+  const currentRoles=Array.isArray(user.roles)?user.roles:[user.role];
+  return currentRoles.some(role=>role==='admin'||role==='assistant');
+ }
  const permits=(user,scope)=>(!satellite||scope==='warehouse')&&roles(user).some(role=>role==='admin'||role==='assistant'||role===scope);
  const el=(tag,text)=>{const node=document.createElement(tag);if(text!==undefined)node.textContent=text;return node};
  const button=(text,action)=>{const node=el('button',text);node.type='button';node.onclick=action;return node};
@@ -751,13 +757,15 @@
  }
  function deliveryTime(date,capturedAt){
   if(scope!=='obras'||view!=='delivery'||!window.SKObrasDeliveryUI?.movementTime)return {};
-  if(snapshot.capabilities?.warehouseDeliveryTimeV1!==true)throw new Error('Sincroniza la bodega antes de guardar una entrega con hora editable.');
+  if(snapshot.capabilities?.warehouseDeliveryTimeV1!==true)throw new Error('Sincroniza la bodega antes de guardar la entrega.');
+  if(!canEditMovementTime())return {horaRegistro:window.SKMovementTime.hour(capturedAt)};
   return window.SKObrasDeliveryUI.movementTime(date,capturedAt);
  }
  form.onsubmit=async event=>{
   event.preventDefault();if(form.hidden||savingMovement||!session||!['income','delivery','loan','return','transfer_out'].includes(view))return;
   const active=session,returning=view==='return',loan=returning?returnLoan():null;
-  const selected=item(returning?loan?.itemId:f.itemId.value),date=readDate(f.fechaISO);
+  const automaticTime=scope==='obras'&&view==='delivery'&&!canEditMovementTime()?new Date().toISOString():'';
+  const selected=item(returning?loan?.itemId:f.itemId.value),date=automaticTime?window.SKMovementTime.day(automaticTime):readDate(f.fechaISO);
   try{
    if(!snapshot.settings?.enabled)throw new Error('La bodega aún no está activa.');
    updateKeeper();
@@ -784,7 +792,7 @@
    if(selected.isFixedAsset&&!assetId&&!creating)throw new Error('Selecciona el activo registrado.');
    if(selected.isFixedAsset&&outgoing(view)&&!fixedAssets(selected,view).some(asset=>asset.id===assetId))throw new Error('El activo no está disponible en la bodega de '+name+'.');
    const sourceLoan=view==='transfer_out'?records().find(row=>row.sourceDeliveryId===f.sourceLoanId.value):null;
-   const createdAt=new Date().toISOString(),operationTime=deliveryTime(date,createdAt);
+   const createdAt=automaticTime||new Date().toISOString(),operationTime=deliveryTime(date,createdAt);
    const row=prepareWarehouseMovement({id:crypto.randomUUID(),kind:view,recordedBy:actor.document,recordedByName:actor.name,shiftKeeperId:keeper.id,shiftKeeperDocument:keeper.documento,shiftKeeperName:keeper.nombre,itemId:selected.id,quantity,fechaISO:date,assetId,personId:f.personId.value,destination:f.destination.value,loanId:loan?.id||'',sourceLoanId:view==='transfer_out'?f.sourceLoanId.value:'',incomeType:view==='income'?f.incomeType.value:'',notes:f.notes.value.trim(),createdAt,...operationTime,...(creating?{newAsset:{id:crypto.randomUUID(),serial:f.newSerial.value,modelo:f.newModel.value,marcaComercial:f.newBrand.value,marcaAnterior:f.newMark.value,numeroClase:f.newNumber.value,minaOrigen:f.newMine.value,longitud:f.newLength.value}}:{})},selected,today(),sourceLoan);
    if(view==='transfer_out'&&!confirm('¿Enviar '+quantity+' '+selected.name+' a Plaza Blending? Al sincronizar se descontará en '+name+' y se registrará el ingreso en Plaza.'))return;
    savingMovement=true;form.inert=true;find('[type=submit]').disabled=true;
@@ -810,7 +818,7 @@
    if(!index)tr.append(cell);
   });});target.document.body.append(heading,table);target.print();
  };
- window.SKProductionWarehouse={permits,roles,paintNavigation,leaveCurrent,get module(){return module},get snapshot(){return snapshot},async open(){await load();choose('')},choose,sync:synchronize,paintHeader,close(){account='';snapshot={};module='';warehouseDirty=false;panel.hidden=true;home.hidden=true;mechanics.hidden=true;},resume(){if(session&&permits(session.user,'warehouse'))void synchronize()}};
+ window.SKProductionWarehouse={permits,roles,canEditMovementTime,paintNavigation,leaveCurrent,get module(){return module},get snapshot(){return snapshot},async open(){await load();choose('')},choose,sync:synchronize,paintHeader,close(){account='';snapshot={};module='';warehouseDirty=false;panel.hidden=true;home.hidden=true;mechanics.hidden=true;},resume(){if(session&&permits(session.user,'warehouse'))void synchronize()}};
  byId('sync').addEventListener('click',event=>{if(module==='warehouse'){event.stopImmediatePropagation();void synchronize();}},true);
  window.addEventListener('online',()=>{if(module==='warehouse')void synchronize()});
  timer=setInterval(()=>{if(module==='warehouse'&&!document.hidden)void synchronize()},300000);
