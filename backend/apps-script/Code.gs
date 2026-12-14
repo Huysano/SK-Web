@@ -150,14 +150,17 @@ function checkDirectRecordText_(q){
  }
 }
 
-function doPost(e){try{const q=JSON.parse(e.postData.contents||'{}');checkDirectRecordText_(q);
+let adminReadContext_=null;
+function doPost(e){adminReadContext_=null;try{const q=JSON.parse(e.postData.contents||'{}');
+if(['adminFormatsListV1','adminCargoSearch'].includes(q.action))adminReadContext_={id:'',data:null};
+checkDirectRecordText_(q);
 if(q.action==='historyQueryV1'){if(typeof historyQuery_!=='function')throw new Error('Instala el módulo de historial en el servicio central.');return historyQuery_(q);}
 if(q.action==='sessionPulse'||q.action==='sessionLogout')return presenceSignal_(q);
 if(q.action==='sessionReport'||q.action==='delegatedAccessReport'){
  const actor=verifyAdminToken_(q.token);
  return q.action==='sessionReport'?presenceReport_(q,actor):delegatedAccessReport_(actor);
 }
-if(q.action==='laborLogin')return laborLogin_(q);if(q.action==='laborRoleDirectory')return laborRoleDirectory_(q);if(q.action==='workFrontSync')return workFrontSync_(q);if(q.action==='selectivosLogin')return productionLogin_(q,'selectivos');if(q.action==='selectivosWarehouseSync')return productionWarehouseSync_(q,SELECTIVOS_);if(q.action==='obrasLogin')return productionLogin_(q,'obras');if(q.action==='obrasWarehouseSync')return productionWarehouseSync_(q,OBRAS_);if(q.action==='desminLogin')return productionLogin_(q,'desmin');if(q.action==='desminWarehouseSync')return productionWarehouseSync_(q,DESMIN_);if(q.action==='productionLogin')return productionLogin_(q);if(q.action==='productionSync')return productionSync_(q);if(q.action==='productionWarehouseSync')return productionWarehouseSync_(q);if(q.action==='plazaLogin')return plazaLogin_(q);if(q.action==='plazaSync')return plazaSync_(q);if(q.action==='plazaCollaborator')return plazaCollaborator_(q);if(q.action==='adminStatus')return adminStatus_();if(q.action==='adminLogin')return adminLogin_(q);if(q.action==='accessInvitationInfo')return accessInvitationInfo_(q);if(q.action==='accessInvitationAccept')return accessInvitationAccept_(q);const expected=PropertiesService.getScriptProperties().getProperty('SK_SYNC_KEY');if(q.action==='adminBootstrap'){if(!expected||q.key!==expected)throw new Error('Acceso no autorizado');return adminBootstrap_(q)}const configured=adminUsers_().length>0,auth=configured?verifyAdminToken_(q.token):{username:'legacy-owner',name:'Administrador principal',role:'owner'};if(!configured&&(!expected||q.key!==expected))throw new Error('Acceso no autorizado');if(q.action==='entryConfigure')return entryConfigure_(q,auth);if(q.action==='adminCargoSearch')return adminCargoSearch_(q,auth);if(q.action==='adminCargoAdd')return adminCargoAdd_(q,auth);if(['adminFormatsListV1','adminFormatsSaveV1','adminFormatsDeleteV1'].includes(q.action))return adminFormats_(q,auth);if(q.action==='adminProductionMovements')return adminProductionMovements_(q);if(q.action==='adminWhoAmI')return json_({ok:true,user:{username:auth.username,name:auth.name,role:auth.role,...(auth.document?{document:auth.document}:{})}});if(['desminUsers','desminDisable','obrasUsers','obrasDisable','selectivosUsers','selectivosDisable'].includes(q.action)){requireAdmin_(auth);return productionAccessAdmin_(q,q.action.replace(/(Users|Disable)$/,''))}if(q.action==='productionWarehouseConfigure'){requireAdmin_(auth);return productionWarehouseConfigure_(q)}if(q.action==='productionUsers'||q.action==='productionDisable'){requireAdmin_(auth);return productionAccessAdmin_(q)}if(q.action==='changeAppActiveRole'){requireAdmin_(auth);return changeAppActiveRole_(q,auth)}if(q.action==='appRolesForPerson'){requireAdmin_(auth);return appRolesForPerson_(q)}if(q.action==='laborChangeActiveRole'){requireAdmin_(auth);return laborChangeActiveRole_(q,auth)}if(q.action==='laborUsers'||q.action==='laborDisable'){requireAdmin_(auth);return laborAccessAdmin_(q)}if(q.action==='adminUsersList'){requireAdmin_(auth);return adminUsersList_()}if(q.action==='accessInvitationCreate'){requireAdmin_(auth);return accessInvitationCreate_(q,auth)}if(q.action==='adminUserSave'){requireAdmin_(auth);return adminUserSave_(q,auth)}if(q.action==='adminUserDisable'){requireAdmin_(auth);return adminUserDisable_(q)}if(q.action==='plazaUserAdmin'){requireAdmin_(auth);return plazaUserAdmin_(q,auth)}if(q.action==='plazaChangeActiveRole'){requireAdmin_(auth);return plazaChangeActiveRole_(q,auth)}if(q.action==='adminWarehouseInventoryV1')return adminWarehouseInventory_(q,auth);if(q.action==='adminWarehouseQuantityV1')return adminWarehouseQuantity_(q,auth);if(q.action==='adminSetInventoryQuantity')return adminSetInventoryQuantity_(q,auth);if(q.action==='adminReleaseLegacyMark')return adminReleaseLegacyMark_(q,auth);if(q.action==='adminCorrectAssetMark')return adminCorrectAssetMark_(q,auth);if(q.action==='adminReverseMovement'||q.action==='adminReverseMovementV2'){requireAdmin_(auth);return adminReverseMovement_(q)}if(q.action==='adminEditNovelty')return adminEditNovelty_(q,auth);if(q.action==='adminDeleteMovement'){requireAdmin_(auth);return adminDeleteMovement_(q)}if(!['sync','syncDatedNovelties','syncNoveltyChanges','syncPersonDeletion','syncLegacyAssets'].includes(q.action)||!q.data)throw new Error('Solicitud no válida');return adminSyncAuthorized_(q.data,q.since,auth,q.productionBalanceVersions,q.operationalHistoryV1)}catch(e){return json_({ok:false,error:String(e&&e.message||e)})}}
+if(q.action==='laborLogin')return laborLogin_(q);if(q.action==='laborRoleDirectory')return laborRoleDirectory_(q);if(q.action==='workFrontSync')return workFrontSync_(q);if(q.action==='selectivosLogin')return productionLogin_(q,'selectivos');if(q.action==='selectivosWarehouseSync')return productionWarehouseSync_(q,SELECTIVOS_);if(q.action==='obrasLogin')return productionLogin_(q,'obras');if(q.action==='obrasWarehouseSync')return productionWarehouseSync_(q,OBRAS_);if(q.action==='desminLogin')return productionLogin_(q,'desmin');if(q.action==='desminWarehouseSync')return productionWarehouseSync_(q,DESMIN_);if(q.action==='productionLogin')return productionLogin_(q);if(q.action==='productionSync')return productionSync_(q);if(q.action==='productionWarehouseSync')return productionWarehouseSync_(q);if(q.action==='plazaLogin')return plazaLogin_(q);if(q.action==='plazaSync')return plazaSync_(q);if(q.action==='plazaCollaborator')return plazaCollaborator_(q);if(q.action==='adminStatus')return adminStatus_();if(q.action==='adminLogin')return adminLogin_(q);if(q.action==='accessInvitationInfo')return accessInvitationInfo_(q);if(q.action==='accessInvitationAccept')return accessInvitationAccept_(q);const expected=PropertiesService.getScriptProperties().getProperty('SK_SYNC_KEY');if(q.action==='adminBootstrap'){if(!expected||q.key!==expected)throw new Error('Acceso no autorizado');return adminBootstrap_(q)}const configured=adminUsers_().length>0,auth=configured?verifyAdminToken_(q.token):{username:'legacy-owner',name:'Administrador principal',role:'owner'};if(!configured&&(!expected||q.key!==expected))throw new Error('Acceso no autorizado');if(q.action==='entryConfigure')return entryConfigure_(q,auth);if(q.action==='adminCargoSearch')return adminCargoSearch_(q,auth);if(q.action==='adminCargoAdd')return adminCargoAdd_(q,auth);if(['adminFormatsListV1','adminFormatsSaveV1','adminFormatsDeleteV1'].includes(q.action))return adminFormats_(q,auth);if(q.action==='adminProductionMovements')return adminProductionMovements_(q);if(q.action==='adminWhoAmI')return json_({ok:true,user:{username:auth.username,name:auth.name,role:auth.role,...(auth.document?{document:auth.document}:{})}});if(['desminUsers','desminDisable','obrasUsers','obrasDisable','selectivosUsers','selectivosDisable'].includes(q.action)){requireAdmin_(auth);return productionAccessAdmin_(q,q.action.replace(/(Users|Disable)$/,''))}if(q.action==='productionWarehouseConfigure'){requireAdmin_(auth);return productionWarehouseConfigure_(q)}if(q.action==='productionUsers'||q.action==='productionDisable'){requireAdmin_(auth);return productionAccessAdmin_(q)}if(q.action==='changeAppActiveRole'){requireAdmin_(auth);return changeAppActiveRole_(q,auth)}if(q.action==='appRolesForPerson'){requireAdmin_(auth);return appRolesForPerson_(q)}if(q.action==='laborChangeActiveRole'){requireAdmin_(auth);return laborChangeActiveRole_(q,auth)}if(q.action==='laborUsers'||q.action==='laborDisable'){requireAdmin_(auth);return laborAccessAdmin_(q)}if(q.action==='adminUsersList'){requireAdmin_(auth);return adminUsersList_()}if(q.action==='accessInvitationCreate'){requireAdmin_(auth);return accessInvitationCreate_(q,auth)}if(q.action==='adminUserSave'){requireAdmin_(auth);return adminUserSave_(q,auth)}if(q.action==='adminUserDisable'){requireAdmin_(auth);return adminUserDisable_(q)}if(q.action==='plazaUserAdmin'){requireAdmin_(auth);return plazaUserAdmin_(q,auth)}if(q.action==='plazaChangeActiveRole'){requireAdmin_(auth);return plazaChangeActiveRole_(q,auth)}if(q.action==='adminWarehouseInventoryV1')return adminWarehouseInventory_(q,auth);if(q.action==='adminWarehouseQuantityV1')return adminWarehouseQuantity_(q,auth);if(q.action==='adminSetInventoryQuantity')return adminSetInventoryQuantity_(q,auth);if(q.action==='adminReleaseLegacyMark')return adminReleaseLegacyMark_(q,auth);if(q.action==='adminCorrectAssetMark')return adminCorrectAssetMark_(q,auth);if(q.action==='adminReverseMovement'||q.action==='adminReverseMovementV2'){requireAdmin_(auth);return adminReverseMovement_(q)}if(q.action==='adminEditNovelty')return adminEditNovelty_(q,auth);if(q.action==='adminDeleteMovement'){requireAdmin_(auth);return adminDeleteMovement_(q)}if(!['sync','syncDatedNovelties','syncNoveltyChanges','syncPersonDeletion','syncLegacyAssets'].includes(q.action)||!q.data)throw new Error('Solicitud no válida');return adminSyncAuthorized_(q.data,q.since,auth,q.productionBalanceVersions,q.operationalHistoryV1)}catch(e){return json_({ok:false,error:String(e&&e.message||e)})}finally{adminReadContext_=null}}
 
 // Frentes de trabajo
 function frontDocument_(value){
@@ -1170,7 +1173,7 @@ function prepareAdminNovelties_(incoming,cloud,auth){
   }
   patches.set(row.id,row);
  });
- novelties.slice().sort((a,b)=>Number(!!b.noveltyAction)-Number(!!a.noveltyAction)||stamp_(a)-stamp_(b)||String(a.occurredAt||'').localeCompare(String(b.occurredAt||''))).forEach(row=>{
+ novelties.slice().sort(rules.comparePendingNovelties).forEach(row=>{
   const asset=assetMap.get(row.assetId)||(!limited&&assets.find(item=>item.id===row.assetId));
   row.descripcion=String(row.descripcion||'').replace(/\s*\([^()]*\)\s*$/,'').trim();if(/^dad[oa](?:\/[oa])? de baja$/.test(cargoNorm_(row.estado)))row.ubicacion='Desechado/a';const visor=visorChange(row.descripcion),previous=historical.get(row.id);
   if(row.noveltyAction){
@@ -1518,22 +1521,52 @@ function warehouseQuantityEligible_(item,target){
   !truthy_(item.isFixedAsset??item.esActivoFijo??item.fixedAsset??item.CI_ES_A_FIJO)&&(!target||warehouseAccepts_(item,target)));
 }
 function warehouseQuantityItem_(context,itemId){
- const item=(context.central.inventoryCriteria||[]).find(row=>row.id===itemId);
+ const item=context.quantityBatch?context.quantityBatch.items.get(itemId):(context.central.inventoryCriteria||[]).find(row=>row.id===itemId);
  if(!warehouseQuantityEligible_(item,context.target))throw new Error('Este criterio no permite editar la cantidad en esta bodega.');
  return item;
 }
+function warehouseQuantityBatch_(context){
+ const {target,central,book}=context,ledger=target?(book.warehouseMovements||[]):(central.warehouseQuantityHistory||[]);
+ const stocks=new Map(),movements=new Map();
+ for(const row of central.inventoryStock||[])if(!stocks.has(row.itemId))stocks.set(row.itemId,row);
+ if(target)for(const row of ledger){
+  const previous=movements.get(row.itemId),effect=typeof historyWarehouseEffect_==='function'?historyWarehouseEffect_(book,row):row.status==='rejected'?0:Number(row.delta||0);
+  movements.set(row.itemId,{quantity:(previous?.quantity??0)+effect,revision:row.status==='rejected'?previous?.revision:row.revision});
+ }
+ return {items:firstRowsById_(central.inventoryCriteria||[]),stocks,movements,receipts:firstRowsById_(ledger),
+  parts:target===PROD_?productionPartBalancesByCriterion_(book,central):null,states:new Map(),spares:new Map(),spareBalances:new Map()};
+}
+function warehouseQuantitySpare_(context,item){
+ if(context.target!==PROD_)return null;
+ const batch=context.quantityBatch;
+ if(!batch)return productionSpare_(item,context.central);
+ if(!truthy_(item?.isYtSpare))return null;
+ if(!batch.spares.has(item.id)){
+  const own=batch.parts.get(item.id),legacy=batch.parts.get(item.productionPartId),part=own&&legacy?(own.order<legacy.order?own:legacy):(own||legacy);
+  if(!part)throw new Error('El repuesto no tiene inventario de origen configurado.');
+  batch.spares.set(item.id,{partId:part.part.partId,origen:part.origin});batch.spareBalances.set(item.id,part.quantity);
+ }
+ return batch.spares.get(item.id);
+}
 function warehouseQuantityState_(context,item){
- const {target,central,book}=context;
+ const {target,central,book,quantityBatch:batch}=context;
+ if(batch?.states.has(item.id))return batch.states.get(item.id);
  const ledger=target?(book.warehouseMovements||[]):(central.warehouseQuantityHistory||[]);
- const current=!target&&(central.inventoryStock||[]).find(row=>row.itemId===item.id);
+ const current=!target&&(batch?batch.stocks.get(item.id):(central.inventoryStock||[]).find(row=>row.itemId===item.id));
  if(current&&(current.deleted||current.active===false))throw new Error('La existencia fue retirada.');
- const quantity=target?productionWarehouseBalance_(book,item,central,target):Number(current?.quantity||0);
+ let quantity;
+ if(!target)quantity=Number(current?.quantity||0);
+ else if(!batch)quantity=productionWarehouseBalance_(book,item,central,target);
+ else quantity=warehouseQuantitySpare_(context,item)?batch.spareBalances.get(item.id):
+  (typeof historyWarehouseValue_==='function'?historyWarehouseValue_(book,item.id):0)+(batch.movements.get(item.id)?.quantity??0);
  if(!Number.isFinite(quantity))throw new Error('El saldo de este elemento no es válido.');
- const last=target?ledger.filter(row=>row.itemId===item.id&&row.status!=='rejected').at(-1):null;
+ const last=target?(batch?batch.movements.get(item.id):ledger.filter(row=>row.itemId===item.id&&row.status!=='rejected').at(-1)):null;
  const revision=target?String(last?.revision||0)+'|'+quantity:(current?.updatedAt||current?.createdAt||'');
  const stock=target?{id:item.id,itemId:item.id,quantity,updatedAt:revision}:
   current||{id:'stock-'+item.id,itemId:item.id,quantity:0,updatedAt:''};
- return {ledger,current,quantity,revision,stock};
+ const state={ledger,current,quantity,revision,stock};
+ if(batch)batch.states.set(item.id,state);
+ return state;
 }
 function validateWarehouseQuantity_(context,item,q,state,legacy=false){
  if(!Number.isFinite(q.quantity)||q.quantity<0||q.quantity>Number.MAX_SAFE_INTEGER||typeof q.stockRevision!=='string'||
@@ -1546,7 +1579,7 @@ function validateWarehouseQuantity_(context,item,q,state,legacy=false){
 function applyWarehouseQuantity_(context,item,q,auth,legacy=false){
  const {warehouse,target,book,central}=context,state=warehouseQuantityState_(context,item);
  const signature=JSON.stringify([warehouse,item.id,q.quantity,q.stockRevision,legacy?null:q.observedQuantity]);
- const previous=state.ledger.find(row=>row.id===q.operationId);
+ const previous=context.quantityBatch?context.quantityBatch.receipts.get(q.operationId):state.ledger.find(row=>row.id===q.operationId);
  if(previous){
   if(previous.requestSignature!==signature)throw new Error('El identificador ya corresponde a otro ajuste.');
   return {stock:state.stock,adjustment:previous,status:'already-applied'};
@@ -1560,13 +1593,14 @@ function applyWarehouseQuantity_(context,item,q,auth,legacy=false){
   status:'synced',requestSignature:signature,...(q.inventoryId?{inventoryId:q.inventoryId}:{})};
  let stock,adjustment;
  if(target){
-  const spare=target===PROD_?productionSpare_(item,central):null;
+  const spare=warehouseQuantitySpare_(context,item);
   adjustment=productionWarehouseAppend_(book,event);
   if(spare&&delta)(book.incomes||(book.incomes=[])).push({id:'warehouse-'+event.id,...spare,
    kind:delta>0?'warehouse-return':'warehouse-out',cantidad:Math.abs(delta),fechaISO:date,createdAt:now,recordedAt:now,
    sourceCreatedAt:now,sourceWarehouseMovementId:event.id,source:'admin-quantity',registradoPor:auth.username,registradoPorNombre:event.recordedByName});
-  const actual=productionWarehouseBalance_(book,item,central,target);
-  if(Math.abs(actual-q.quantity)>QUANTITY_EPSILON_)throw new Error('El ajuste no coincide con el saldo vigente de '+target.label+'.');
+  // El lote verifica los saldos del libro completo antes de guardar.
+  const actual=context.quantityBatch?q.quantity:productionWarehouseBalance_(book,item,central,target);
+  if(!context.quantityBatch&&Math.abs(actual-q.quantity)>QUANTITY_EPSILON_)throw new Error('El ajuste no coincide con el saldo vigente de '+target.label+'.');
   stock={...state.stock,quantity:actual,updatedAt:adjustment.revision+'|'+actual};
  }else{
   stock=Object.assign(state.current||{id:state.stock.id,itemId:item.id,createdAt:now,initialQuantity:q.quantity,initialRecordedAt:now,active:true},
@@ -1576,6 +1610,10 @@ function applyWarehouseQuantity_(context,item,q,auth,legacy=false){
   plazaBalanceStamp_(stock,event);adjustment=event;
   (central.warehouseQuantityHistory||(central.warehouseQuantityHistory=[])).push(event);
   central.updatedAt=nextRevision_(central.updatedAt);
+ }
+ if(context.quantityBatch){
+  context.quantityBatch.receipts.set(q.operationId,adjustment);
+  context.quantityBatch.states.set(item.id,{...state,current:target?state.current:stock,quantity:stock.quantity,revision:stock.updatedAt,stock});
  }
  context.changed=true;
  return {stock,adjustment,status:'accepted'};
@@ -1612,7 +1650,7 @@ function warehouseInventoryHistory_(book){
   ({id,recordedAt,recordedByName,countedAt,count,totalDifferences}));
 }
 function warehouseInventoryKey_(context,item){
- const spare=context.target===PROD_?productionSpare_(item,context.central):null;
+ const spare=warehouseQuantitySpare_(context,item);
  return spare?spare.origen+'|'+spare.partId:item.id;
 }
 function warehouseInventoryRows_(context){
@@ -1650,7 +1688,7 @@ function warehouseInventoryCuts_(context,validated,inventoryId,recordedAt){
  const origins=new Map();
  for(const {item} of validated){
   if(!truthy_(item.isYtSpare))continue;
-  const spare=productionSpare_(item,context.central),ids=origins.get(spare.origen)||new Set();
+  const spare=warehouseQuantitySpare_(context,item),ids=origins.get(spare.origen)||new Set();
   ids.add(spare.partId);origins.set(spare.origen,ids);
  }
  const cuts=[];
@@ -1692,6 +1730,7 @@ function adminWarehouseInventory_(q,auth){
    saveWarehouseQuantity_(context);
    return json_({...base,operationId:q.operationId,status:'already-applied',inventory:previous});
   }
+  context.quantityBatch=warehouseQuantityBatch_(context);
   const seen=new Set(),validated=q.rows.map(row=>{
    const item=warehouseQuantityItem_(context,row.itemId),key=warehouseInventoryKey_(context,item),state=warehouseQuantityState_(context,item);
    if(seen.has(key))throw new Error('El inventario contiene elementos repetidos.');
@@ -1703,6 +1742,12 @@ function adminWarehouseInventory_(q,auth){
    return {itemId:item.id,name:item.name||item.CI_ELEMENTO||item.id,unit:item.unit||item.CI_UNIDAD_MEDIDA||'',
     expected,physical:row.quantity,difference:row.quantity-expected};
   });
+  const verification={...context,quantityBatch:warehouseQuantityBatch_(context)};
+  for(const {item,row} of validated){
+   const actual=warehouseQuantityState_(verification,item).quantity;
+   if(Math.abs(actual-row.quantity)>QUANTITY_EPSILON_)throw new Error('El ajuste no coincide con el saldo vigente de '+(context.target?.label||'Plaza Blending')+'.');
+  }
+  context.quantityBatch=verification.quantityBatch;
   const recordedAt=new Date().toISOString(),inventory={id:q.operationId,warehouse:q.warehouse,countedAt:q.sampledAt,recordedAt,
    recordedBy:auth.username,recordedByName:auth.name||auth.username,recordedByRole:auth.role,rows,count:rows.length,
    totalDifferences:rows.filter(row=>Math.abs(row.difference)>QUANTITY_EPSILON_).length,requestSignature:signature,
@@ -2254,9 +2299,13 @@ function choose_(local,remote){if(!remote)return local;if(!local)return remote;c
 function stamp_(x){const n=Date.parse(x.updatedAt||x.createdAt||'');return isNaN(n)?0:n}
 function findFile_(){const cache=CacheService.getScriptCache(),cached=cache.get('sk-web-central-file-id');if(cached){try{DriveApp.getFileById(cached).getName();return cached}catch(_){cache.remove('sk-web-central-file-id')}}const files=DriveApp.getFilesByName(CLOUD_FILE),candidates=[];while(files.hasNext())candidates.push(files.next());candidates.sort((a,b)=>b.getLastUpdated().getTime()-a.getLastUpdated().getTime());for(const file of candidates){try{const data=JSON.parse(file.getBlob().getDataAsString('UTF-8'));if(data&&typeof data==='object'&&!Array.isArray(data)){cache.put('sk-web-central-file-id',file.getId(),60);return file.getId()}}catch(error){console.error('Base central descartada por contenido inválido',file.getId(),String(error&&error.message||error))}}if(candidates.length)throw new Error('La base central está dañada. Se bloqueó la operación para proteger los datos.');return''}
 function readFile_(id,heldLock){
+ const locked=Boolean(heldLock&&typeof heldLock.hasLock==='function'&&heldLock.hasLock()),context=adminReadContext_;
+ // Solo dos consultas comparten la lectura dentro de esta petición; los bloqueos siempre leen de nuevo.
+ if(locked&&context){context.id='';context.data=null;}
+ if(!locked&&context?.id===id&&context.data)return context.data;
  const data=JSON.parse(DriveApp.getFileById(id).getBlob().getDataAsString('UTF-8'));
  if(data.historyState&&typeof historyPublic_!=='function')throw new Error('Instala todos los archivos del servicio central antes de sincronizar.');
- if(!heldLock||typeof heldLock.hasLock!=='function'||!heldLock.hasLock())return data;
+ if(!locked){if(context){context.id=id;context.data=data;}return data;}
  const central=productionRecoverBridge_(id,data,heldLock);
  return SATELLITES_.reduce((book,target)=>productionRecoverBridge_(id,book,heldLock,target),central);
 }
@@ -2730,7 +2779,9 @@ function productionPartBalancesByCriterion_(data,central){
  }
  for(const group of new Set(byCriterion.values())){
   const quantity=typeof historyPartTotal_==='function'?historyPartTotal_(data,{origen:group.origin,partId:group.part.partId},group.incomes,group.consumptions):null;
-  group.quantity=quantity===null?productionPartBalance_(group.opening,group.closed,group.incomes,group.consumptions):quantity;
+  if(quantity!==null){group.quantity=quantity;continue;}
+  const matches=row=>!row.deleted&&row.fechaISO<=today;
+  group.quantity=productionPartBalance_(group.opening,group.closed,group.incomes.filter(matches),group.consumptions.filter(matches));
  }
  return byCriterion;
 }
@@ -3323,6 +3374,15 @@ function createAssetHistory(){
   result.disponibleEntrega=operationStatus(result);
   return result;
  }
+ // Las acciones conservan su prioridad; las novedades nuevas avanzan por su fecha y hora efectiva.
+ function comparePendingNovelties(a,b){
+  const actions=Number(!!b.noveltyAction)-Number(!!a.noveltyAction);
+  if(actions)return actions;
+  const stamp=row=>millis(row.updatedAt||row.createdAt);
+  const occurred=row=>row.datedNovelty||row.fechaNovedad&&row.horaNovedad
+   ?millis(text(row.fechaNovedad)+'T'+text(row.horaNovedad)+':00-05:00'):stamp(row);
+  return (!a.noveltyAction?occurred(a)-occurred(b):0)||stamp(a)-stamp(b)||text(a.occurredAt).localeCompare(text(b.occurredAt));
+ }
  // Orden por fecha de la novedad.
  function applyDatedNovelty(asset,row){
   const day=text(row.fechaNovedad),time=text(row.horaNovedad),priorDay=text(asset.fechaNovedad);
@@ -3389,7 +3449,7 @@ function createAssetHistory(){
   if(asset.currentNoveltyId&&(!latest||!coversSnapshot(latest.epoch)))
    latest=events.find(event=>event.raw.id===asset.currentNoveltyId);
   const pending=events.filter(e=>e.raw.datedNovelty&&e.pending&&!e.raw.historyOnly&&!e.reversed)
-   .sort((a,b)=>millis(a.raw.createdAt)-millis(b.raw.createdAt)||a.epoch-b.epoch||a.order-b.order);
+   .sort((a,b)=>comparePendingNovelties(a.raw,b.raw)||a.order-b.order);
   for(const entry of pending){
    const updated=applyDatedNovelty(result,entry.raw);
    if(updated){result=updated;latest=entry;}
@@ -3447,5 +3507,5 @@ function createAssetHistory(){
    return copy;
   });
  }
- return {lossProfiles,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+ return {lossProfiles,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
 }

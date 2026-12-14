@@ -173,6 +173,15 @@ function createAssetHistory(){
   result.disponibleEntrega=operationStatus(result);
   return result;
  }
+ // Las acciones conservan su prioridad; las novedades nuevas avanzan por su fecha y hora efectiva.
+ function comparePendingNovelties(a,b){
+  const actions=Number(!!b.noveltyAction)-Number(!!a.noveltyAction);
+  if(actions)return actions;
+  const stamp=row=>millis(row.updatedAt||row.createdAt);
+  const occurred=row=>row.datedNovelty||row.fechaNovedad&&row.horaNovedad
+   ?millis(text(row.fechaNovedad)+'T'+text(row.horaNovedad)+':00-05:00'):stamp(row);
+  return (!a.noveltyAction?occurred(a)-occurred(b):0)||stamp(a)-stamp(b)||text(a.occurredAt).localeCompare(text(b.occurredAt));
+ }
  // Orden por fecha de la novedad.
  function applyDatedNovelty(asset,row){
   const day=text(row.fechaNovedad),time=text(row.horaNovedad),priorDay=text(asset.fechaNovedad);
@@ -239,7 +248,7 @@ function createAssetHistory(){
   if(asset.currentNoveltyId&&(!latest||!coversSnapshot(latest.epoch)))
    latest=events.find(event=>event.raw.id===asset.currentNoveltyId);
   const pending=events.filter(e=>e.raw.datedNovelty&&e.pending&&!e.raw.historyOnly&&!e.reversed)
-   .sort((a,b)=>millis(a.raw.createdAt)-millis(b.raw.createdAt)||a.epoch-b.epoch||a.order-b.order);
+   .sort((a,b)=>comparePendingNovelties(a.raw,b.raw)||a.order-b.order);
   for(const entry of pending){
    const updated=applyDatedNovelty(result,entry.raw);
    if(updated){result=updated;latest=entry;}
@@ -297,7 +306,7 @@ function createAssetHistory(){
    return copy;
   });
  }
- return {lossProfiles,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+ return {lossProfiles,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
 }
 
 if(typeof module==='object'&&module.exports)module.exports=createAssetHistory();
