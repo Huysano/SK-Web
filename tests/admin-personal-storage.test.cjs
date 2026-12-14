@@ -123,6 +123,37 @@ test('el contador mantiene el número pendiente sin conexión, con error y duran
  for(const state of ['error','syncing']){c.ctx.window.SKAdminSyncUI.setState(state);await c.ctx.window.SKAdminSyncUI.refresh();assert.equal(badge.textContent,'2');assert.equal(badge.hidden,false);}
 });
 
+test('Inicio muestra la causa de un fallo silencioso con cola vacía hasta confirmar el siguiente envío',async()=>{
+ const c=await client({respond:(_request,attempt)=>({
+  ok:true,notModified:true,updatedAt:date,
+  ...(attempt===1?{}:{productionBalances:{protocol:'production-balances-v1',enabled:true,sampledAt:date,count:0,rows:[],removed:[]}})
+ })});
+ c.ctx.window.SKAdminAuth.isAdmin=()=>true;
+ const issue={hidden:true,textContent:''},badge={};
+ const nodes={'#adminSyncIssue':issue,'#syncStatus':c.status,'#adminSyncBadge':badge};
+ c.ctx.document.querySelector=selector=>nodes[selector]||null;
+ vm.runInContext(read('offline-navigation.js'),c.ctx);
+
+ const background=c.sync();
+ const manual=c.ctx.window.skSyncApi.sync({silent:false});
+ assert.deepEqual(await Promise.all([background,manual]),[false,false]);
+ await c.ctx.window.SKAdminSyncUI.refresh();
+ assert.equal(c.requests.length,1);
+ assert.equal(badge.textContent,'!');
+ assert.equal(issue.hidden,false);
+ assert.match(issue.textContent,/saldos de Producción/i);
+ assert.match(issue.textContent,/Code\.gs/);
+
+ const detail=issue.textContent;
+ const retry=c.sync();
+ assert.equal(issue.hidden,false);
+ assert.equal(issue.textContent,detail);
+ assert.equal(await retry,true);
+ await c.ctx.window.SKAdminSyncUI.refresh();
+ assert.equal(badge.textContent,'✓');
+ assert.equal(issue.hidden,true);
+});
+
 test('sincronización general descarga saldos por lote, conserva ceros y elimina retirados sin tocar Plaza ni los ajustes pendientes',async()=>{
  let turn=0;const moment=n=>'2026-11-22T10:00:0'+n+'.000Z';
  const c=await client({respond:q=>{

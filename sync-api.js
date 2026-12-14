@@ -2,7 +2,7 @@
 (()=>{
   const config=()=>window.SK_SYNC_CONFIG||{};let running=false,timer=0,activePromise=null,queued=false,collaboratorRevisionApi='',retryAfter=0,discarding=false,changingRecord=false;
   const configured=()=>/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(?:\?.*)?$/.test(config().apiUrl||'');
-  const ui=state=>window.SKAdminSyncUI?.setState?.(state);const buttonText=value=>{const button=document.querySelector('#updateAppBtn');if(button){button.setAttribute('aria-label',value);button.title=value}};
+  const ui=(state,message)=>window.SKAdminSyncUI?.setState?.(state,message);const buttonText=value=>{const button=document.querySelector('#updateAppBtn');if(button){button.setAttribute('aria-label',value);button.title=value}};
   function buttonStart(){const b=document.querySelector('#updateAppBtn');if(!b||b.dataset.busy==='true')return null;b.disabled=true;b.dataset.autoSync='true';b.classList.add('isSyncing');buttonText('Sincronizando datos');return b}
   function buttonStop(b){if(!b||b.dataset.busy==='true')return;delete b.dataset.autoSync;b.disabled=false;b.classList.remove('isSyncing');buttonText('Sincronizar datos')}
   async function pendingSnapshot(){if(typeof repairPersonalIds==='function')await repairPersonalIds();const snapshot={schema:6,updatedAt:new Date().toISOString()};const rows=await Promise.all(stores.map(typeof storedRows==='function'?storedRows:all));stores.forEach((store,index)=>{snapshot[store]=rows[index].filter(row=>row?.syncState==='pending')});return snapshot}
@@ -39,7 +39,7 @@
       });
       // Fetch the central version again if this was an edit of an existing row.
       collaboratorRevisionApi='';localStorage.removeItem('skWebServerUpdatedAt');retryAfter=0;
-      phase('Registro pendiente descartado · falta comprobar la sincronización con la base central.');ui('error');
+      syncIncomplete('Registro pendiente descartado · falta comprobar la sincronización con la base central.');
       window.dispatchEvent(new Event('skweb-local-change'));
       return true;
     }finally{discarding=false;schedule(300)}
@@ -48,6 +48,11 @@
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   function isTransient(error){const msg=String(error?.message||error||'').toLowerCase();return error?.name==='AbortError'||msg.includes('load failed')||msg.includes('failed to fetch')||msg.includes('network')||msg.includes('respondió 429')||msg.includes('respondió 5')}
   function phase(message){const status=document.querySelector('#syncStatus');if(status)status.textContent=message;}
+  function syncIncomplete(message,state='error'){
+    phase(message);
+    ui(state,message);
+    return false;
+  }
   // Las revisiones proceden de la misma IndexedDB que las cantidades. Un registro antiguo leído
   // individualmente también se concilia en la primera sincronización del conjunto.
   async function productionVersions(){
@@ -264,22 +269,19 @@
     const pending=await pendingSnapshot(),adjustments=await readAdjustments(),status=document.querySelector('#syncStatus');
     const count=stores.reduce((total,store)=>total+pending[store].length,adjustments.length);
     const adjustmentError=adjustments.find(row=>row.syncError)?.syncError;
-    if(detail.noveltyWait&&pending.novelties?.some(row=>row.noveltyAction?.status==='pending')){
-      phase('Hay una reversión o eliminación pendiente. Sincroniza como administrador en este dispositivo para confirmar los cambios de ese activo.');ui('idle');return false;
-    }
-    if(detail.unnumberedWait){
-      phase('Actas sin número y sus novedades guardadas en este dispositivo. Actualiza Apps Script para sincronizarlas.');
-      ui('idle');return false;
-    }
-    if(detail.deletionWait&&pending.personal?.some(row=>row.deleted)){
-      phase(detail.deletionWait);ui('idle');return false;
-    }
-    if(detail.waitingForServer&&pending.novelties?.some(row=>row.datedNovelty||row.noveltyAction)){if(status)status.textContent='Novedades guardadas en este dispositivo. Falta actualizar Apps Script para sincronizarlas.';ui('idle');return false;}
+    if(detail.noveltyWait&&pending.novelties?.some(row=>row.noveltyAction?.status==='pending'))
+      return syncIncomplete('Hay una reversión o eliminación pendiente. Sincroniza como administrador en este dispositivo para confirmar los cambios de ese activo.','idle');
+    if(detail.unnumberedWait)
+      return syncIncomplete('Actas sin número y sus novedades guardadas en este dispositivo. Actualiza Apps Script para sincronizarlas.','idle');
+    if(detail.deletionWait&&pending.personal?.some(row=>row.deleted))
+      return syncIncomplete(detail.deletionWait,'idle');
+    if(detail.waitingForServer&&pending.novelties?.some(row=>row.datedNovelty||row.noveltyAction))
+      return syncIncomplete('Novedades guardadas en este dispositivo. Falta actualizar Apps Script para sincronizarlas.','idle');
     if(count){
-      if(status)status.textContent=`Sincronización parcial · ${count} ${count===1?'registro pendiente':'registros pendientes'}; se conservan en este dispositivo.${adjustmentError?' · '+adjustmentError:''}${balanceError?' · Producción: '+balanceError:''}`;
-      ui('idle');if(pending.personal?.length||detail.noveltyWait&&pending.novelties?.length)schedule(300);return false;
+      if(pending.personal?.length||detail.noveltyWait&&pending.novelties?.length)schedule(300);
+      return syncIncomplete(`Sincronización parcial · ${count} ${count===1?'registro pendiente':'registros pendientes'}; se conservan en este dispositivo.${adjustmentError?' · '+adjustmentError:''}${balanceError?' · Producción: '+balanceError:''}`,'idle');
     }
-    if(balanceError){if(status)status.textContent='Sincronización parcial · Saldos de Producción pendientes. '+balanceError;ui('error');return false;}
+    if(balanceError)return syncIncomplete('Sincronización parcial · Saldos de Producción pendientes. '+balanceError);
     if(status)status.textContent=`${label} · ${new Date().toLocaleString('es-CO')}`;
     window.SKAdminAuth?.synced?.(sentToken);ui('synced');window.dispatchEvent(new CustomEvent('skweb-synced',{detail:{source:'api',...detail}}));return true;
   }
@@ -302,7 +304,7 @@
   }
   async function performSync({silent=false,forceFull=false}={}){
     const sentToken=window.SKAdminAuth?.token?.();
-    const b=buttonStart(),s=document.querySelector('#syncStatus');
+    const b=buttonStart();
     try{
       running=true;ui('syncing');phase('Revisando los cambios guardados en este dispositivo…');
       const snapshot=await pendingSnapshot(),versions=await productionVersions();
@@ -412,15 +414,24 @@
       const label=restored===1?'Acta recuperada de la base central':restored>1?'Actas recuperadas de la base central':'Sincronizado automáticamente';
       return await finishSync(label,{waitingForServer,deletionWait,noveltyWait,unnumberedWait},versions,result.productionBalances,sentToken);
     }catch(e){
-      retryAfter=Date.now()+60000;console.error('SK Web automatic sync:',e);ui('error');
-      if(s)s.textContent=navigator.onLine?'Sincronización pendiente · '+(e?.message||e):'Sin conexión · cambios seguros en este dispositivo';
+      retryAfter=Date.now()+60000;console.error('SK Web automatic sync:',e);
+      const message=navigator.onLine?'Sincronización pendiente · '+(e?.message||e):'Sin conexión · cambios seguros en este dispositivo';
+      syncIncomplete(message);
       if((await readAdjustments().catch(()=>[])).some(row=>!row.syncError))schedule(60000);
-      if(!silent)alert('Los datos están seguros en este dispositivo, pero aún no se sincronizaron: '+(e?.message||e));return false;
+      if(!silent&&!document.querySelector('#home.active'))alert(message);
+      return false;
     }finally{running=false;buttonStop(b)}
   }
   function sync(options={}){
-    if(discarding||changingRecord)return Promise.resolve(false);
-    if(!configured()||!navigator.onLine||!window.SKAdminAuth?.ready?.())return Promise.resolve(false);
+    let unavailable;
+    if(discarding||changingRecord)unavailable='Hay un cambio de registro en curso. Espera a que termine antes de sincronizar.';
+    else if(!configured())unavailable='El servicio central de sincronización no está configurado.';
+    else if(!navigator.onLine)unavailable='Sin conexión · cambios seguros en este dispositivo';
+    else if(!window.SKAdminAuth?.ready?.())unavailable='Inicia sesión con internet para sincronizar SK Admin.';
+    if(unavailable){
+      if(!options.silent)syncIncomplete(unavailable);
+      return Promise.resolve(false);
+    }
     if(activePromise){queued=true;return activePromise}
     clearTimeout(timer);if(!options.silent)retryAfter=0;
     activePromise=performSync(options).finally(()=>{activePromise=null;if(queued){queued=false;schedule(300)}});return activePromise;
@@ -436,7 +447,7 @@
   window.addEventListener('skweb-db-ready',resumeSync);
   window.addEventListener('skweb-local-change',()=>schedule());
   window.addEventListener('online',()=>schedule(300));
-  window.addEventListener('offline',()=>ui('error'));
+  window.addEventListener('offline',()=>syncIncomplete('Sin conexión · cambios seguros en este dispositivo'));
   window.addEventListener('load',()=>{
     if(!configured())return;accessReady();schedule(300);
     // Cinco minutos como máximo, incluso si quedó una configuración antigua mayor.

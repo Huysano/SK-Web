@@ -23,11 +23,28 @@ async function paintAdminSync(state=adminSyncState){
  else if(state==='error'){badge.className='adminSyncBadge error';badge.textContent='!';badge.title='No se pudo comprobar la sincronización'}
  else{badge.className='adminSyncBadge synced';badge.textContent='✓';badge.title='Todo sincronizado'}
 }
-function setAdminSyncState(state){if(state==='synced'){const stamp=String(Date.now());localStorage.setItem(ADMIN_LAST_SYNC,stamp);}adminSyncState=state==='synced'?'idle':state;showAdminLastSync();paintAdminSync(adminSyncState)}
+function setAdminSyncState(state,message){
+ const issue=document.querySelector('#adminSyncIssue');
+ if(state==='synced'){
+  localStorage.setItem(ADMIN_LAST_SYNC,String(Date.now()));
+  if(issue){issue.hidden=true;issue.textContent='';}
+ }else if(issue&&message){
+  issue.textContent=message;
+  issue.hidden=false;
+ }
+ adminSyncState=state==='synced'?'idle':state;
+ showAdminLastSync();paintAdminSync(adminSyncState);
+}
 window.SKAdminSyncUI={setState:setAdminSyncState,refresh:()=>paintAdminSync(),showLastSync:showAdminLastSync};
-function setAdminSyncButtonText(value){const button=document.querySelector('#updateAppBtn');if(button){button.setAttribute('aria-label',value);button.title=value}}
-async function syncDataOnly(){const btn=document.querySelector('#updateAppBtn');if(!navigator.onLine){setAdminSyncState('error');alert('Necesitas conexión a Internet para sincronizar. Los cambios locales permanecen guardados.');return}if(btn){btn.disabled=true;btn.dataset.busy='true';btn.classList.add('isSyncing');setAdminSyncButtonText('Sincronizando datos')}setAdminSyncState('syncing');try{if(!window.skSyncApi?.configured())throw new Error('El servicio de sincronización no está configurado.');const ok=await window.skSyncApi.sync({silent:false});if(!ok)throw new Error('La sincronización de datos no terminó.');setAdminSyncState('synced')}catch(e){console.error(e);setAdminSyncState('error')}finally{if(btn){btn.disabled=false;delete btn.dataset.busy;btn.classList.remove('isSyncing');setAdminSyncButtonText('Sincronizar datos')}}}
+async function syncDataOnly(){
+ try{
+  if(!window.skSyncApi)throw new Error('No se cargó el servicio de sincronización. Actualiza SK Admin desde el engranaje de Inicio.');
+  await window.skSyncApi.sync({silent:false});
+ }catch(error){
+  setAdminSyncState('error',error.message);
+ }
+}
 async function setupUpdates(){if(!('serviceWorker'in navigator))return;try{const reg=await navigator.serviceWorker.register('./sw.js?v=20260917-8',{updateViaCache:'none'});await reg.update();if(reg.waiting)reg.waiting.postMessage({type:'SKWEB_SKIP_WAITING'});reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKWEB_SKIP_WAITING'})})})}catch(e){console.error(e)}}
-window.addEventListener('load',()=>{protectStorage();showAdminLastSync();document.querySelector('#updateAppBtn')?.addEventListener('click',syncDataOnly);document.querySelectorAll('#nav [data-view]').forEach(b=>{if(b.dataset.view!=='home')b.hidden=true});document.querySelector('#nav')?.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;e.preventDefault();show(b.dataset.view)},true);document.querySelector('.homeAccessBtn[data-home-view="queries"]')?.addEventListener('click',()=>{if(window.SKAdminNav?.openQueryMenu)window.SKAdminNav.openQueryMenu();else show('queries')});document.querySelector('.homeAccessRegister')?.addEventListener('click',openRegisterMenu);document.addEventListener('keydown',e=>{if(e.key==='Escape')closeRegisterMenu()});window.addEventListener('skweb-local-change',()=>paintAdminSync());window.addEventListener('skweb-inventory-refresh',()=>paintAdminSync());window.addEventListener('skweb-synced',()=>setAdminSyncState('synced'));setTimeout(()=>paintAdminSync('idle'),900);setupUpdates()});
+window.addEventListener('load',()=>{protectStorage();showAdminLastSync();document.querySelector('#updateAppBtn')?.addEventListener('click',syncDataOnly);document.querySelectorAll('#nav [data-view]').forEach(b=>{if(b.dataset.view!=='home')b.hidden=true});document.querySelector('#nav')?.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;e.preventDefault();show(b.dataset.view)},true);document.querySelector('.homeAccessBtn[data-home-view="queries"]')?.addEventListener('click',()=>{if(window.SKAdminNav?.openQueryMenu)window.SKAdminNav.openQueryMenu();else show('queries')});document.querySelector('.homeAccessRegister')?.addEventListener('click',openRegisterMenu);document.addEventListener('keydown',e=>{if(e.key==='Escape')closeRegisterMenu()});window.addEventListener('skweb-local-change',()=>paintAdminSync());window.addEventListener('skweb-inventory-refresh',()=>paintAdminSync());setTimeout(()=>paintAdminSync(),900);setupUpdates()});
 })();
 
