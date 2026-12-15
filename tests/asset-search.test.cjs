@@ -43,6 +43,39 @@ test('documentos técnicos y serial oculto de columna no aparecen como coinciden
  const [row]=query('52 columna').rows([asset],describe);
  assert.equal(row.detail,'N.º de clase: 52');
 });
+test('tocar una clase mantiene la opción hasta el clic y permite confirmar con Enter',()=>{
+ const node=()=>({addEventListener(name,fn){this['on'+name]=fn}});
+ const list=Object.assign(node(),{children:[],replaceChildren(){this.children=[]},append(button){this.children.push(button)}});
+ const search=Object.assign(node(),{value:'',setAttribute(){},select(){}});
+ const field=Object.assign(node(),{contains:target=>target===search||list.children.includes(target)});
+ const document=Object.assign(node(),{createElement:()=>Object.assign(node(),{closest(){return this}})});
+ const window={addEventListener(){}};
+ vm.runInNewContext(read('asset-list-order.js'),{document,window});
+ const classes={value:'',options:['','YT','Pulidora'].map(value=>({value,textContent:value||'Todas las clases'}))};
+ const changes=[];
+ window.SKAssetOwnership.bindClassFilter(field,search,list,classes,value=>changes.push(value));
+ search.onfocus();
+ const pulidora=()=>list.children.find(button=>button.textContent==='Pulidora');
+ const press={button:0,target:pulidora(),preventDefault(){this.defaultPrevented=true}};
+ list.onpointerdown?.(press);
+ assert.deepEqual(changes,[],'empezar a desplazar la lista no selecciona una clase');
+ // En un toque, el navegador puede emitir focusout sin enfocar el botón.
+ field.onfocusout({relatedTarget:null});
+ assert.equal(list.hidden,false,'la coincidencia sigue disponible para el clic');
+ assert.equal(press.defaultPrevented,true,'presionar la opción conserva el foco del buscador');
+ document.onpointerdown({target:{}});
+ assert.equal(list.hidden,true);
+ assert.deepEqual(changes,[],'salir sin completar el toque no cambia el filtro');
+ search.onfocus();
+ pulidora().onclick();
+ assert.deepEqual(changes,['Pulidora']);
+ assert.equal(search.value,'Pulidora');
+ assert.equal(list.hidden,true);
+ search.value='yt';search.oninput();
+ field.onkeydown({key:'Enter',target:search,preventDefault(){}});
+ assert.deepEqual(changes,['Pulidora','YT']);
+ assert.equal(list.hidden,true);
+});
 test('el índice del listado respeta los alias, las tildes y los campos ocultos del buscador',()=>{
  const {query,indexText}=app();
  const asset={clase:'Columna',serial:'oculto',marcaAnterior:'Externa 23116876',numeroClase:'P1',orden:'interno',fabricante:'No aplica'};

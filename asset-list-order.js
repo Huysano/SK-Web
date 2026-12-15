@@ -88,6 +88,9 @@ function bindClassFilter(classField,classSearch,classOptions,classes,onChange){
  classSearch.addEventListener('focus',()=>{drawClasses();classSearch.select()});
  classSearch.addEventListener('click',()=>{if(classOptions.hidden)drawClasses()});
  classSearch.addEventListener('input',()=>drawClasses(classSearch.value));
+ classOptions.addEventListener('pointerdown',event=>{
+  if(event.button===0&&event.target.closest('button'))event.preventDefault();
+ });
  classField.addEventListener('keydown',event=>{
   if(event.key==='Escape'){event.preventDefault();closeClasses();}
   if(event.target!==classSearch)return;
@@ -95,7 +98,9 @@ function bindClassFilter(classField,classSearch,classOptions,classes,onChange){
   if(event.key==='Enter'){event.preventDefault();confirmClass();}
  });
  document.addEventListener('pointerdown',event=>{if(!classOptions.hidden&&!classField.contains(event.target)){confirmClass();closeClasses()}});
- classField.addEventListener('focusout',event=>{if(!classField.contains(event.relatedTarget)){confirmClass();closeClasses()}});
+ classField.addEventListener('focusout',event=>{
+  if(event.relatedTarget&&!classField.contains(event.relatedTarget)){confirmClass();closeClasses()}
+ });
  return closeClasses;
 }
 let rowsForPicker=[];
