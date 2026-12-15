@@ -17,7 +17,7 @@ function service(extra={}){
  const api=vm.createContext({LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}});
  vm.runInContext(source,api);
  Object.assign(api,{findFile_:()=> 'file',readFile_:()=>copy(cloud),writeFile_:(_,data)=>cloud=copy(data),json_:copy});
- return {get:()=>cloud,edit:(request,role='admin')=>api.adminEditNovelty_(copy(request),{role,username:'editor',name:'Ana'}),sync:(rows,role='owner',assets=[])=>api.adminSyncAuthorized_(copy({novelties:rows,assets}),'',{username:'test',role})};
+ return {get:()=>cloud,edit:(request,role='admin')=>api.adminEditNovelty_(copy(request),{role,username:'editor',name:'Ana'}),sync:(rows,role='owner',assets=[],username='test')=>api.adminSyncAuthorized_(copy({novelties:rows,assets}),'',{username,role})};
 }
 test('el navegador y el servicio ejecutan el mismo cálculo de la ficha',()=>{
  const module=read('asset-history.js').split('function createAssetHistory()')[1].split('\nif(typeof module')[0].trim();
@@ -262,9 +262,9 @@ test('eliminar y registrar la misma novedad al mismo minuto conserva solo la seg
  }
 });
 
-async function syncDevice(server,device,role){
+async function syncDevice(server,device,role,username='test'){
  const {ctx}=device,window=ctx.window;
- Object.assign(window.SKAdminAuth,{isAdmin:()=>role==='admin',ready:()=>true,token:()=>role});
+ Object.assign(window.SKAdminAuth,{isAdmin:()=>role==='admin',user:()=>({username}),ready:()=>true,token:()=>role});
  window.SK_SYNC_CONFIG={apiUrl:'https://script.google.com/macros/s/test/exec'};
  window.writeSyncedSnapshot=async(data,sent)=>{
   for(const name of ['novelties','assets'])await ctx.replaceStoreRows(name,data[name],sent[name]);
@@ -275,7 +275,7 @@ async function syncDevice(server,device,role){
   localStorage:{getItem:()=>null,setItem(){},removeItem(){}},seedParts:async()=>{},
   fetch:async(_,options)=>{
    const {data}=JSON.parse(options.body);
-   try{return {ok:true,json:async()=>server.sync(data.novelties,role,data.assets)};}
+   try{return {ok:true,json:async()=>server.sync(data.novelties,role,data.assets,username)};}
    catch(error){return {ok:true,json:async()=>({ok:false,error:error.message})};}
   }});
  vm.runInContext(read('sync-api.js'),ctx);
@@ -316,6 +316,27 @@ test('una eliminación pendiente del administrador no bloquea novedades independ
  assert.equal((await device.ctx.all('novelties')).find(row=>row.id==='anterior').syncState,'pending');
  await syncDevice(s,device,'admin');
  assert.equal(s.get().novelties.find(row=>row.id==='anterior').deleted,true);
+});
+
+for(const confirmer of ['assistant','admin'])test('una novedad offline conserva su autor en un equipo compartido al confirmarla como '+confirmer,async()=>{
+ const s=service({assets:[yt,{...yt,id:'otra'}]}),device=await localReversals();
+ for(const asset of s.get().assets)await device.ctx.put('assets',asset);
+ const first=event('revista','2026-11-20','08:00',{registeredBy:'ana',responsableNombre:'Luis',documentoResponsable:'100'});
+ const next=event('despues','2026-11-20','09:00',{registeredBy:'bea'});
+ const independent=event('independiente','2026-11-20','10:00',{assetId:'otra',registeredBy:'bea'});
+ for(const row of [next,first,independent])await device.ctx.put('novelties',row);
+ const status=await syncDevice(s,device,'assistant','bea');
+ assert.match(status,/2 registros pendientes.*ana/);
+ assert.deepEqual(s.get().novelties.map(row=>[row.id,row.registeredBy]),[[independent.id,'bea']]);
+ const pending=(await device.ctx.all('novelties')).filter(row=>row.syncState==='pending');
+ assert.equal(pending.length,2);assert.equal(pending.find(row=>row.id===first.id).registeredBy,'ana');
+ await syncDevice(s,device,confirmer,confirmer==='admin'?'jefe':'ana');
+ await syncDevice(s,device,'assistant','bea');
+ const saved=s.get().novelties.find(row=>row.id===first.id);
+ assert.equal(saved.registeredBy,'ana');assert.equal(saved.responsableNombre,'Luis');assert.equal(saved.documentoResponsable,'100');
+ const later=s.get().novelties.find(row=>row.id===next.id);
+ assert.equal(later.registeredBy,'bea');assert.equal(later.assetBefore.currentNoveltyId,first.id);
+ assert.equal((await device.ctx.all('novelties')).filter(row=>row.syncState==='pending').length,0);
 });
 
 test('un auxiliar recupera la confirmación perdida de la eliminación y luego envía la nueva novedad del mismo activo',async()=>{

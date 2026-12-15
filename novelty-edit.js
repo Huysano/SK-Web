@@ -47,6 +47,8 @@
    const key=byLabel.has(label)?label+' · '+person.id:label;byLabel.set(key,person);peopleList.append(new Option(key,key));
   }
   const personFields=[];
+  const recorder=field('Quién registra','','input','text',window.SKAssetHistoryUI.registeredByLines({kind:'novelty',raw:original}).join(' · '));
+  recorder.id='novEditRecorder';recorder.readOnly=true;recorder.className='derived';
   function personField(label,idField,nameField,docField,legacy){
    const name=original[nameField]||original[legacy],doc=original[docField],previous=people.find(person=>person.id===original[idField]);
    const saved=personLabel({nombre:name||previous?.nombre,documento:doc||previous?.documento})||original[idField]||'';
@@ -54,8 +56,16 @@
    input.placeholder='Buscar por nombre o documento…';input.autocomplete='off';
    input.addEventListener('input',()=>input.setCustomValidity(''));
    personFields.push({input,saved,idField,nameField,docField});
+   return input;
   }
-  personField('Responsable / transportador','responsableId','responsableNombre','documentoResponsable','nombreResponsable');
+  const responsible=personField('Responsable','responsableId','responsableNombre','documentoResponsable','nombreResponsable');
+  const responsibleField=document.createElement('div');
+  responsibleField.className='novRoleField';
+  const responsibleLabel=responsible.closest('label');
+  const help=document.querySelector('#noveltyForm .novRoleHelp').cloneNode(true);
+  help.open=false;
+  responsibleLabel.replaceWith(responsibleField);
+  responsibleField.append(responsibleLabel,help);
   personField('Bodeguero/a que entrega o recibe','bodegueroId','bodegueroNombre','documentoBodeguero','nombreBodeguero');
   const state=choices('Estado','estado',options(rescuer?'asset.state.autorrescatador':'asset.state.standard'),original.estado);
   const location=field('Ubicación','ubicacion','input','text',original.ubicacion);location.setAttribute('list','novLocationOptions');

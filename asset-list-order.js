@@ -100,8 +100,7 @@ function bindClassFilter(classField,classSearch,classOptions,classes,onChange){
 }
 let rowsForPicker=[];
 const classFilter=()=>document.querySelector('#assetClassFilter');
-const pickerColumns={label:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',markNumber:'N.º de marca',number:'N.º de clase',serial:'Serial',arrival:'Fecha de ingreso',mine:'Mina propietaria',location:'Ubicación',state:'Estado'};
-const assetColumns={number:pickerColumns.number,...pickerColumns};
+const assetColumns={number:'N.º de clase',label:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',markNumber:'N.º de marca',serial:'Serial',arrival:'Fecha de ingreso',mine:'Mina propietaria',location:'Ubicación',state:'Estado'};
 function searchablePickerText({number,...values}){return Object.values(values).join(' ')}
 function fillPickerClasses(options,rows){
  const selected=options.value;
@@ -137,13 +136,13 @@ function pickerValues(asset){
   number:classNumber,serial,mine:asset.mina,location:loss?loss.ubicacion:asset.ubicacion,
   state:loss?loss.estado+' · Entrega bloqueada':asset.estado,arrival:arrivalDate(asset)};
 }
-function listFields(asset,ownershipNote,query,columns,informational){
+function listFields(asset,ownershipNote,query){
  const values=pickerValues(asset),column=window.SKAssetRules?.isColumn(asset);
  const detail=[ownershipNote,column&&asset.minaOrigen?'Origen: '+asset.minaOrigen:'',
-  query.extra(asset,informational?searchablePickerText(values):Object.values(values).join(' '))].filter(Boolean).join(' · ');
- const cells=Object.entries(columns).map(([key,title])=>{
+  query.extra(asset,searchablePickerText(values))].filter(Boolean).join(' · ');
+ const cells=Object.entries(assetColumns).map(([key,title])=>{
   const value=values[key]&&norm(values[key])!=='no aplica'?values[key]:'—';
-  const shown=informational&&key==='number'?window.SKAssetSearch.escape(value):query.html(value);
+  const shown=key==='number'?window.SKAssetSearch.escape(value):query.html(value);
   const caption=key==='mark'&&!column&&!/^yt(?:\b|\d)/.test(norm(asset.clase))&&!asset.nuevaMarca?'Marca anterior':title;
   const away=key==='location'&&isAwayFromOrigin(asset);
   const valueClass=key==='state'?'assetListValue assetStateValue':away?'assetListValue assetLocationAway':'assetListValue';
@@ -151,21 +150,20 @@ function listFields(asset,ownershipNote,query,columns,informational){
  }).join('');
  return '<span class="assetListFields">'+cells+'</span>'+(detail?'<small>'+query.html(detail)+'</small>':'');
 }
-function renderPickerRows(box,status,rows,value,selectedClass,{informational=false}={}){
- const query=window.SKAssetSearch.query(value,{ignoreClassNumber:informational}),filter=norm(selectedClass);
- const columns=informational?assetColumns:pickerColumns;
- const hits=matchingEntries(filter?rows.filter(asset=>norm(group(asset))===filter):rows,query,informational);
- const heading=hits.length?'<div class="assetListHeader" aria-hidden="true">'+Object.values(columns).map(name=>'<span>'+name+'</span>').join('')+'</div>':'';
+function renderPickerRows(box,status,rows,value,selectedClass){
+ const query=window.SKAssetSearch.query(value,{ignoreClassNumber:true}),filter=norm(selectedClass);
+ const hits=matchingEntries(filter?rows.filter(asset=>norm(group(asset))===filter):rows,query,true);
+ const heading=hits.length?'<div class="assetListHeader" aria-hidden="true">'+Object.values(assetColumns).map(name=>'<span>'+name+'</span>').join('')+'</div>':'';
  box.innerHTML=heading+hits.map(({asset})=>{
   const appearance=externalAppearance(asset),retired=window.SKAssetHistory?.isRetiredState(asset.estado);
   const hint=appearance.hint?` title="${appearance.hint}"`:'';
-  return `<button type="button" class="assetRow${appearance.classes}${retired?' assetRowRetired':''}"${hint} data-id="${window.SKAssetSearch.escape(asset.id)}">${listFields(asset,appearance.note,query,columns,informational)}</button>`;
+  return `<button type="button" class="assetRow${appearance.classes}${retired?' assetRowRetired':''}"${hint} data-id="${window.SKAssetSearch.escape(asset.id)}">${listFields(asset,appearance.note,query)}</button>`;
  }).join('');
  if(status)status.textContent=hits.length===0?'No hay activos que coincidan.':hits.length===1?'1 activo encontrado.':hits.length+' activos encontrados.';
 }
 function drawList(){
  const box=document.querySelector('#assetAdminList');if(!box)return;
- renderPickerRows(box,document.querySelector('#assetMatchCount'),rowsForPicker,document.querySelector('#assetSearch')?.value,classFilter()?.value,{informational:true});
+ renderPickerRows(box,document.querySelector('#assetMatchCount'),rowsForPicker,document.querySelector('#assetSearch')?.value,classFilter()?.value);
 }
 function revealRow(box,selector,id){
  const row=Array.from(box.querySelectorAll(selector)).find(item=>(item.dataset.id||item.dataset.queryAssetId)===id);
@@ -222,5 +220,5 @@ function setupPicker(){
 async function rerender(){if(typeof all!=='function')return;render(await all('assets'))}
 window.addEventListener('load',setupPicker);
 window.addEventListener('skweb-assets-normalized',rerender);
-window.SKAssetOwnership={isSK,isAwayFromOrigin,externalAppearance,compare,search,results,label,render,rerender,revealRow,revealNumberChange,showPicker,showEditor,bindClassFilter,fillPickerClasses,renderPickerRows,pickerColumns,assetColumns,pickerValues,searchablePickerText};
+window.SKAssetOwnership={isSK,isAwayFromOrigin,externalAppearance,compare,search,results,label,render,rerender,revealRow,revealNumberChange,showPicker,showEditor,bindClassFilter,fillPickerClasses,renderPickerRows,pickerColumns:assetColumns,assetColumns,pickerValues,searchablePickerText};
 })();

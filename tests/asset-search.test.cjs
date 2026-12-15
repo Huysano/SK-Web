@@ -62,7 +62,7 @@ test('el serial No registra se puede repetir y no produce coincidencias parciale
  assert.equal(ownership.results(rows,'Taladro').length,3);
 });
 
-test('Registros muestra el consecutivo primero, sin usarlo ni resaltarlo como coincidencia',()=>{
+test('Registros y Novedades muestran el consecutivo primero, sin usarlo ni resaltarlo como coincidencia',()=>{
  const {ownership,nodes}=app();
  const rows=[
   {id:'class-only',clase:'YT',modelo:'28',numeroClase:'5A',numeroYT:'7B',orden:'9C',marcaActual:'IV',numeroMarcaActual:'4',serial:'25051234',mina:'Sandra K'},
@@ -71,7 +71,10 @@ test('Registros muestra el consecutivo primero, sin usarlo ni resaltarlo como co
  for(const term of ['7B','9C','5A','IV','25051234']){
   nodes['#assetSearch'].value=term;
   ownership.render(rows);
+  const novelty={};
+  ownership.renderPickerRows(novelty,null,rows,term,'YT');
   const html=nodes['#assetAdminList'].innerHTML;
+  assert.equal(novelty.innerHTML,html);
   if(term==='7B'||term==='9C')assert.equal(html,'');
   else {
    assert.match(html,/assetListHeader" aria-hidden="true"><span>N.º de clase<\/span><span>Clase<\/span>/);
@@ -82,9 +85,6 @@ test('Registros muestra el consecutivo primero, sin usarlo ni resaltarlo como co
    }else assert.match(html,/data-id="class-only"/);
   }
  }
- const novelty={};
- ownership.renderPickerRows(novelty,null,rows,'7B','');
- assert.match(novelty.innerHTML,/data-id="class-only"/);
 });
 
 test('Consultas muestra el consecutivo primero y distingue números de marca y clase',()=>{

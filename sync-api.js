@@ -113,6 +113,7 @@
         })}:snapshot;
         // Los servidores anteriores asignan siempre una marca a las altas del auxiliar.
         const legacyAssistant=snapshot.assets?.some(row=>row.legacyUnmarked===true)&&!window.SKAdminAuth?.isAdmin?.();
+        if(snapshot.novelties?.some(otherNoveltyAuthor))throw new Error('La sesión cambió. Vuelve a sincronizar las novedades.');
         const r=await fetch(c.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({operationalHistoryV1:true,productionBalanceVersions:versions,action:legacyAssistant?'syncLegacyAssets':snapshot.personal?.some(row=>row.deleted)?'syncPersonDeletion':snapshot.novelties?.some(row=>row.noveltyAction?.status==='pending')?'syncNoveltyChanges':snapshot.novelties?.some(row=>row.datedNovelty)?'syncDatedNovelties':'sync',key:c.apiKey,token:window.SKAdminAuth?.token?.()||'',since:forceFull||collaboratorRevisionApi!==c.apiUrl?'':(localStorage.getItem('skWebServerUpdatedAt')||''),data}),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
         if(!r.ok)throw new Error(`El servicio respondió ${r.status}`);
         let result;try{result=await r.json()}catch(error){if(controller.signal.aborted||error?.name==='AbortError')throw error;throw new Error('El servicio devolvió una respuesta incompleta. Pulsa la nube para reintentar.');}
@@ -259,6 +260,11 @@
       return row;
     },(remote,row)=>!remote.deleted&&remote.fecha===row.fecha&&remote.updatedAt===row.updatedAt);
   }
+  function otherNoveltyAuthor(row){
+    // El servidor atribuye al auxiliar de la sesión las novedades nuevas que recibe.
+    return !row.noveltyAction&&row.registeredBy&&window.SKAdminAuth?.isAdmin?.()===false&&
+      row.registeredBy!==window.SKAdminAuth.user?.()?.username;
+  }
   async function finishSync(label,detail,versions,balances,sentToken){
     let balanceError;
     if(versions){
@@ -277,6 +283,9 @@
       return syncIncomplete(detail.deletionWait,'idle');
     if(detail.waitingForServer&&pending.novelties?.some(row=>row.datedNovelty||row.noveltyAction))
       return syncIncomplete('Novedades guardadas en este dispositivo. Falta actualizar Apps Script para sincronizarlas.','idle');
+    const otherAuthor=pending.novelties?.find(otherNoveltyAuthor);
+    if(otherAuthor)
+      return syncIncomplete(`Sincronización parcial · ${count} ${count===1?'registro pendiente':'registros pendientes'}. Para enviar las novedades de ${otherAuthor.registeredBy}, inicia sesión con esa cuenta o como administrador.`,'idle');
     if(count){
       if(pending.personal?.length||detail.noveltyWait&&pending.novelties?.length)schedule(300);
       return syncIncomplete(`Sincronización parcial · ${count} ${count===1?'registro pendiente':'registros pendientes'}; se conservan en este dispositivo.${adjustmentError?' · '+adjustmentError:''}${balanceError?' · Producción: '+balanceError:''}`,'idle');
@@ -308,6 +317,14 @@
     try{
       running=true;ui('syncing');phase('Revisando los cambios guardados en este dispositivo…');
       const snapshot=await pendingSnapshot(),versions=await productionVersions();
+      if(snapshot.novelties?.some(otherNoveltyAuthor)){
+        // Un evento posterior del mismo activo debe conservar su antecedente, incluso al cambiar de cuenta.
+        const heldAssets=new Set();
+        snapshot.novelties=snapshot.novelties.slice().sort(window.SKAssetHistory.comparePendingNovelties).filter(row=>{
+          if(otherNoveltyAuthor(row))heldAssets.add(row.assetId);
+          return !heldAssets.has(row.assetId);
+        });
+      }
       const needsUnnumberedActas=snapshot.actas?.some(row=>row.sinNumero===true)||snapshot.novelties?.some(row=>row.actaSinNumero===true);
       let unnumberedWait=false;
       if(needsUnnumberedActas){

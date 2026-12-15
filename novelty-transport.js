@@ -57,6 +57,13 @@ async function loadPeople(){
 function init(){
   const form=$('#noveltyForm');responsible=$('#novResponsible');
   if(!form||!responsible||$('#novResponsibleSearch'))return;
+  const recorder=$('#novRecorder');
+  function showRecorder(){
+    const user=window.SKAdminAuth?.user?.();
+    recorder.defaultValue=user?.name||user?.username||'';
+  }
+  window.addEventListener('skadmin-permissions',showRecorder);
+  showRecorder();
   input=document.createElement('input');input.id='novResponsibleSearch';input.type='search';input.autocomplete='off';input.placeholder='Buscar por nombre o documento…';
   input.setAttribute('aria-controls','novResponsibleLive');input.setAttribute('aria-expanded','false');responsible.before(input);responsible.hidden=true;
   list=document.createElement('div');list.id='novResponsibleLive';list.hidden=true;input.parentElement.append(list);

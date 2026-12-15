@@ -398,6 +398,21 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 #noveltyEditDialog .editFields,#noveltyEditDialog .editActions{display:grid;gap:.65rem .85rem;grid-template-columns:repeat(2,minmax(0,1fr))}
 #noveltyEditDialog .editFields label:has(textarea){grid-column:1/-1}
 #noveltyEditDialog .editFields label[hidden]{display:none}
+.novRoleField{position:relative;min-width:0}
+.novResponsibleControl{margin-top:6px}
+.novResponsibleControl input{width:100%}
+.novRoleHelp>summary{
+  position:absolute;top:-.35rem;right:0;display:grid;place-items:center;
+  width:2rem;height:1.75rem;border-radius:50%;list-style:none;cursor:pointer
+}
+.novRoleHelp>summary::-webkit-details-marker{display:none}
+.novRoleHelp>summary::before{
+  width:1.25rem;height:1.25rem;
+  background:linear-gradient(145deg,#657078,#a3acb3 38%,#707a82 68%,#56616b)
+}
+.novRoleHelp[open]>summary,.novRoleHelp>summary:hover{background:#edf0f2}
+.novRoleHelp p{margin:.3rem 0 0;color:#364c5c;font-size:.9rem;line-height:1.4}
+@media(forced-colors:active){.novRoleHelp>summary::before{background:ButtonText}}
 #noveltyEditDialog .editActions{margin-top:.8rem}
 @media(max-width:720px){#noveltyEditDialog .editFields{grid-template-columns:minmax(0,1fr)}}
 /* Las etiquetas conservan su énfasis. Los valores, incluso los de solo lectura, tienen peso normal. */
@@ -410,6 +425,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 #assetNoveltyQuery .novNote[open] .novNoteExcerpt{display:none}
 #assetNoveltyQuery .novNote:not([open]) .novNoteLess,#assetNoveltyQuery .novNote[open] .novNoteMore{display:none}
 @media(min-width:721px){
+  .novResponsibleControl{margin-top:.13rem}
   #novelties>.sectionHead{margin-block:.35rem}
   #novelties>.sectionHead :is(h2,h3){margin-block:.2rem}
   #novelties #noveltyList{padding:.4rem;gap:.2rem;margin-top:.25rem}
@@ -497,11 +513,8 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 #changeAdminAsset {width:auto;min-height:2rem;padding:.22rem .6rem;border:1px solid #7798ad;background:white;color:#173d59}
 @media(min-width:1000px){
   .assetPickerRows .assetListHeader,.assetPickerRows .assetListFields {
-    display:grid;grid-template-columns:1fr 1.05fr .95fr .65fr .56fr .56fr .95fr .86fr .92fr 1.35fr 1fr;
+    display:grid;grid-template-columns:.56fr 1fr 1.05fr .95fr .65fr .56fr .95fr .86fr .92fr 1.35fr 1fr;
     gap:.48rem;align-items:start;
-  }
-  #assetPicker :is(.assetListHeader,.assetListFields) {
-    grid-template-columns:.56fr 1fr 1.05fr .95fr .65fr .56fr .95fr .86fr .92fr 1.35fr 1fr;
   }
   .assetPickerRows .assetListHeader {
     position:sticky;top:0;z-index:1;padding:.38rem .55rem;background:#e3eff7;color:#173d59;font-size:.76rem;font-weight:650;

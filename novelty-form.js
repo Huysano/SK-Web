@@ -242,7 +242,7 @@ function installAssetPicker(){
  classOptions.id='novClassOptions';classOptions.hidden=true;classes.hidden=true;
  classField.append('CLASE',classSearch,classes,classOptions);classes.id='novAssetClass';classes.add(new Option('Todas las clases',''));assetField.before(classField);
  const input=document.createElement('input'),results=document.createElement('div'),status=document.createElement('small');
- input.id='novAssetSearch';input.type='search';input.autocomplete='off';input.placeholder='Clase, modelo, fabricante, número, marca, serial o fecha…';input.setAttribute('role','combobox');input.setAttribute('aria-expanded','false');input.setAttribute('aria-controls','novAssetSearchResults');
+ input.id='novAssetSearch';input.type='search';input.autocomplete='off';input.placeholder='Clase, modelo, fabricante, marca, n.º de marca, serial o fecha…';input.setAttribute('role','combobox');input.setAttribute('aria-expanded','false');input.setAttribute('aria-controls','novAssetSearchResults');
  results.id='novAssetSearchResults';results.hidden=true;status.id='novAssetSearchStatus';status.setAttribute('role','status');input.setAttribute('aria-describedby',status.id);
  select.hidden=true;select.required=false;assetField.insertBefore(input,select);results.className='assetAdminList assetPickerRows novPickerField';
  const filters=document.createElement('div');filters.className='assetPickerFilters novPickerField';filters.append(classField,assetField);
