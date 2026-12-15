@@ -24,6 +24,24 @@
   const assigned=asset.asignadaId?{id:asset.asignadaId,name:person?.nombre||asset.nombreResponsable||'',document:person?.documento||asset.documentoResponsable||'',area:asset.areaAsignada||person?.area||'',cargo:person?.cargo||''}:null;
   return {asset,events,assigned,latest:events.find(entry=>entry.raw.id===asset.currentNoveltyId)||events.find(entry=>!entry.reversed&&!entry.raw.historyOnly)};
  }
+ function latestNovelty({asset,events}){
+  const date=String(asset.fechaNovedad||'').trim(),time=String(asset.horaNovedad||'').trim().slice(0,5);
+  const title=String(asset.descripcionNovedad||'').trim();
+  const rejected=value=>value==='rejected'||value==='conflict';
+  const valid=({reversed,raw})=>!reversed&&!raw.deleted&&!raw.reversalOf&&raw.movementType!=='REVERSIÓN'&&
+   !raw.syncRejected&&!raw.syncError&&!rejected(raw.status)&&!rejected(raw.syncState);
+  const knownTime=entry=>entry.kind==='novelty'&&entry.raw.fechaNovedad&&!entry.raw.horaNovedad&&!entry.raw.occurredAt?'':entry.time;
+  const linked=asset.currentNoveltyId?events.find(entry=>entry.raw.id===asset.currentNoveltyId):
+   events.find(entry=>date&&entry.date===date&&entry.time===time&&entry.title===title);
+  // Una ficha compactada puede conservar la novedad aun cuando su registro ya está en el archivo.
+  const stored=(date||title||linked)&&(!linked||valid(linked))?{
+   date:date||linked?.date||'',time:linked?knownTime(linked):time,title:title||linked?.title||'Novedad'
+  }:null;
+  const recent=events.find(entry=>valid(entry)&&!entry.raw.historyOnly);
+  if(stored&&(!recent||stored.date+' '+stored.time>=recent.date+' '+recent.time))return stored;
+  const latest=recent||events.find(valid);
+  return latest?{date:latest.date,time:knownTime(latest),title:latest.title}:null;
+ }
  function historyButton(host,asset){window.SKHistoryClient?.attach?.(host,{warehouse:'plaza',series:['novelties','blendingIncomes','blendingDeliveries'],assetId:asset.id,title:'Historial del activo'});}
  function registeredByLines(entry,documentPrefix=''){
   if(entry.kind==='novelty'){
@@ -223,7 +241,7 @@
   const task=button.dataset.noveltyAction==='edit'?window.SKNoveltyEdit.open(button.dataset.noveltyId):changeNovelty(button.dataset.noveltyId,button.dataset.noveltyAction);
   task.catch(error=>alert(error.message)).finally(()=>button.disabled=false);
  });
- window.SKAssetHistoryUI={read,project,show,select,renderList,showSaved,changeNovelty,registeredByLines};
+ window.SKAssetHistoryUI={read,project,latestNovelty,show,select,renderList,showSaved,changeNovelty,registeredByLines};
  window.addEventListener('load',()=>{
   const style=document.createElement('style');style.textContent='.assetHistory{margin:0 0 20px;padding:16px;border:1px solid #ccd8e0;border-radius:12px;background:#f8fafc}.assetHistory[hidden]{display:none}.assetHistory h3{margin:0 0 8px}.assetHistoryEntry{padding:12px 0;border-bottom:1px solid #dce4ea;overflow-wrap:anywhere}.assetHistoryEntry>b,.assetHistoryEntry>small{display:block;margin-bottom:5px}.assetHistoryEntry>small{line-height:1.45;color:#3c4b59}.assetHistoryEntry.isReversed{border-left:3px solid #ab6a21;padding-left:10px}.assetHistoryResult{padding:10px 0;border-bottom:1px solid #dce4ea}.assetHistoryResult button,.assetHistory .historyMore{margin-top:10px;width:auto}.assetHistoryEntry strong{font-weight:600}.noveltyActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.noveltyActions button{width:auto;font-size:.85rem;padding:8px 12px}';document.head.append(style);
   document.querySelector('#assetForm')?.addEventListener('reset',()=>{versions.set('asset',(versions.get('asset')||0)+1);show('asset',null,[]);});

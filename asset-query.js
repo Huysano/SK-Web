@@ -19,8 +19,13 @@
   changedNumberId=updated.id;
  }
  // Anchos de Excel (caracteres) y del PDF horizontal (puntos).
- const widths={label:[22,73],model:[18,64],manufacturer:[20,67],mark:[12,47],markNumber:[13,43],number:[13,43],
-  serial:[19,76],mine:[20,73],location:[30,95],state:[22,77],arrival:[17,70],acta:[45,54]};
+ const widths={label:[22,55],model:[18,49],manufacturer:[20,66],mark:[12,44],markNumber:[13,35],number:[13,36],
+  serial:[19,58],mine:[20,53],location:[30,63],state:[22,64],arrival:[17,65],acta:[45,42],
+  noveltyStamp:[25,65],noveltyTitle:[38,86]};
+ const noveltyColumns=[
+  {key:'noveltyStamp',title:'Fecha y hora',fullTitle:'Fecha y hora de última novedad'},
+  {key:'noveltyTitle',title:'Novedad',fullTitle:'Última novedad'}
+ ];
  let shownColumns=[];
  const manualWidths=new Map();
  const minColumnWidth=48;
@@ -120,7 +125,7 @@
      <div id="assetQueryPriorities" role="group" aria-label="Prioridad de los criterios"></div>
     </div>
     <div id="assetQueryList" class="assetPickerRows" role="region" aria-label="Activos encontrados" tabindex="0">
-     <table><thead><tr class="assetListHeader"></tr></thead><tbody></tbody></table>
+     <table><thead></thead><tbody></tbody></table>
     </div>
    </div><div id="assetQueryDetail" hidden></div>`;
   main.append(section);
@@ -198,8 +203,8 @@
   if(!visible.length||!window.SKAdminAuth?.canView?.('assetQuery'))return;
   const name=find('assetQueryClass').value||'Todas las clases';
   const filename='Activos - '+name.replace(/[\\/:*?"<>|]/g,'-');
-  const headers=shownColumns.map(col=>col.title);
-  const values=visible.map(row=>shownColumns.map(col=>clean(row.values[col.key])));
+  const headers=shownColumns.map(col=>col.fullTitle||col.title);
+  const values=visible.map(row=>shownColumns.map(col=>clean(row.values[col.key])||(col.key==='noveltyTitle'?'Sin novedades':'')));
   if(format==='xlsx'){
    window.SKDownloadTableExcel([headers,...values],filename+'.xlsx',false,'Activos',shownColumns.map(col=>widths[col.key][0]));
    return;
@@ -225,6 +230,7 @@
   const singleMark=!!text(a.nuevaMarca)&&text(a.nuevaMarca).toLowerCase()!=='no aplica'&&!/^(yt(?:\b|\d)|columnas?\b)/i.test(text(a.clase));
   const previousMark=[a.marcaPrevia,canonical.marcaActual].find(value=>text(value)&&text(value).toLowerCase()!=='no aplica'&&text(value).toLowerCase()!==text(a.nuevaMarca).toLowerCase());
   const lost=window.SKAssetHistory.isLost(a),retired=window.SKAssetHistory.isRetiredState(a.estado);
+  const latest=projection.noveltySummary===undefined?{date:a.fechaNovedad,time:a.horaNovedad,title:a.descripcionNovedad}:projection.noveltySummary;
   const state=lost?lockIcon+esc(window.SKAssetOwnership.pickerValues(a).state):'Estado · '+esc(clean(a.estado)||'Sin registrar');
   host.innerHTML=`<article class="assetQueryCard${lost?' isLost':''}" aria-labelledby="assetQueryTitle">
    <button type="button" data-back-to-assets>Cambiar activo</button>
@@ -242,8 +248,8 @@
    ].join(''))}
    ${group('Última novedad / estado actual',[
     field('Traslado permanente',projection.transferLabel),field('Ubicación',a.ubicacion,true),field('Estado',a.estado),field('Disponible para operación',a.disponibleEntrega),
-    field('Fecha de novedad',date(a.fechaNovedad)),field('Hora de novedad',a.horaNovedad),
-    field('Descripción de la novedad',a.descripcionNovedad,true),
+    field('Fecha de novedad',date(latest?.date)),field('Hora de novedad',latest?.time),
+    field('Descripción de la novedad',latest?.title,true),
     field('Responsable',a.nombreResponsable),field('Documento responsable',a.documentoResponsable),
     field('Bodeguero/a',a.nombreBodeguero),field('Documento bodeguero/a',a.documentoBodeguero)
    ].join(''))}
@@ -261,7 +267,7 @@
   production?.addEventListener('toggle',()=>{
     if(production.open)window.SKProductionMovements?.forAsset(production.querySelector('div'),a.id);
   });
-  void showHistory(host.querySelector('#assetQueryHistory'),a,projection.events);
+  void showHistory(host.querySelector('#assetQueryHistory'),projection);
  }
 
  async function readActas(ids,{historical=false}={}){
@@ -277,7 +283,8 @@
   return result;
  }
 
- async function showHistory(host,asset,events){
+ async function showHistory(host,{asset,events,noveltySummary}){
+  if(!host)return;
   const ids=events.map(entry=>entry.raw.actaId).filter(Boolean);
   let documents=[];
   if(ids.length){
@@ -288,6 +295,13 @@
    if(!host.isConnected)return;
   }
   window.SKAssetHistoryUI.show(host,asset,events,documents);
+  if(!events.length&&noveltySummary){
+   const historyButton=host.querySelector('[data-sk-history]');
+   const stamp=[date(noveltySummary.date),noveltySummary.time].filter(Boolean).join(' · ');
+   host.innerHTML='<h3>Última novedad del activo</h3><article class="assetHistoryEntry"><b>'+esc(noveltySummary.title)+'</b><small>'+esc(stamp)+'</small></article>';
+   if(window.SKHistoryClient?.state?.()&&!navigator.onLine)host.insertAdjacentHTML('beforeend','<p class="hint">El historial completo está disponible con conexión.</p>');
+   if(historyButton)host.append(historyButton);
+  }
  }
 
  function retirementSource({asset,events}){
@@ -322,11 +336,16 @@
     const {clase,label}=classModel(asset);
     const values=window.SKAssetOwnership.pickerValues(asset);
     values.location=[clean(values.location),transferLabel].filter(Boolean).join(' · ');
+    const latest=window.SKAssetHistoryUI.latestNovelty(projection);
+    projection.noveltySummary=latest;
+    values.noveltyTitle=latest?.title||'';
+    values.noveltyStamp=latest?[date(latest.date),latest.time].filter(Boolean).join(' '):'';
+    const noveltySortStamp=latest?.date?[latest.date,latest.time].filter(Boolean).join(' '):'';
     const external=!window.SKAssetOwnership.isSK(asset);
     const searchText=[window.SKAssetOwnership.searchablePickerText({...values,serial:window.SKAssetRules.searchSerial(asset.serial)}),origin,label,external?'externo externa externos externas transitorio':''].join(' ');
     const searchIndex=window.SKAssetSearch.indexText(asset,searchText,{ignoreClassNumber:true});
     values.acta='';
-    return {asset,clase:clase||'Sin clase',values,searchIndex,projection};
+    return {asset,clase:clase||'Sin clase',values,searchIndex,projection,noveltySortStamp};
   }
 
  function updateClasses(){
@@ -378,10 +397,10 @@
  }
 
  function drawSort(criteria,head){
-  const titles=new Map(shownColumns.map(col=>[col.key,col.title]));
+  const titles=new Map(shownColumns.map(col=>[col.key,col.fullTitle||col.title]));
   const add=find('assetQueryAddOrder');
   const available=shownColumns.filter(col=>!criteria.some(entry=>entry.key===col.key));
-  add.replaceChildren(new Option('Agregar criterio de orden…',''),...available.map(col=>new Option(col.title,col.key)));
+  add.replaceChildren(new Option('Agregar criterio de orden…',''),...available.map(col=>new Option(col.fullTitle||col.title,col.key)));
   add.disabled=!available.length;
   const button=(key,action,label,content)=>`<button type="button" data-sort-key="${key}" data-sort-action="${action}" title="${label}" aria-label="${label}">${content}</button>`;
   const toggleHint=entry=>titles.get(entry.key)+'. Cambiar a '+(entry.dir===1?'descendente':'ascendente');
@@ -393,14 +412,23 @@
     (index+1<criteria.length?button(key,'later','Bajar prioridad de '+name,'→'):'')+
     button(key,'remove','Quitar '+name+' del orden','×')+'</span>';
   }).join('');
-  head.innerHTML=shownColumns.map(({key,title})=>{
+  function header({key,title,fullTitle},rowspan=''){
    const index=criteria.findIndex(entry=>entry.key===key),entry=criteria[index];
    const aria=index===0?' aria-sort="'+(entry.dir===1?'ascending':'descending')+'"':'';
    const mark=entry?(entry.dir===1?'↑':'↓')+'<sup>'+(index+1)+'</sup>':'↕';
-   const hint=entry?'Prioridad '+(index+1)+'. '+toggleHint(entry):'Ordenar por '+title+' en orden ascendente';
+   const hint=entry?'Prioridad '+(index+1)+'. '+toggleHint(entry):'Ordenar por '+(fullTitle||title)+' en orden ascendente';
    const grip='<span class="assetColumnGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="assetQueryList" aria-label="Ancho de '+title+'" aria-valuemin="'+minColumnWidth+'" data-width-key="'+key+'" title="Arrastra o usa las flechas para ajustar el ancho"></span>';
-   return '<th scope="col"'+aria+'>'+button(key,'toggle',hint,title+' <span aria-hidden="true">'+mark+'</span>')+grip+'</th>';
-  }).join('');
+   return '<th scope="col"'+rowspan+aria+'>'+button(key,'toggle',hint,title+' <span aria-hidden="true">'+mark+'</span>')+grip+'</th>';
+  }
+  const assetHeaders=shownColumns.slice(0,-noveltyColumns.length).map(col=>header(col,' rowspan="2"')).join('');
+  head.innerHTML='<tr>'+assetHeaders+'<th class="assetQueryNoveltyGroup" scope="colgroup" colspan="2">Última novedad</th></tr>'+
+   '<tr>'+noveltyColumns.map(col=>header(col)).join('')+'</tr>';
+ }
+
+ function sortValue(row,key){
+  if(key==='noveltyStamp')return row.noveltySortStamp;
+  if(key==='arrival')return window.SKDateCalendar.isoDate(row.values.arrival);
+  return row.values[key];
  }
 
  function draw({reorder=false}={}){
@@ -411,20 +439,20 @@
   const nodes=reorder?new Map(visible.map((row,index)=>[row,body.children[index]])):null;
   shownColumns=Object.entries(window.SKAssetOwnership.assetColumns).map(([key,title])=>({key,title}));
   if(filtered.some(row=>window.SKAssetHistory.isRetiredState(row.values.state)))shownColumns.push({key:'acta',title:'Enlace'});
+  shownColumns.push(...noveltyColumns);
   applyColumnWidths(table);
   const criteria=visibleCriteria();
   visible=criteria.length?filtered.slice():filtered;
   if(criteria.length)visible.sort((left,right)=>{
    for(const {key,dir} of criteria){
-    const a=key==='arrival'?window.SKDateCalendar.isoDate(left.values.arrival):left.values[key];
-    const b=key==='arrival'?window.SKDateCalendar.isoDate(right.values.arrival):right.values[key];
+    const a=sortValue(left,key),b=sortValue(right,key);
     if(Boolean(a)!==Boolean(b))return a?-1:1;
     const difference=collator.compare(a||'',b||'');
     if(difference)return dir*difference;
    }
    return 0;
   });
-  drawSort(criteria,table.tHead.rows[0]);
+  drawSort(criteria,table.tHead);
   if(reorder){
    const fragment=document.createDocumentFragment();
    for(const row of visible)fragment.append(nodes.get(row));
@@ -444,6 +472,12 @@
    const retired=window.SKAssetHistory.isRetiredState(values.state);
    const detail=[appearance.note,query.extra(asset,window.SKAssetOwnership.searchablePickerText(values))].filter(Boolean).join(' · ');
    const cells=shownColumns.map(col=>{
+    if(col.key==='noveltyStamp')return '<td class="assetQueryNoveltyDate">'+highlight(values.noveltyStamp||'—')+'</td>';
+    if(col.key==='noveltyTitle'){
+     const stamp=values.noveltyStamp?highlight(values.noveltyStamp)+' · ':'';
+     const summary=values.noveltyTitle?'<span class="assetQueryMobileStamp">Última novedad · '+stamp+'</span>':'';
+     return '<td class="assetQueryNoveltyTitle">'+summary+highlight(values.noveltyTitle||'Sin novedades')+'</td>';
+    }
     const fieldValue=clean(values[col.key])||'—';
     let value=col.key==='number'?esc(fieldValue):highlight(fieldValue);
     if(col.key==='label')value=link;

@@ -309,7 +309,8 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 .assetSortEntry button,#assetQueryList th button {background:transparent;border:0;color:#173d59;font:inherit;cursor:pointer}
 .assetSortEntry button {padding:.25rem .4rem;min-height:2rem;font-size:.88rem}
 #assetQueryList :is(table,thead,tbody) {display:block;width:100%;border-spacing:0}
-#assetQueryList thead {position:sticky;top:0;z-index:1}
+#assetQueryList thead,#assetQueryList .assetQueryNoveltyDate {display:none}
+#assetQueryList .assetQueryNoveltyTitle {grid-column:1/-1;overflow-wrap:anywhere}
 #assetQueryList :is(th,td) {min-width:0;padding:0;text-align:left}
 #assetQueryList th button {display:block;width:100%;padding:0;min-height:0;overflow-wrap:anywhere;text-align:left;text-transform:none;letter-spacing:normal}
 #assetQueryList th button span {color:#466c83}
@@ -533,7 +534,13 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
   #assetQueryList :is(thead,tbody,.assetListHeader,.assetListFields) {
     display:grid;width:auto;grid-column:1/-1;grid-template-columns:subgrid;gap:0;padding:0
   }
-  #assetQueryList .assetListHeader {position:static}
+  #assetQueryList thead {position:sticky;top:0;z-index:1;align-items:stretch;background:#e3eff7;color:#173d59;font-size:.76rem;font-weight:650}
+  #assetQueryList thead tr {display:contents}
+  #assetQueryList th[rowspan] {grid-row:span 2;align-content:center}
+  #assetQueryList .assetQueryNoveltyGroup {grid-column:span 2;text-align:center;border-bottom:1px solid #b6ccda}
+  #assetQueryList .assetQueryNoveltyDate {display:block}
+  #assetQueryList .assetQueryNoveltyTitle {grid-column:auto}
+  #assetQueryList .assetQueryMobileStamp {display:none}
   #assetQueryList .assetListFields {align-items:center}
   #assetQueryList :is(th,td) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.2rem .55rem}
   #assetQueryList th {position:relative;padding:.34rem .85rem .34rem .55rem}

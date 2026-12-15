@@ -78,6 +78,32 @@ test('la ficha materializada conserva su estado aunque el historial reciente sea
  const projected=c.window.SKAssetHistoryUI.project(asset,{personal:[{id:'person',nombre:'Persona vigente'}],blendingIncomes:[{id:'old',assetId:'a',createdAt:'2020-01-01T12:00:00Z',receivedState:'Operativo/a'}]});
  assert.deepEqual(clone(projected.asset),asset);assert.equal(projected.assigned.name,'Persona vigente');assert.equal(projected.events.length,1);
 });
+test('última novedad combina la ficha compactada con eventos vigentes por fecha efectiva',()=>{
+ const c=client(()=>{throw new Error('La lista debe funcionar sin conexión')});c.navigator.onLine=false;
+ c.ctx.document.addEventListener=()=>{};c.window.SKAssetHistory=require('../asset-history.js');
+ c.api.applyState({version:1,epoch:1,compactedAt:at,cutoffAt:'2026-12-06T12:00:00.000Z'});
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../asset-history-ui.js'),'utf8'),c.ctx);
+ const ui=c.window.SKAssetHistoryUI;
+ const latest=(asset,data={})=>clone(ui.latestNovelty(ui.project({id:'a',...asset},data)));
+ const ficha={currentNoveltyId:'archived',fechaNovedad:'2026-12-12',horaNovedad:'08:30',descripcionNovedad:'Revista'};
+ const old={id:'old',assetId:'a',descripcion:'Anterior',fechaNovedad:'2026-12-10',horaNovedad:'08:00',updatedAt:'2026-12-15T19:00:00Z'};
+ const pending={...old,id:'pending',descripcion:'Visita',fechaNovedad:'2026-12-13',syncState:'pending'};
+ const summary={date:'2026-12-12',time:'08:30',title:'Revista'};
+ assert.deepEqual(latest(ficha,{novelties:[old]}),summary);
+ assert.deepEqual(latest(ficha,{novelties:[{...pending,historyOnly:true}]}),summary);
+ assert.deepEqual(latest(ficha,{novelties:[old,pending]}),{date:'2026-12-13',time:'08:00',title:'Visita'});
+ for(const flags of [{reversed:true},{deleted:true},{syncRejected:true},{status:'rejected'},{syncState:'conflict'}]){
+  assert.deepEqual(latest(ficha,{novelties:[{...pending,...flags}]}),summary);
+ }
+ const income={id:'in',assetId:'a',createdAt:'2026-12-15T03:45:00Z'};
+ assert.deepEqual(latest(ficha,{blendingIncomes:[income]}),{date:'2026-12-14',time:'22:45',title:'Ingreso a bodega'});
+ assert.deepEqual(latest(ficha,{blendingIncomes:[{...income,reversalOf:'original'}]}),summary);
+ assert.deepEqual(latest({descripcionNovedad:'Revisión sin fecha'}),{date:'',time:'',title:'Revisión sin fecha'});
+ assert.deepEqual(latest({descripcionNovedad:'Revisión sin fecha'},{novelties:[pending]}),{date:'2026-12-13',time:'08:00',title:'Visita'});
+ assert.deepEqual(latest({},{novelties:[{...old,horaNovedad:''}]}),{date:'2026-12-10',time:'',title:'Anterior'});
+ assert.deepEqual(latest({},{novelties:[{...old,historyOnly:true}]}),{date:'2026-12-10',time:'08:00',title:'Anterior'});
+ assert.equal(latest({},{}),null);assert.equal(c.calls.length,0);
+});
 test('con servidor anterior Producción conserva la consulta completa en memoria y avisa de la actualización',async()=>{
  const records=Array.from({length:231},(_,i)=>({id:'legacy-'+i,date:'2026-12-13',timestamp:at,type:i%2?'Ingreso':'Consumo',item:'Repuesto',quantity:1}));
  const c=client((query,n,action)=>{

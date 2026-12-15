@@ -89,23 +89,27 @@ test('Registros y Novedades muestran el consecutivo primero, sin usarlo ni resal
 
 test('Consultas muestra el consecutivo primero y distingue números de marca y clase',()=>{
  const body={},nodes=new Map();
- const document={getElementById(id){
+ const document={addEventListener(){},getElementById(id){
   if(!nodes.has(id))nodes.set(id,{value:'',replaceChildren(){}});
   return nodes.get(id);
  }};
- document.getElementById('assetQueryList').querySelector=()=>({tBodies:[body],tHead:{rows:[{}]},style:{setProperty(){}}});
+ const table={tBodies:[body],tHead:{},style:{setProperty(){}}};
+ document.getElementById('assetQueryList').querySelector=()=>table;
  const window={addEventListener(){},SKAssetHistory:require('../asset-history.js')};
  const ctx=vm.createContext({window,document,Option:class{}});
- for(const file of ['asset-record-rules.js','asset-field-compat.js','asset-search.js','asset-list-order.js'])vm.runInContext(read(file),ctx);
+ for(const file of ['asset-record-rules.js','asset-field-compat.js','asset-search.js','asset-list-order.js','asset-history-ui.js'])vm.runInContext(read(file),ctx);
  vm.runInContext(read('asset-query.js').replace(/ mount\(\);\n\}\)\(\);/,' window.drawFixture=fixtures=>{rows=fixtures.map(asset=>describe({asset,events:[]}));draw()};\n})();'),ctx);
  const fixtures=[
   {id:'class-only',clase:'YT',modelo:'28',numeroClase:'5A',numeroYT:'7B',orden:'9C',numeroMarcaActual:'4',marcaActual:'IV',serial:'25051234',mina:'Sandra K'},
-  {id:'physical',clase:'YT',modelo:'29',numeroClase:'5A',marcaActual:'VIII',numeroMarcaActual:'5A',serial:'24680000',mina:'Sandra K'}
+  {id:'physical',clase:'YT',modelo:'29',numeroClase:'5A',marcaActual:'VIII',numeroMarcaActual:'5A',serial:'24680000',mina:'Sandra K',descripcionNovedad:'Revista',fechaNovedad:'2026-12-14',horaNovedad:'13:50'}
  ];
- for(const [term,expected] of [['5A','physical'],['25051234','class-only'],['IV','class-only'],['7B',''],['9C','']]){
+ for(const [term,expected] of [['5A','physical'],['25051234','class-only'],['IV','class-only'],['7B',''],['9C',''],['Revista','physical']]){
   document.getElementById('assetQuerySearch').value=term;
   window.drawFixture(fixtures);
   assert.deepEqual([...body.innerHTML.matchAll(/data-query-asset-id="([^"]+)"/g)].map(m=>m[1]),expected?[expected]:[]);
   if(expected)assert.match(body.innerHTML,/<td class="assetListField"><span class="assetListCaption">N.º de clase<\/span><span class="assetListValue">5A<\/span>/);
+  if(expected==='physical')assert.match(body.innerHTML,/14\/12\/2026 13:50/);
+  if(expected==='class-only')assert.match(body.innerHTML,/Sin novedades/);
  }
+ assert.match(table.tHead.innerHTML,/<th[^>]+scope="colgroup"[^>]+colspan="2"[^>]*>Última novedad<\/th>/);
 });
