@@ -128,10 +128,18 @@ function mount(){
   </div>
   <div class="warehouseInventoryActions">
    <button type="button" id="warehouseInventoryRefresh">Actualizar saldos</button>
-   <button type="button" id="warehouseInventoryClear">Limpiar conteo</button>
+   <div class="warehouseInventoryClearGroup">
+    <button type="button" id="warehouseInventoryClear">Limpiar conteo</button>
+    <button type="button" id="warehouseInventoryClearInfo" aria-label="Información sobre Limpiar conteo" aria-haspopup="dialog" aria-controls="warehouseInventoryClearInfoDialog"><span aria-hidden="true">ⓘ</span></button>
+   </div>
    <button type="button" id="warehouseInventoryHistory">Historial</button>
    <button type="button" id="warehouseInventoryBack" hidden>Volver al conteo</button>
   </div>
+  <dialog id="warehouseInventoryClearInfoDialog" aria-labelledby="warehouseInventoryClearTitle" aria-describedby="warehouseInventoryClearText">
+   <h3 id="warehouseInventoryClearTitle">¿Qué hace «Limpiar conteo»?</h3>
+   <p id="warehouseInventoryClearText">Si confirmas, se borran las cantidades y diferencias que ingresaste en el conteo actual de <strong id="warehouseInventoryClearName"></strong> en este equipo, incluso las que estén ocultas por un filtro. Los saldos del sistema y los inventarios ya guardados se conservan.</p>
+   <button type="button" autofocus>Entendido</button>
+  </dialog>
   <p id="warehouseInventoryStamp" class="warehouseInventoryStamp"></p>
   <label id="warehouseInventoryHistoryLabel" hidden>Inventario guardado<select id="warehouseInventoryHistorySelect"><option value="">Selecciona un inventario</option></select></label>
   <p id="warehouseInventorySummary" role="status"></p>
@@ -145,6 +153,13 @@ function mount(){
  $('#warehouseInventoryMode').onchange=()=>{if(draft){draft.mode=$('#warehouseInventoryMode').value;try{store(draft)}catch(error){message(error.message)}}renderRows()};
  $('#warehouseInventoryRefresh').onclick=()=>loadSnapshot(true);
  $('#warehouseInventoryClear').onclick=clear;
+ const clearInfo=$('#warehouseInventoryClearInfo'),clearDialog=$('#warehouseInventoryClearInfoDialog');
+ clearInfo.onclick=()=>{
+  $('#warehouseInventoryClearName').textContent=warehouses[warehouse].name;
+  clearDialog.showModal();
+ };
+ clearDialog.querySelector('button').onclick=()=>clearDialog.close();
+ clearDialog.addEventListener('close',()=>clearInfo.focus());
  $('#warehouseInventorySave').onclick=save;
  $('#warehouseInventoryHistory').onclick=()=>loadHistory();
  $('#warehouseInventoryHistorySelect').onchange=()=>loadHistory($('#warehouseInventoryHistorySelect').value);

@@ -32,6 +32,18 @@
 #warehouseInventory input,#warehouseInventory select{min-width:0;width:100%;box-sizing:border-box;background:#edf4f8;border:1px solid #899fac;color:#173d59;padding:10px;border-radius:8px;font:inherit}
 #warehouseInventory .warehouseInventoryActions{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
 #warehouseInventory .warehouseInventoryActions button{flex:1 1 150px;min-height:44px;padding:10px 16px;font-weight:600;background:#edf4f8;color:#173d59;border:1px solid #aebfcb}
+#warehouseInventory .warehouseInventoryClearGroup{display:grid;grid-template-columns:minmax(0,1fr) 44px;flex:1 1 150px}
+#warehouseInventory #warehouseInventoryClear{padding-inline:6px;border-radius:9px 0 0 9px}
+#warehouseInventory #warehouseInventoryClearInfo{padding:0;border-left:0;border-radius:0 9px 9px 0;font-size:1.35rem;line-height:1}
+#warehouseInventoryClearInfoDialog{
+ width:min(25rem,calc(100% - 2rem));padding:20px;border:1px solid #aebfcb;border-radius:12px;
+ background:#fff;color:#173d59;box-shadow:0 8px 24px #10283a40;
+}
+#warehouseInventoryClearInfoDialog::backdrop{background:#10283a99}
+#warehouseInventoryClearInfoDialog h3{margin:0;font-size:1.1rem}
+#warehouseInventoryClearInfoDialog p{margin:.7rem 0 1rem;line-height:1.45}
+#warehouseInventoryClearInfoDialog button{display:block;margin-left:auto;min-height:44px;background:#173d59;color:#fff}
+@media(max-width:800px){#warehouseInventory .warehouseInventoryClearGroup{flex-basis:130px}}
 #warehouseInventory #warehouseInventorySave{flex:0 1 320px;background:#205973;color:#fff;border-color:#93d7ec}
 #warehouseInventory .warehouseInventoryTable{overflow:auto;max-height:65vh;border:1px solid #aebfcb;border-radius:10px;background:#fff}
 #warehouseInventory table{width:100%;min-width:620px;border-collapse:collapse;color:#173d59;font-variant-numeric:tabular-nums}
