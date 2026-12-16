@@ -1,7 +1,13 @@
 // Inventarios de bodega
 (()=>{
 'use strict';
-const warehouses={plaza:'Plaza Blending',production:'Producción',desmin:'DESMIN',obras:'Obras Civiles',selectivos:'Selectivos'};
+const warehouses={
+ plaza:{name:'Plaza Blending',logo:'plaza/icon-volqueta.svg'},
+ production:{name:'Producción',logo:'produccion/produccion-perforadora-512.png'},
+ desmin:{name:'DESMIN',logo:'desmin/icon-192.png?v=20261212-114858'},
+ obras:{name:'Obras Civiles',logo:'obras-civiles/icon-192.png?v=20261212-101602'},
+ selectivos:{name:'Selectivos',logo:'selectivos/icon-192.png?v=20261212-182716'}
+};
 const protocol='warehouse-inventory-v1';
 const esc=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const norm=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('es');
@@ -58,12 +64,64 @@ function restore(username,target){
 function message(text){$('#warehouseInventoryStatus').textContent=text||''}
 function hasValues(value=draft){return value&&Object.values(value.values).some(input=>input.bad||String(input.raw).trim()!=='')}
 function current(version,username,target){return view===version&&owner===username&&warehouse===target&&window.SKAdminAuth?.user?.()?.username===username}
+function showWarehouseOptions(show){
+ const trigger=$('#warehouseInventoryWarehouse'),options=$('#warehouseInventoryOptions');
+ trigger.setAttribute('aria-expanded',String(show));
+ options.hidden=!show;
+ if(show)options.querySelector('[aria-pressed="true"]').focus();
+}
+function renderWarehouse(){
+ const {name,logo}=warehouses[warehouse];
+ $('#warehouseInventoryName').textContent=name;
+ $('#warehouseInventoryWarehouse img').setAttribute('src',logo);
+ for(const button of $('#warehouseInventoryOptions').children){
+  button.setAttribute('aria-pressed',String(button.dataset.warehouse===warehouse));
+ }
+}
+function bindWarehousePicker(){
+ const picker=$('.warehouseInventoryPicker'),trigger=$('#warehouseInventoryWarehouse'),options=$('#warehouseInventoryOptions');
+ trigger.onclick=()=>{if(!busy)showWarehouseOptions(options.hidden)};
+ options.onclick=event=>{
+  const button=event.target.closest('button[data-warehouse]');
+  if(!button||busy)return;
+  trigger.focus();
+  showWarehouseOptions(false);
+  if(button.dataset.warehouse!==warehouse)open({warehouse:button.dataset.warehouse});
+ };
+ picker.addEventListener('keydown',event=>{
+  if(busy)return;
+  if(event.key==='Escape'&&!options.hidden){
+   event.preventDefault();trigger.focus();showWarehouseOptions(false);
+  }else if(['ArrowDown','ArrowUp','Home','End'].includes(event.key)){
+   if(options.hidden){
+    if(event.key==='Home'||event.key==='End')return;
+    event.preventDefault();showWarehouseOptions(true);return;
+   }
+   event.preventDefault();
+   const buttons=Array.from(options.children),index=buttons.indexOf(document.activeElement);
+   const next={Home:0,End:buttons.length-1,ArrowDown:(index+1)%buttons.length,ArrowUp:(index-1+buttons.length)%buttons.length};
+   buttons[next[event.key]].focus();
+  }
+ });
+ const closeOutside=event=>{if(!options.hidden&&!picker.contains(event.target))showWarehouseOptions(false)};
+ document.addEventListener('focusin',closeOutside);
+ document.addEventListener('pointerdown',closeOutside);
+ renderWarehouse();
+}
 function mount(){
  if(section)return;
  section=document.createElement('section');section.id='warehouseInventory';section.className='view';
  section.innerHTML=`<div class="sectionHead"><h2>Inventario de bodega</h2></div>
   <div class="warehouseInventoryToolbar">
-   <label>Bodega<select id="warehouseInventoryWarehouse">${Object.entries(warehouses).map(([id,name])=>`<option value="${id}">${name}</option>`).join('')}</select></label>
+   <div class="warehouseInventoryPicker">
+    <label id="warehouseInventoryLabel" for="warehouseInventoryWarehouse">Bodega</label>
+    <button type="button" id="warehouseInventoryWarehouse" aria-labelledby="warehouseInventoryLabel warehouseInventoryName" aria-controls="warehouseInventoryOptions" aria-expanded="false">
+     <img alt=""><span id="warehouseInventoryName"></span>
+    </button>
+    <div id="warehouseInventoryOptions" role="group" aria-labelledby="warehouseInventoryLabel" hidden>
+     ${Object.entries(warehouses).map(([id,{name,logo}])=>`<button type="button" data-warehouse="${id}"><img src="${logo}" alt=""><span>${name}</span></button>`).join('')}
+    </div>
+   </div>
    <label>Buscar<input id="warehouseInventorySearch" type="search" placeholder="Elemento" autocomplete="off"></label>
    <label>Catálogo<select id="warehouseInventoryCatalog"><option value="">Todos</option><option value="common">Elementos comunes</option><option value="spare">Repuestos YT / Columna</option></select></label>
    <label>Registrar<select id="warehouseInventoryMode"><option value="physical">Cantidad física</option><option value="difference">Diferencia (+ / −)</option></select></label>
@@ -81,7 +139,7 @@ function mount(){
   <div class="warehouseInventoryActions"><button type="button" id="warehouseInventorySave">Guardar inventario</button></div>
   <p id="warehouseInventoryStatus" class="status" role="status" aria-live="polite"></p>`;
  document.querySelector('main').append(section);
- $('#warehouseInventoryWarehouse').onchange=()=>open({warehouse:$('#warehouseInventoryWarehouse').value});
+ bindWarehousePicker();
  $('#warehouseInventorySearch').oninput=renderRows;
  $('#warehouseInventoryCatalog').onchange=renderRows;
  $('#warehouseInventoryMode').onchange=()=>{if(draft){draft.mode=$('#warehouseInventoryMode').value;try{store(draft)}catch(error){message(error.message)}}renderRows()};
@@ -97,7 +155,7 @@ function mount(){
 function controls(){
  if(!section)return;
  const pending=Boolean(draft?.attempt),editable=!busy&&!pending&&!report&&window.SKAdminAuth?.isAdmin?.();
- $('#warehouseInventoryWarehouse').disabled=busy;
+ $('#warehouseInventoryWarehouse').setAttribute('aria-disabled',String(busy));
  $('#warehouseInventoryMode').disabled=!editable;
  $('#warehouseInventoryCatalog').disabled=Boolean(report);
  $('#warehouseInventoryRefresh').disabled=busy||pending||!navigator.onLine;
@@ -138,7 +196,7 @@ function renderRows(){
  summary();
 }
 function render(){
- $('#warehouseInventoryWarehouse').value=warehouse;
+ renderWarehouse();
  $('#warehouseInventoryMode').value=draft?.mode||'physical';
  $('#warehouseInventoryStamp').textContent=report?'Inventario · '+displayDate(report.recordedAt)+' · '+(report.recordedByName||''):
   draft?'Saldos de referencia · '+displayDate(draft.sampledAt)+(draft.attempt?' · Guardado por confirmar':hasValues()?' · Borrador local':''):'';
@@ -162,6 +220,7 @@ function inputCount(event){
 async function open(options={}){
  mount();
  if(busy)return;
+ showWarehouseOptions(false);
  const version=++view;
  try{
   owner=administrator();warehouse=Object.hasOwn(warehouses,options.warehouse)?options.warehouse:warehouse;
