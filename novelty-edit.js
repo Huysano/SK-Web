@@ -12,7 +12,7 @@
   const original=selected||local;
   if(!original||original.deleted||original.reversed||original.reversedAt||original.reversado||original.syncState==='pending')
    throw new Error('Selecciona una novedad vigente y sincronizada.');
-  const [asset,people,currentDocuments]=await Promise.all([read('assets',original.assetId),all('personal'),window.SKActasAdmin.rows('ACTA')]);
+  const [asset,people,currentDocuments]=await Promise.all([assetForOperation(original.assetId),all('personal'),window.SKActasAdmin.rows('ACTA')]);
   const documents=[...new Map([...(window.SKHistoryClient?.documentIndex?.()||[]).filter(row=>!row.deleted&&row.tipo!=='OFICIO'),...currentDocuments].map(row=>[row.id,row])).values()];
   if(!asset||asset.deleted)throw new Error('Este activo ya no está disponible.');
   if(document.getElementById('noveltyEditDialog'))return;
@@ -118,6 +118,7 @@
    if(draft!==lastDraft){operationId=uuid();lastDraft=draft;}
    saving=true;form.inert=true;cancel.disabled=save.disabled=true;feedback.hidden=false;feedback.textContent='Guardando corrección…';
    try{
+    await assetForOperation(asset.id);
     await window.skSyncApi.editNovelty({id,assetId:asset.id,baseRevision:original.updatedAt||original.createdAt||'',operationId,values});
    }catch(error){feedback.textContent=error.message;return;}
    finally{saving=false;form.inert=false;cancel.disabled=save.disabled=false;}

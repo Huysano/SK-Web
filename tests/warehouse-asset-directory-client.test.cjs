@@ -21,9 +21,19 @@ const baseline={catalog};
 const received={id:'income1',kind:'income',itemId:criterion.id,assetId:loss.id,receivedState:'Operativo/a',assetAvailabilityVersion:1,createdAt:'2026-12-14T15:00:00.000Z',quantity:1};
 test('global directory includes retired, outside and inactive classes without operative fallback',()=>{
  const directory=c.assetDirectoryRows(catalog,'');assert.equal(directory.ready,true);assert.equal(directory.rows.length,5);
+ assert.deepEqual(directory.rows.filter(row=>directory.retiredRows.has(row)).map(row=>row[1]).join(','),'RET-99');
  assert.equal(c.assetDirectoryRows({assets:catalog.assets},'').ready,false);
  assert.equal(c.assetDirectoryRows(catalog,'out-10').rows[0][3],'Sin ubicación registrada');
  assert.deepEqual(ids(baseline),['ready']);
+});
+test('warehouse operations require principal access for retired assets and stock excludes them',()=>{
+ const retired={...current,id:'retired',estado:'Operativo/a',ubicacion:'Desechado/a'};
+ c.snapshot={catalog:{...catalog,assets:[retired,current]}};
+ for(const kind of ['income','delivery','loan','transfer_out']){
+  assert.deepEqual(Array.from(c.fixedAssets(criterion,kind),row=>row.id),['ready']);
+  assert.deepEqual(Array.from(c.fixedAssets(criterion,kind,true),row=>row.id),['retired','ready']);
+ }
+ assert.equal(c.balance(criterion),1);
 });
 test('search combines identifiers, mine, location and responsible fields',()=>{
  assert.equal(c.assetDirectoryRows(catalog,'ana ret-99 externa').rows.length,1);

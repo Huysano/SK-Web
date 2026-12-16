@@ -154,19 +154,19 @@
 .plazaAssetQuery td .plazaAssetStatus{font-weight:750;color:#805115}
 .plazaAssetQuery td .plazaAssetRepairDays{font-weight:750;color:#6f4718}
 .plazaAssetQuery tbody tr:last-child td{border-bottom:0}
-.plazaAssetCaption{display:none}
+.plazaAssetQuery .plazaAssetHighlight{display:inline;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
+.plazaAssetQuery tbody tr{cursor:pointer}
+.plazaAssetQuery .retiredPreview,#deliveryAssetSearchMenu .retiredPreview,#mineAssetResults .retiredPreview,[data-income-asset].retiredPreview{background:#e1e4e7;color:#303b44}
+.plazaAssetQuery .isHighlighted,.plazaAssetQuery .isHighlighted.retiredPreview{background:#cedce9;outline:2px solid #45627a;outline-offset:-2px}
+#deliveryAssetSearchMenu .retiredPreview:focus,[data-income-asset].retiredPreview:focus,#mineAssetResults .retiredPreview:focus{outline:2px solid #45627a;outline-offset:-2px}
 @media(min-width:1000px){main:has(#assetQuery.active){max-width:1440px}.plazaAssetQuery table{table-layout:fixed}.plazaAssetQuery th:nth-child(1){width:18%}.plazaAssetQuery th:nth-child(2){width:7%}.plazaAssetQuery th:nth-child(6),.plazaAssetQuery th:nth-child(8){width:16%}}
 @media(max-width:760px){
  .plazaAssetQueryHeading{align-items:stretch}.plazaAssetQueryHeading button{width:100%}
  .plazaAssetFilters{grid-template-columns:minmax(0,1fr)}
- .plazaAssetTableWrap{border:0;overflow:visible}
- .plazaAssetQuery table,.plazaAssetQuery tbody{display:block}
- .plazaAssetQuery thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- .plazaAssetQuery tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:.75rem;border:1px solid #d2dee5;border-radius:9px;background:#fff;overflow:hidden}
- .plazaAssetQuery td{display:block;min-width:0;border:0;padding:.5rem .65rem}
- .plazaAssetQuery td:first-child{grid-column:1/-1;background:#eaf1f6;padding:.7rem}
- .plazaAssetQuery td:nth-child(6),.plazaAssetQuery td:nth-child(8){grid-column:1/-1}
- .plazaAssetCaption{display:block;margin-bottom:.2rem;color:#52687a;font-size:.7rem;font-weight:750}
+ .plazaAssetTableWrap{max-width:100%;overscroll-behavior-x:contain}
+ .plazaAssetQuery table{min-width:63rem}
+ .plazaAssetQuery th,.plazaAssetQuery td{padding:.5rem .65rem}
+
 }
 @media(max-width:540px){
  #stockQuery{padding:.7rem}

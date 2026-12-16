@@ -8,11 +8,11 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  const input={value:'',blur(){}};
  const results={hidden:false,classList:{toggle(){}},replaceChildren(...rows){this.rows=rows},querySelector(){return null}};
  const fields={tipoEquipo:{value:'YT'},assetId:{value:''}};
- const retired={id:'retired',clase:'YT',modelo:'28',marcaAnterior:'19',estado:'Dado/a de baja',ubicacion:'Desechado/a'};
+ const retired={id:'retired',clase:'YT',modelo:'28',numeroClase:'19',estado:'Dado/a de baja',ubicacion:'Desechado/a'};
  const working={id:'working',clase:'YT',modelo:'29',numeroClase:'2',numeroMarcaActual:'50',serial:'00001234',marcaActual:'II',mina:'SK 3.7',estado:'Averiado/a'};
  const external={id:'external',clase:'YT',modelo:'29',numeroClase:'1',mina:'Providencia',serial:'No registra',marcaActual:'...'};
  const state={assets:[external,retired,working,{...retired,id:'deleted',deleted:true}]};
- const c=vm.createContext({window:{},state,fields,machineSearch:input,machineOptions:results,selectedMachineLabel:'',
+ const c=vm.createContext({window:{},session:{user:{role:'admin'}},state,fields,machineSearch:input,machineOptions:results,selectedMachineLabel:'',
   byId:()=>({}),norm:value=>String(value??'').toLowerCase(),
   document:{createElement:tag=>({tag,setAttribute(){}})}});
  for(const file of ['asset-record-rules.js','asset-field-compat.js','asset-search.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
@@ -31,12 +31,17 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
   const hits=search(value);
   assert.equal(hits.length,1);
   assert.deepEqual(cells(hits[0]),['YT28','19','','','Dado/a de baja']);
-  assert.equal(hits[0].disabled,true);
-  assert.equal(hits[0].onclick,undefined);
+  assert.match(hits[0].className,/retiredAsset/);
+  hits[0].onclick();
+  assert.equal(c.selectedMachine(),undefined);
+  assert.equal(results.hidden,false);
  }
  search('50')[0].onclick();
  assert.equal(input.value,'YT29 · 2 · 00001234 · II');
  assert.equal(c.selectedMachine().id,'working');
  working.estado='Dado/a de baja';
  assert.equal(c.selectedMachine(),undefined);
+ c.session.user.principal=true;
+ search('19')[0].onclick();
+ assert.equal(c.selectedMachine().id,'retired');
 });

@@ -160,7 +160,7 @@ function renderPickerRows(box,status,rows,value,selectedClass){
  const hits=matchingEntries(filter?rows.filter(asset=>norm(group(asset))===filter):rows,query,true);
  const heading=hits.length?'<div class="assetListHeader" aria-hidden="true">'+Object.values(assetColumns).map(name=>'<span>'+name+'</span>').join('')+'</div>':'';
  box.innerHTML=heading+hits.map(({asset})=>{
-  const appearance=externalAppearance(asset),retired=window.SKAssetHistory?.isRetiredState(asset.estado);
+  const appearance=externalAppearance(asset),retired=window.SKAssetHistory?.isRetired?.(asset);
   const hint=appearance.hint?` title="${appearance.hint}"`:'';
   return `<button type="button" class="assetRow${appearance.classes}${retired?' assetRowRetired':''}"${hint} data-id="${window.SKAssetSearch.escape(asset.id)}">${listFields(asset,appearance.note,query)}</button>`;
  }).join('');

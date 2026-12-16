@@ -29,14 +29,15 @@ function updateArrivalDate(form,readOnly){
  }
  date.disabled=readOnly||choice.checked;
 }
+let displayedAsset=null;
 function setAssetMode(editing){
- const form=document.querySelector('#assetForm'),readOnly=editing&&!window.SKAdminAuth?.canManageAssets?.();
+ const form=document.querySelector('#assetForm'),readOnly=editing&&(!window.SKAdminAuth?.canManageAssets?.()||Boolean(window.SKAdminAuth.retiredReadOnly?.(displayedAsset)));
  if(form)for(const control of form.elements){
-  if(control.id==='assetSerialInfo')continue;
+  if(control.id==='assetSerialInfo'||control.type==='reset')continue;
   if(readOnly){if(!Object.prototype.hasOwnProperty.call(control.dataset,'assetPermissionDisabled'))control.dataset.assetPermissionDisabled=String(control.disabled);control.disabled=true;}
   else if(Object.prototype.hasOwnProperty.call(control.dataset,'assetPermissionDisabled')){control.disabled=control.dataset.assetPermissionDisabled==='true';delete control.dataset.assetPermissionDisabled;}
  }
- const remove=document.querySelector('#assetDeleteBtn');if(remove){remove.hidden=!editing||!window.SKAdminAuth?.canManageAssets?.();remove.disabled=assetSaving;}
+ const remove=document.querySelector('#assetDeleteBtn');if(remove){remove.hidden=!editing||readOnly;remove.disabled=assetSaving;}
  const saveButton=document.querySelector('#assetSaveBtn');
  if(saveButton){
   saveButton.textContent=readOnly?'SOLO CONSULTA':editing?'Guardar cambios':'Registrar activo';
@@ -238,6 +239,7 @@ function installAssetList(){window.assetLabel=window.SKAssetOwnership.label;wind
 function fillAssignedArea(value){const form=document.querySelector('#assetForm'),control=form?.elements.areaAsignada;if(!control)return;const current=value??control.value,areas=window.SKAssetRules.assignmentAreas(window.SKFormOptions?.values?.('personal.area'));control.replaceChildren(new Option('Seleccionar área…',''),...areas.map(area=>new Option(area,area)));if(current&&!areas.includes(current))control.add(new Option(current,current));control.value=current}
 function resetAssetEditor(event){
  const form=event.currentTarget;
+ displayedAsset=null;
  window.SKAssetOwnership?.showPicker?.();
  // Una lectura iniciada antes de cancelar no debe repoblar la ficha.
  form.dataset.assetLoadToken=String(Number(form.dataset.assetLoadToken||0)+1);
@@ -286,6 +288,7 @@ async function hydrateEdit(){
  if(f.elements.id.value!==id||loadToken!==f.dataset.assetLoadToken||revision!==(f.dataset.historyEditRevision||''))return;
  const stored=assets.find(x=>x.id===id&&!x.deleted);if(!stored)return;
  const projection=(window.SKAssetHistoryUI.project||window.SKAssetHistory.project)(stored,data),a=projection.asset;
+ displayedAsset=a;
  f.dataset.autoMarkPolicy=a.markingPolicy||'';
  const arrivalUnrecorded=f.querySelector?.('#assetArrivalUnrecorded');
  if(arrivalUnrecorded)arrivalUnrecorded.checked=!txt(a.fechaIngreso);
@@ -307,7 +310,7 @@ async function hydrateEdit(){
  window.SKAssetHistoryUI.show('asset',a,projection.events,actas);
  return a;
 }
-window.SKAssetAdminUI={hydrateEdit,activeClassCriteria};
+window.SKAssetAdminUI={hydrateEdit,activeClassCriteria,setAssetMode};
 
 function duplicateAsset(rows,asset,editing){
  const rules=window.SKAssetRules,old=editing?rows.find(row=>row.id===asset.id):null;
@@ -320,6 +323,7 @@ function duplicateAsset(rows,asset,editing){
 }
 async function saveAsset(e){
  e.preventDefault();e.stopImmediatePropagation();if(assetSaving)return;
+ if(window.SKAdminAuth?.retiredReadOnly?.(displayedAsset))return;
  if(e.currentTarget.dataset?.assetLoading)return alert('Espera a que termine de cargar la ficha antes de guardar. Si no carga, vuelve a abrir el activo.');
  if(!window.SKAdminAuth?.canView?.('assets'))return;
  if(!window.SKAdminAuth?.canManageAssets?.())return;
@@ -339,6 +343,7 @@ async function saveAsset(e){
   x.serial=txt(x.serial);
   const yt=window.SKAssetRules.isYtClass(x.clase);
   const prior=editing?rows.find(row=>row.id===x.id&&!row.deleted):null;
+  if(prior)window.SKAdminAuth.requireAssetOperation?.(prior);
   if(editing&&yt){
    x.numeroYT=txt(x.numeroYT);
    if(prior&&numberOf(prior)!==x.numeroYT)x.classNumberPolicy='manual-v1';
@@ -433,6 +438,7 @@ async function deleteAsset(){
  assetSaving=true;setAssetMode(true);let saved=false;
  try{
   const asset=(await all('assets')).find(row=>row.id===id&&!row.deleted);if(!asset)return;
+  window.SKAdminAuth.requireAssetOperation?.(asset);
   if(!await confirmAssetDeletion(asset))return;
   if(!window.SKAdminAuth?.canManageAssets?.())return;
   const timestamp=new Date(Math.max(Date.now(),(Date.parse(asset.updatedAt||asset.createdAt)||0)+1)).toISOString(),user=window.SKAdminAuth.user?.();

@@ -91,7 +91,7 @@
    historyButton(box,asset);return;
   }
   const actaMap=new Map(actas.map(row=>[row.id,row]));
-  const draw=expanded=>{const shown=expanded?events:events.slice(0,10);box.innerHTML=`<h3>Últimas novedades del activo</h3><p class="hint">${escape(label(asset))}</p><p class="hint">${shown.length} de ${events.length} novedades · Más recientes primero.</p>${shown.map(entry=>eventHTML(entry,null,actaMap.get(entry.raw.actaId),target==='novelty')).join('')||'<p class="hint">Este activo aún no tiene novedades registradas.</p>'}${events.length>10?`<button type="button" class="historyMore">${expanded?'Mostrar últimas 10':'Ver las '+events.length+' novedades'}</button>`:''}`;box.querySelector('.historyMore')?.addEventListener('click',()=>draw(!expanded));historyButton(box,asset);};draw(false);
+  const draw=expanded=>{const shown=expanded?events:events.slice(0,10);box.innerHTML=`<h3>Últimas novedades del activo</h3><p class="hint">${escape(label(asset))}</p><p class="hint">${shown.length} de ${events.length} novedades · Más recientes primero.</p>${shown.map(entry=>eventHTML(entry,null,actaMap.get(entry.raw.actaId),target==='novelty'&&!window.SKAdminAuth?.retiredReadOnly?.(asset))).join('')||'<p class="hint">Este activo aún no tiene novedades registradas.</p>'}${events.length>10?`<button type="button" class="historyMore">${expanded?'Mostrar últimas 10':'Ver las '+events.length+' novedades'}</button>`:''}`;box.querySelector('.historyMore')?.addEventListener('click',()=>draw(!expanded));historyButton(box,asset);};draw(false);
  }
  async function select(target,id){
   if(target==='novelty')return renderList(null,await all('assets'));
@@ -169,7 +169,7 @@
    return `<details class="novRecentRow"${id}${entry===saved?' open':''}><summary>
     <span>${escape(date)}</span><strong>${escape(entry.title)}</strong><span>${escape(asset?label(asset):'Activo sin ficha')}</span>
     ${status?`<small>${escape(status)}</small>`:''}</summary>
-    ${eventHTML(entry,asset,actaMap.get(entry.raw.actaId),true)}</details>`;
+    ${eventHTML(entry,asset,actaMap.get(entry.raw.actaId),!window.SKAdminAuth?.retiredReadOnly?.(asset))}</details>`;
   };
   list.innerHTML=recent.map(entryHTML).join('')||'<p class="hint">Todavía no hay novedades registradas.</p>';
   if(!selectedId&&relevant.length>limit)pageRecentList(list,relevant,limit,saved,entryHTML);
@@ -209,11 +209,12 @@
    const message=kind==='delete'?'¿Eliminar esta novedad del listado y deshacer sus efectos en la ficha?':'¿Revertir esta novedad y recuperar los datos anteriores? El registro quedará marcado como revertido.';
    if(!confirm(message+'\n\n'+title))return false;
    window.SKAdminAuth?.requireActive?.();
-   const tx=db.transaction(['novelties',assetProfileStore],'readwrite'),table=tx.objectStore('novelties');
+   const tx=db.transaction(assetProfileTables,'readwrite'),table=tx.objectStore('novelties');
    const committed=new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error||new Error('No se pudo actualizar la novedad.'));});
    const write=async()=>{
     const stored=await idbResult(table.get(id)),row=stored||selected;
     if(!row||stored&&(selected?(stored.syncState==='pending'||(stored.updatedAt||stored.createdAt)!==(original.updatedAt||original.createdAt)):JSON.stringify(stored)!==JSON.stringify(original)))throw new Error('La novedad cambió mientras confirmabas. Revisa el registro actualizado.');
+    await assetForOperation(row.assetId,tx);
     const at=new Date(Math.max(Date.now(),(Date.parse(row.updatedAt)||0)+1)).toISOString();
     const user=window.SKAdminAuth.user?.()||{};
     const updated={...row,updatedAt:at,syncState:'pending',noveltyAction:{

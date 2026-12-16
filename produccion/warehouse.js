@@ -176,7 +176,7 @@
   const catalog=snapshot.catalog||{};
   const persons=new Map((catalog.personal||[]).map(row=>[row.id,row]));
   const items=new Map((catalog.criteria||[]).map(row=>[row.id,row]));
-  const assets=new Map((catalog.assets||[]).map(row=>[row.id,row]));
+  const assets=new Map([...(catalog.assetDirectory||[]),...(catalog.assets||[])].map(row=>[row.id,row]));
   const loans=[];
   for(const loan of movements.values()){
    if(loan.kind!=='loan')continue;
@@ -186,7 +186,7 @@
    const quantity=Number(loan.quantity),remaining=quantity-(returned.get(loan.id)||0);
    // Una diferencia de redondeo al sumar fracciones no abre otro reintegro.
    const left=remaining>2*Number.EPSILON*quantity?remaining:0;
-   loans.push({...loan,label:mark?name+' · '+mark:name,
+   loans.push({...loan,asset,label:mark?name+' · '+mark:name,
     borrower:loan.personName||person?.nombre||'Sin nombre registrado',document:person?.documento||'',
     unit:loan.unit||criterion?.unit||'Unidad',left});
   }
@@ -197,8 +197,11 @@
   if(loanSnapshot!==snapshot){loanRows=warehouseLoans(snapshot);loanSnapshot=snapshot;}
   return loanRows;
  }
- function returnLoan(){return loans().find(row=>row.id===selectedReturnId&&row.left>0);}
+ function returnLoan(){return loans().find(row=>row.id===selectedReturnId&&row.left>0&&(!warehouseAssetRetired(row.asset)||session?.user?.principal===true));}
  const assetClass=value=>norm(value).trim().replace(/\s+/g,' ');
+ function warehouseAssetRetired(asset){
+  return [asset?.estado,asset?.ubicacion].some(value=>/dad[oa](?:\/[oa])? de baja|retirad[oa]|desechad[oa]/.test(assetClass(value)));
+ }
  const outgoing=kind=>['delivery','loan','transfer_out'].includes(kind);
  function assetIncomeReason(asset){
   if(!asset)return '';
@@ -215,14 +218,14 @@
  function canReturnDamagedAsset(asset){
   return damagedAsset(asset)&&asset.warehouseRequiresPlazaReturn!==true&&assetIncomeReason(asset)!=='loss';
  }
- function groupWarehouseAssets(snapshot){
+ function groupWarehouseAssets(snapshot,allowRetired){
   const catalog=snapshot.catalog||{},latest=new Map(),states=new Map(),groups=new Map();
   const legacy=catalog.assets?.some(asset=>asset.inWarehouse===undefined);
   if(legacy)for(const row of snapshot.records||[]){
    if(row.assetId&&row.status!=='rejected'&&row.revision>(latest.get(row.assetId)?.revision||0))latest.set(row.assetId,row);
   }
   for(const asset of catalog.assets||[]){
-   if(asset.deleted||/^dad[oa](?:\/[oa])? de baja$/.test(assetClass(asset.estado)))continue;
+   if(asset.deleted||!allowRetired&&warehouseAssetRetired(asset))continue;
    const last=latest.get(asset.id),location=assetClass(asset.ubicacion);
    // Un catálogo anterior solo permite las ubicaciones que su servidor puede confirmar.
    const stored=asset.inWarehouse??((!last||last.delta>0)&&['produccion','inventario de produccion','bodega de produccion'].includes(location));
@@ -263,10 +266,12 @@
   }
   return groups;
  }
- let indexedSnapshot,assetGroups;
- function fixedAssets(criterion,kind){
+ let indexedSnapshot,indexedRetiredAccess,assetGroups;
+ function fixedAssets(criterion,kind,allowRetired=false){
   if(!criterion?.isFixedAsset)return [];
-  if(indexedSnapshot!==snapshot){assetGroups=groupWarehouseAssets(snapshot);indexedSnapshot=snapshot;}
+  if(indexedSnapshot!==snapshot||indexedRetiredAccess!==allowRetired){
+   assetGroups=groupWarehouseAssets(snapshot,allowRetired);indexedSnapshot=snapshot;indexedRetiredAccess=allowRetired;
+  }
   const group=assetGroups.get(assetClass(criterion.name));
   if(kind==='transfer_out')return group?.stored||[];
   if(['stock','delivery','loan'].includes(kind))return group?.available||[];
@@ -302,15 +307,15 @@
   find('[data-asset]').hidden=!fixed||creating;
   const wholeUnits=fixed||selected?.isYtSpare||selected&&!selected.fractionable;
   f.assetId.required=Boolean(fixed&&!creating);f.quantity.min=wholeUnits?'1':'0.000001';f.quantity.step=wholeUnits?'1':'any';f.quantity.readOnly=Boolean(fixed);if(fixed)f.quantity.value='1';
-  const selectedAssets=fixedAssets(selected,view);
-  selectOptions(f.assetId,selectedAssets.map(row=>[row.id,assetLabel(row)]),fixed&&outgoing(view)&&!selectedAssets.length?'Sin activos disponibles en '+name:'Seleccionar activo');
+  const selectedAssets=fixedAssets(selected,view,session?.user?.principal===true);
+  selectOptions(f.assetId,selectedAssets.map(row=>[row.id,assetLabel(row)+(warehouseAssetRetired(row)?' · Dado de baja':'')]),fixed&&outgoing(view)&&!selectedAssets.length?'Sin activos disponibles en '+name:'Seleccionar activo');
   find('[data-source-loan]').hidden=satellite||view!=='transfer_out';
   const sourceLoans=records().filter(row=>row.kind==='transfer_in'&&row.sourceLoan&&row.itemId===selected?.id&&!records().some(out=>out.sourceLoanId===row.sourceDeliveryId)&&!pending().some(out=>!out.syncRejected&&out.sourceLoanId===row.sourceDeliveryId));
   selectOptions(f.sourceLoanId,sourceLoans.map(row=>[row.sourceDeliveryId,`${displayDate(row.fechaISO)} · ${row.assetLabel||row.itemName} · ${row.quantity}`]),'Traslado normal / no corresponde a un préstamo');
   fieldsForAssetReceipt();
  }
  function fieldsForAssetReceipt(){
-  const selected=item(f.itemId.value),asset=view==='income'&&f.assetMode.value!=='new'?fixedAssets(selected,'income').find(row=>row.id===f.assetId.value):null;
+  const selected=item(f.itemId.value),asset=view==='income'&&f.assetMode.value!=='new'?fixedAssets(selected,'income',session?.user?.principal===true).find(row=>row.id===f.assetId.value):null;
   const reason=assetIncomeReason(asset),required=reason==='loss';
   const key=required?asset.id:'';
   if(receivedStateField.dataset.assetId!==key)for(const input of receivedStateInputs)input.checked=false;
@@ -434,7 +439,12 @@
    const card=el('article'),details=el('div');
    details.append(el('strong',loan.label),el('span','Prestado a: '+loan.borrower),
     el('span',displayDate(loan.fechaISO)+' · '+registrationHour(loan)+' · Pendiente: '+loan.left+' '+loan.unit));
-   card.append(details,button('REINTEGRAR',()=>selectReturn(loan.id)));return card;
+   card.append(details);
+   const retired=warehouseAssetRetired(loan.asset);
+   if(retired){card.className='retiredAsset';details.append(el('span','Dado de baja'));}
+   if(!retired||session?.user?.principal===true)card.append(button('REINTEGRAR',()=>selectReturn(loan.id)));
+   else card.tabIndex=0;
+   return card;
   }));
   if(!rows.length)list.append(el('p',query?'No hay préstamos pendientes que coincidan con la búsqueda.':'No hay préstamos pendientes de reintegro.'));
  }
@@ -560,6 +570,7 @@
   const assets=catalog.assetDirectory.filter(asset=>asset&&!asset.deleted);
   const terms=norm(query||'').trim().split(/\s+/).filter(Boolean);
   const repairDateFormat=new Intl.DateTimeFormat('sv-SE',{timeZone:'America/Bogota'}),asOfDate=Date.parse(asOf+'T00:00:00Z');
+  const retiredRows=new WeakSet();
   const rows=assets.slice().sort((a,b)=>[a.clase,a.numeroClase,a.serial,a.marcaActual].map(text).join(' ').localeCompare([b.clase,b.numeroClase,b.serial,b.marcaActual].map(text).join(' '),'es',{numeric:true,sensitivity:'base'})).flatMap(asset=>{
    const repair=Boolean(text(asset.repairStartedAt))||norm(text(asset.estado))==='en reparacion';
    if(stateFilter==='repair'&&!repair)return [];
@@ -579,10 +590,11 @@
    }
    const cells=[identity,text(asset.serial)||'Sin serial registrado',marks.map(mark=>mark.label+mark.value).join(' · ')||'Sin marca registrada',
     text(asset.ubicacion)||'Sin ubicación registrada',text(asset.areaAsignada)||'Sin área registrada',responsible||'Sin responsable registrado',state];
+   if(warehouseAssetRetired(asset))retiredRows.add(cells);
    const searchable=norm(cells.join(' '));
    return terms.every(term=>searchable.includes(term))?[cells]:[];
   });
-  return {ready:true,total:assets.length,rows};
+  return {ready:true,total:assets.length,rows,retiredRows};
  }
  function registrationHour(row){
   if(scope==='obras'&&row.kind==='delivery'&&/^(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d$/.test(row.horaRegistro||''))return row.horaRegistro;
@@ -666,6 +678,11 @@
   body.replaceChildren(...visible.map(entry=>{
    const tr=el('tr');
    if(Array.isArray(entry)){
+    if(view==='assetDirectory'){
+     tr.tabIndex=0;
+     if(directory.retiredRows.has(entry))tr.className='retiredAsset';
+     tr.onclick=()=>tr.focus({preventScroll:true});
+    }
     entry.forEach((value,index)=>{
      const cell=el('td');
      if(view==='stock'&&index===3)cell.append(window.SKInventoryReference.link(value,entry[0]));
@@ -819,7 +836,10 @@
      if(withShift&&!result.shiftKeeperV1)throw new Error('Actualiza Code.gs y publica la nueva versión para sincronizar el bodeguero de turno. Los registros siguen guardados en este equipo.');
      await store.reconcile(active.user.document,result,sent);
      const fresh=await store.read(active.user.document);
-     if(session!==active)return {ok:false};snapshot=fresh;session.user.roles=result.roles;try{localStorage.setItem(sessionKey,JSON.stringify(session))}catch{}
+     if(session!==active)return {ok:false};
+     snapshot=fresh;session.user.roles=result.roles;
+     if(typeof result.sessionPrincipal==='boolean')session.user.principal=result.sessionPrincipal;
+     try{localStorage.setItem(sessionKey,JSON.stringify(session))}catch{}
      again=(fresh.pending||[]).some(row=>!row.syncRejected);
     }while(again&&navigator.onLine);
     if(!pending().length)sessionPolicy.synced(active.token);
@@ -896,8 +916,9 @@
    if(returning&&quantity>loan.left)throw new Error('Revisa el préstamo y la cantidad pendiente.');
    const creating=selected.isFixedAsset&&view==='income'&&f.assetMode.value==='new';
    if(selected.isFixedAsset&&!assetId&&!creating)throw new Error('Selecciona el activo registrado.');
-   if(selected.isFixedAsset&&outgoing(view)&&!fixedAssets(selected,view).some(asset=>asset.id===assetId))throw new Error('El activo no está disponible en la bodega de '+name+'.');
-   const receivedAsset=selected.isFixedAsset&&!creating?fixedAssets(selected,'income').find(asset=>asset.id===assetId):null;
+   if(selected.isFixedAsset&&outgoing(view)&&!fixedAssets(selected,view,actor.principal===true).some(asset=>asset.id===assetId))throw new Error('El activo no está disponible en la bodega de '+name+'.');
+   const receivedAsset=selected.isFixedAsset&&!creating?fixedAssets(selected,'income',actor.principal===true).find(asset=>asset.id===assetId):null;
+   if(selected.isFixedAsset&&!creating&&!receivedAsset)throw new Error('El activo ya no está habilitado para este movimiento.');
    const incomeReason=assetIncomeReason(receivedAsset),recovery=view==='income'&&incomeReason==='loss';
    if(view==='income'&&['repair','external'].includes(incomeReason))throw new Error('Este equipo debe recibirse en Plaza Blending. Después registra allí su traslado a esta bodega.');
    const receivedState=recovery?f.receivedState.value:'';

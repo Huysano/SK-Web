@@ -20,7 +20,7 @@
  }
  // Anchos de Excel (caracteres) y del PDF horizontal (puntos).
  const widths={label:[22,55],model:[18,49],manufacturer:[20,66],mark:[12,44],markNumber:[13,35],number:[13,36],
-  serial:[19,58],mine:[20,53],location:[30,63],state:[22,64],arrival:[17,65],acta:[45,42],
+  serial:[19,58],mine:[20,53],location:[30,63],state:[22,64],responsible:[32,82],arrival:[17,65],acta:[45,42],
   noveltyStamp:[25,65],noveltyTitle:[38,86]};
  const noveltyColumns=[
   {key:'noveltyStamp',title:'Fecha y hora',fullTitle:'Fecha y hora de última novedad'},
@@ -113,7 +113,7 @@
       <div id="assetQueryClasses" hidden></div>
      </div>
      <div class="assetQuerySearchActions">
-      <label for="assetQuerySearch">Activo<input id="assetQuerySearch" type="search" autocomplete="off" aria-controls="assetQueryList" aria-describedby="assetQueryCount" placeholder="Clase, modelo, fabricante, marca, n.º de marca, serial o fecha…"></label>
+      <label for="assetQuerySearch">Activo<input id="assetQuerySearch" type="search" autocomplete="off" aria-controls="assetQueryList" aria-describedby="assetQueryCount" placeholder="Clase, modelo, fabricante, marca, n.º de marca, serial, responsable o fecha…"></label>
       <div class="assetQueryExports"><button type="button" id="assetQueryExcel" disabled>Descargar Excel</button><button type="button" id="assetQueryPdf" disabled>Descargar PDF</button></div>
      </div>
      <div class="assetPickerMeta"><small id="assetQueryCount" role="status"></small>
@@ -186,7 +186,8 @@
    #assetQuery h3{margin:12px 0 18px;line-height:1.4;font-size:1.15rem}
    #assetQueryTitle{display:flex;flex-wrap:wrap;align-items:center;gap:.45rem .75rem}
    #assetQuery .assetQueryState{display:inline-flex;align-items:center;border-radius:7px;padding:.3rem .65rem;color:#174763;background:#e5f1f9;font-size:.9rem;font-weight:600}
-   #assetQuery .assetQueryState.isRetired{color:#842b34;background:#fceceb}
+   #assetQuery .assetQueryCard.isRetired{border-color:#a6afb8;background:#f4f5f6}
+   #assetQuery .assetQueryState.isRetired{color:#293a46;background:#d8dde1}
    #assetQuery .assetQueryCard.isLost{background:#faf7ff;border-color:#c2abdf;box-shadow:inset 5px 0 #8050b0}
    #assetQuery .assetQueryCard.isLost .assetQueryState{color:#fff;background:#633493}
    #assetQuery h4{margin:20px 0 12px;padding-bottom:9px;border-bottom:1px solid #dce4ea;font-size:.95rem;color:#254b65;text-transform:uppercase}
@@ -229,10 +230,11 @@
   const selfRescuer=/autorrescatador/i.test(text(a.clase));
   const singleMark=!!text(a.nuevaMarca)&&text(a.nuevaMarca).toLowerCase()!=='no aplica'&&!/^(yt(?:\b|\d)|columnas?\b)/i.test(text(a.clase));
   const previousMark=[a.marcaPrevia,canonical.marcaActual].find(value=>text(value)&&text(value).toLowerCase()!=='no aplica'&&text(value).toLowerCase()!==text(a.nuevaMarca).toLowerCase());
-  const lost=window.SKAssetHistory.isLost(a),retired=window.SKAssetHistory.isRetiredState(a.estado);
+  const lost=window.SKAssetHistory.isLost(a),retired=window.SKAssetHistory.isRetired(a);
   const latest=projection.noveltySummary===undefined?{date:a.fechaNovedad,time:a.horaNovedad,title:a.descripcionNovedad}:projection.noveltySummary;
-  const state=lost?lockIcon+esc(window.SKAssetOwnership.pickerValues(a).state):'Estado · '+esc(clean(a.estado)||'Sin registrar');
-  host.innerHTML=`<article class="assetQueryCard${lost?' isLost':''}" aria-labelledby="assetQueryTitle">
+  const stateText=retired&&!window.SKAssetHistory.isRetiredState(a.estado)?'Dado de baja':clean(a.estado)||'Sin registrar';
+  const state=lost&&!retired?lockIcon+esc(window.SKAssetOwnership.pickerValues(a).state):'Estado · '+esc(stateText);
+  host.innerHTML=`<article class="assetQueryCard${retired?' isRetired':lost?' isLost':''}" aria-labelledby="assetQueryTitle">
    <button type="button" data-back-to-assets>Cambiar activo</button>
    <h3 id="assetQueryTitle" tabindex="-1"><span>${esc(window.SKAssetOwnership.label(a))}</span><span class="assetQueryState${retired?' isRetired':''}">${state}</span></h3>
    ${group('Información principal',[
@@ -247,7 +249,7 @@
     field('Fecha de ingreso',date(a.fechaIngreso)||'Sin registro')
    ].join(''))}
    ${group('Última novedad / estado actual',[
-    field('Traslado permanente',projection.transferLabel),field('Ubicación',a.ubicacion,true),field('Estado',a.estado),field('Disponible para operación',a.disponibleEntrega),
+    field('Traslado permanente',projection.transferLabel),field('Ubicación',a.ubicacion,true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
     field('Fecha de novedad',date(latest?.date)),field('Hora de novedad',latest?.time),
     field('Descripción de la novedad',latest?.title,true),
     field('Responsable',a.nombreResponsable),field('Documento responsable',a.documentoResponsable),
@@ -306,7 +308,7 @@
 
  function retirementSource({asset,events}){
   const history=window.SKAssetHistory;
-  if(!history.isRetiredState(asset.estado))return null;
+  if(!history.isRetired(asset))return null;
   const isNotice=entry=>entry.kind==='novelty'&&!entry.reversed&&
    (history.isRetirementNotice(entry.title)||(history.isRetiredState(entry.state)&&(entry.raw.actaId||entry.raw.actaEnlace)));
   const current=asset.currentNoveltyId&&events.find(entry=>entry.raw.id===asset.currentNoveltyId&&isNotice(entry));
@@ -335,6 +337,8 @@
     projection.transferLabel=transferLabel;
     const {clase,label}=classModel(asset);
     const values=window.SKAssetOwnership.pickerValues(asset);
+    if(window.SKAssetHistory.isRetired(asset)&&!window.SKAssetHistory.isRetiredState(asset.estado))values.state='Dado de baja';
+    values.responsible=clean(asset.nombreResponsable)||(clean(asset.documentoResponsable)?'Doc. '+clean(asset.documentoResponsable):'');
     values.location=[clean(values.location),transferLabel].filter(Boolean).join(' · ');
     const latest=window.SKAssetHistoryUI.latestNovelty(projection);
     projection.noveltySummary=latest;
@@ -438,7 +442,8 @@
   const body=table.tBodies[0];
   const nodes=reorder?new Map(visible.map((row,index)=>[row,body.children[index]])):null;
   shownColumns=Object.entries(window.SKAssetOwnership.assetColumns).map(([key,title])=>({key,title}));
-  if(filtered.some(row=>window.SKAssetHistory.isRetiredState(row.values.state)))shownColumns.push({key:'acta',title:'Enlace'});
+  shownColumns.push({key:'responsible',title:'Responsable'});
+  if(filtered.some(row=>window.SKAssetHistory.isRetired(row.asset)))shownColumns.push({key:'acta',title:'Enlace'});
   shownColumns.push(...noveltyColumns);
   applyColumnWidths(table);
   const criteria=visibleCriteria();
@@ -466,18 +471,14 @@
   }
   body.innerHTML=visible.map(({asset,values,projection})=>{
    const appearance=window.SKAssetOwnership.externalAppearance(asset);
-   const lost=window.SKAssetHistory.isLost(asset);
+   const retired=window.SKAssetHistory.isRetired(asset);
+   const lost=!retired&&window.SKAssetHistory.isLost(asset);
    const title='Abrir ficha de '+[appearance.hint||values.label,values.number,values.serial,values.mark,lost&&values.state].filter(Boolean).join(' · ');
    const link='<button type="button" class="assetQueryLink" aria-controls="assetQueryDetail" aria-label="'+esc(title)+'">'+(lost?lockIcon:'')+highlight(values.label||'Sin clase')+'</button>';
-   const retired=window.SKAssetHistory.isRetiredState(values.state);
    const detail=[appearance.note,query.extra(asset,window.SKAssetOwnership.searchablePickerText(values))].filter(Boolean).join(' · ');
    const cells=shownColumns.map(col=>{
     if(col.key==='noveltyStamp')return '<td class="assetQueryNoveltyDate">'+highlight(values.noveltyStamp||'—')+'</td>';
-    if(col.key==='noveltyTitle'){
-     const stamp=values.noveltyStamp?highlight(values.noveltyStamp)+' · ':'';
-     const summary=values.noveltyTitle?'<span class="assetQueryMobileStamp">Última novedad · '+stamp+'</span>':'';
-     return '<td class="assetQueryNoveltyTitle">'+summary+highlight(values.noveltyTitle||'Sin novedades')+'</td>';
-    }
+    if(col.key==='noveltyTitle')return '<td class="assetQueryNoveltyTitle">'+highlight(values.noveltyTitle||'Sin novedades')+'</td>';
     const fieldValue=clean(values[col.key])||'—';
     let value=col.key==='number'?esc(fieldValue):highlight(fieldValue);
     if(col.key==='label')value=link;

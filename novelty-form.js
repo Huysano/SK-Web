@@ -115,6 +115,11 @@ async function update(){
   if(ticket!==generation||assetId!==form.elements.assetId.value)return;
   const asset=assets.find(row=>row.id===assetId&&!row.deleted),changed=selectedAsset?.id!==asset?.id;
   const visible=asset&&(window.SKAssetHistoryUI.project||window.SKAssetHistory.project)(asset,historyData).asset;
+  if(visible&&window.SKAdminAuth?.retiredReadOnly?.(visible)){
+   selectedAsset=null;
+   form.dispatchEvent(new CustomEvent('skweb-retired-inspection',{detail:visible}));
+   return;
+  }
   selectedAsset=visible||null;
   const summaryState=document.getElementById('novSelectedState');
   if(summaryState)summaryState.textContent=selectionState(visible);
@@ -189,6 +194,7 @@ async function save(event){
       const stored=await idbResult(tx.objectStore('assets').get(asset.id));
       if(!stored||stored.deleted)throw new Error('El activo ya no está disponible.');
       const current=await currentAssetProfile(tx,stored);
+      window.SKAdminAuth.requireAssetOperation?.(current);
       const updated=window.SKAssetHistory.applyDatedNovelty(current,novelty);
       novelty.historyOnly=!updated;
       if(updated){novelty.assetBefore=window.SKAssetHistory.snapshot(current);novelty.assetAfter=window.SKAssetHistory.snapshot(updated);}
@@ -267,7 +273,7 @@ function installAssetPicker(){
  #noveltyForm :is([name="estado"],[name="ubicacion"],#novOperationStatus):disabled{background:#eef2f5;color:#536879;opacity:1;-webkit-text-fill-color:#536879}
  #noveltyForm .novSelectedAsset{padding:.65rem .8rem;border-radius:8px;background:#e3eff7;color:#173d59}
 `;document.head.append(style);
- let rows=[],version=0;
+ let rows=[],version=0,inspection=null;
  const label=asset=>window.SKAssetRules?.isColumn(asset)?window.SKAssetRules.columnLabel(asset):[asset.clase,asset.modelo,asset.fabricante,window.SKAssetRules.searchSerial(asset.serial)&&'Serial: '+asset.serial,asset.marcaPrevia&&'Marca: '+asset.marcaPrevia,asset.marcaActual||asset.marcaInterna,asset.nuevaMarca,(asset.numeroClase||asset.numeroYT)&&'N.º '+(asset.numeroClase||asset.numeroYT),asset.mina].filter(Boolean).join(' · ');
  const close=()=>{results.hidden=true;meta.hidden=true;input.setAttribute('aria-expanded','false')};
  const showSelected=asset=>{
@@ -277,12 +283,27 @@ function installAssetPicker(){
   selectedData.textContent=asset?' · '+label(asset):'';
   selectedState.textContent=selectionState(asset);
  };
- const choose=asset=>{if(![...select.options].some(option=>option.value===asset.id))select.add(new Option(label(asset),asset.id));select.value=asset.id;classes.value=[...classes.options].find(option=>norm(option.value)===norm(asset.clase))?.value||'';input.value=label(asset);input.setCustomValidity('');status.textContent='Activo seleccionado.';close();showSelected(asset);select.dispatchEvent(new Event('change',{bubbles:true}))};
+ const inspect=asset=>{
+  inspection=asset;select.value='';selectedAsset=null;showSelected(null);draw();
+ };
+ const choose=asset=>{
+  if(window.SKAdminAuth?.retiredReadOnly?.(asset)){inspect(asset);return;}
+  inspection=null;
+  if(![...select.options].some(option=>option.value===asset.id))select.add(new Option(label(asset),asset.id));select.value=asset.id;classes.value=[...classes.options].find(option=>norm(option.value)===norm(asset.clase))?.value||'';input.value=label(asset);input.setCustomValidity('');status.textContent='Activo seleccionado.';close();showSelected(asset);select.dispatchEvent(new Event('change',{bubbles:true}))};
  const draw=()=>{
   if(select.value)return;
   window.SKAssetOwnership.renderPickerRows(results,status,rows,input.value,classes.value);
+  if(inspection){
+   const button=[...results.querySelectorAll('button[data-id]')].find(row=>row.dataset.id===inspection.id);
+   if(button){
+    button.classList.add('assetRowRetired','assetRowInspection');
+    button.setAttribute('aria-pressed','true');
+    status.textContent=label(inspection)+' · Dado de baja · Solo consulta';
+   }
+  }
   meta.hidden=false;results.hidden=false;input.setAttribute('aria-expanded','true');
  };
+ form.addEventListener('skweb-retired-inspection',event=>{input.value='';inspect(event.detail)});
  results.addEventListener('click',event=>{
   const button=event.target.closest('button[data-id]');
   const asset=button&&rows.find(row=>row.id===button.dataset.id);
@@ -294,12 +315,12 @@ function installAssetPicker(){
  }
  recent.addEventListener('click',showRecent);
  results.addEventListener('keydown',event=>{if(event.key==='Escape'){event.preventDefault();showRecent()}});
- const load=async()=>{if(typeof db==='undefined'||!db)return;const token=++version,next=(await all('assets')).filter(asset=>!asset.deleted);if(token!==version)return;rows=next;window.SKAssetOwnership.fillPickerClasses(classes,rows);const selected=rows.find(asset=>asset.id===select.value);if(selected){input.value=label(selected);input.setCustomValidity('');status.textContent='Activo seleccionado.'}else if(!results.hidden)draw()};
+ const load=async()=>{if(typeof db==='undefined'||!db)return;const token=++version,next=(await all('assets')).filter(asset=>!asset.deleted);if(token!==version)return;rows=next;window.SKAssetOwnership.fillPickerClasses(classes,rows);const selected=rows.find(asset=>asset.id===select.value);if(selected&&window.SKAdminAuth?.retiredReadOnly?.(selected)){input.value='';inspect(selected);return;}if(selected){input.value=label(selected);input.setCustomValidity('');status.textContent='Activo seleccionado.'}else if(!results.hidden)draw()};
  const closeClasses=window.SKAssetOwnership.bindClassFilter(classField,classSearch,classOptions,classes,()=>{
-  select.value='';input.value='';input.setCustomValidity('Selecciona un activo de la lista.');
+  inspection=null;select.value='';input.value='';input.setCustomValidity('Selecciona un activo de la lista.');
   update().catch(console.error);input.focus();draw();
  });
- input.addEventListener('input',()=>{select.value='';input.setCustomValidity('Selecciona un activo de la lista.');update();draw()});
+ input.addEventListener('input',()=>{inspection=null;select.value='';input.setCustomValidity('Selecciona un activo de la lista.');update();draw()});
  input.addEventListener('focus',()=>{draw();load().catch(console.error)});
  input.addEventListener('click',()=>{if(results.hidden)draw()});
  input.addEventListener('keydown',event=>{if(event.key==='Escape')close();if(event.key==='ArrowDown'){event.preventDefault();draw();results.querySelector('button')?.focus()}if(event.key==='Enter'&&!select.value){event.preventDefault();const first=results.querySelector('button[data-id]');if(!results.hidden&&first&&!first.nextElementSibling)first.click()}});
@@ -318,7 +339,7 @@ function installAssetPicker(){
  });
  form.addEventListener('reset',()=>{
   const filter=returnToClass;
-  returnToClass=null;draftChanged=false;showSelected(null);
+  returnToClass=null;draftChanged=false;inspection=null;showSelected(null);
   setTimeout(()=>{
    select.value='';classes.value=filter||'';closeClasses();
    input.value='';input.setCustomValidity('');status.textContent='';close();
@@ -328,6 +349,7 @@ function installAssetPicker(){
  });
  new MutationObserver(()=>load().catch(console.error)).observe(select,{childList:true});
  select.addEventListener('change',()=>{showSelected(rows.find(row=>row.id===select.value));load().catch(console.error)});
+ window.addEventListener('skadmin-permissions',()=>load().catch(console.error));
  window.addEventListener('skweb-synced',()=>load().catch(console.error));window.addEventListener('skweb-db-ready',()=>load().catch(console.error));load().catch(console.error);
  return async id=>{
   const asset=(await all('assets')).find(row=>row.id===id&&!row.deleted);

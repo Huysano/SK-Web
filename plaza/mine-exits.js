@@ -6,8 +6,7 @@
     return ['sin registrar', 'sin asignar'].includes(normalize(mine)) ? '' : mine;
   }
   const mineKey = value => normalize(value).replace(/[.\s-]/g, '');
-  const eligible = asset => asset && !asset.deleted && !/auto[\s-]*r{1,2}escatador/.test(normalize(asset.clase)) &&
-    !/dad[oa](?:\/a)? de baja|retirad[oa]|desechad[oa]/.test(normalize([asset.estado, asset.ubicacion].join(' ')));
+  const eligible = asset => asset && !asset.deleted && !/auto[\s-]*r{1,2}escatador/.test(normalize(asset.clase));
   function destinations(data) {
     const config = (data.inventoryCriteria || []).find(row => row.id === 'SYSTEM-FORM-OPTIONS-V1' || row.recordType === 'formOptions');
     const options = config?.options?.['asset.owner'] || ['Sandra K', 'Providencia', 'El Silencio', 'Carla', 'Alianza'];
@@ -40,7 +39,8 @@
           const {asset: current, events} = api.assetProjection ? api.assetProjection(asset) : window.SKAssetHistory.project(asset, api.getData());
           const hadEntry = events.some(e => (e.kind === 'income' || e.kind === 'return') &&
             !e.reversed && !e.raw.reversalOf && normalize(e.raw.movementType) !== 'reversion');
-          if (!eligible(current)) reasons.push('Este activo ya no está habilitado para salidas fuera de mina.');
+          if (window.SKAssetHistory.isRetired(current)&&api.getUser()?.principal!==true) reasons.push('Dado de baja · Solo consulta.');
+          else if (!eligible(current)) reasons.push('Este activo ya no está habilitado para salidas fuera de mina.');
           else if (window.SKAssetHistory.isLost(current)) reasons.push('Extravío · Salida bloqueada. Registra su ingreso en Plaza Blending.');
           else if (asset.requiresWarehouseIncome === true) reasons.push('Registra primero el ingreso del activo en Plaza Blending.');
           else if (normalize(current.ubicacion)==='bodega de superficie') reasons.push('El estado del activo impide esta salida.');
@@ -59,9 +59,9 @@
       const query = window.SKAssetSearch.query(fields.assetSearch.value), data = api.getData();
       const hits = query.rows((data.assets || []).filter(eligible), asset => [api.assetLabel(asset), api.assetSelectionLabel(asset)]);
       results.innerHTML = hits.map(({asset, lines, detail}) => {
-        const ok = available(asset);
-        const message = ok ? (window.SKAssetHistory.damaged(asset) ? 'Disponible para salida · ' + asset.estado : 'Disponible para entrega') : window.SKAssetHistory.isLost(asset) ? 'Extravío · Salida bloqueada' : 'Salida bloqueada · Ver motivo';
-        return '<button type="button" data-asset="' + api.esc(asset.id) + '"' + (ok ? '' : ' aria-haspopup="dialog"') + '><strong>' +
+        const ok = available(asset),retired=window.SKAssetHistory.isRetired(asset);
+        const message = retired&&!ok ? 'Dado de baja · Ver motivo' : ok ? (window.SKAssetHistory.damaged(asset) ? 'Disponible para salida · ' + asset.estado : 'Disponible para entrega') : window.SKAssetHistory.isLost(asset) ? 'Extravío · Salida bloqueada' : 'Salida bloqueada · Ver motivo';
+        return '<button type="button" class="' + (retired?'retiredPreview':'') + '" data-asset="' + api.esc(asset.id) + '"' + (ok ? '' : ' aria-haspopup="dialog"') + '><strong>' +
           query.html(lines[0]) + '</strong><span>' + query.html(lines[1]) + '</span>' + (detail ? '<small>' + query.html(detail) + '</small>' : '') +
           '<small>' + api.esc(message) + '</small></button>';
       }).join('') || '<p>Sin coincidencias.</p>';

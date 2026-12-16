@@ -157,10 +157,11 @@
   if(Array.isArray(r.rows))lines.push('<div class="skHistoryTable"><table><thead><tr><th>Elemento</th><th>Saldo</th><th>Conteo físico</th><th>Diferencia</th></tr></thead><tbody>'+r.rows.map(item=>'<tr><td>'+esc(item.name||item.itemName||item.itemId)+'</td><td>'+esc(item.expected??item.before??'')+'</td><td>'+esc(item.physical??item.quantity??'')+'</td><td>'+esc(item.difference??'')+'</td></tr>').join('')+'</tbody></table></div>');
   return lines.join('');
  }
- function actions(entry,warehouse){
+ function actions(entry,warehouse,asset){
   const r=entry.row,auth=window.SKAdminAuth;if(warehouse!=='plaza'||!r?.id||entry.confirmed!==true||r.deleted||!['Confirmado','Revertido'].includes(confirmation(entry))||!auth?.ready?.())return [];
   if(entry.series==='actas'&&auth.canView?.('actas'))return [{id:'document',label:'Abrir registro'}];
   if(!auth.isAdmin?.())return [];
+  if(entry.series==='novelties'&&auth.retiredReadOnly?.(asset))return [];
   if(entry.series==='novelties')return [...(!r.reversed&&!r.reversedAt&&!r.reversado?[{id:'edit',label:'Editar novedad'},{id:'revert',label:'Revertir novedad'}]:[]),{id:'delete',label:'Eliminar novedad'}];
   if(['blendingIncomes','blendingDeliveries'].includes(entry.series)&&!r.assetId&&!r.reversed&&!r.reversado&&!['REVERSIÓN','DEVOLUCIÓN'].includes(r.movementType)&&r.deliveryType!=='PRÉSTAMO')return [{id:'movement',label:'Revertir movimiento'}];
   return [];
@@ -196,13 +197,18 @@
   box.querySelector('h2').textContent=input.title||'Historial · '+warehouses[base.warehouse];
   for(const key of ['from','to','search'])form.elements[key].value=base[key]||'';
   const active=()=>view===ticket&&account===scope()&&window.SKAdminAuth?.ready?.();
-  function html(entries){return entries.map(entry=>{const row=describe(entry),buttons=actions(entry,base.warehouse).map(action=>'<button type="button" data-history-action="'+action.id+'" data-series="'+entry.series+'" data-record="'+esc(entry.row.id)+'">'+action.label+'</button>').join('');return '<details class="skHistoryRow"><summary><time>'+esc(row.date||'Sin fecha')+'</time><strong>'+esc(row.type)+'</strong><span>'+esc(row.item)+'</span><span>'+esc([row.quantity,row.unit].filter(v=>v!==''&&v!==undefined).join(' '))+'</span>'+(row.confirmation!=='Confirmado'?'<small>'+esc(row.confirmation)+'</small>':'')+'</summary><div>'+[row.person&&'<p><b>Responsable:</b> '+esc(row.person)+'</p>',row.operator&&'<p><b>Registrado por:</b> '+esc(row.operator)+'</p>',row.destination&&'<p>'+esc(row.destination)+'</p>',row.notes&&'<p>'+esc(row.notes)+'</p>',details(entry),buttons?'<div class="skHistoryActions">'+buttons+'</div>':''].filter(Boolean).join('')+'</div></details>';}).join('');}
+  let assetsById=new Map();
+  function html(entries){return entries.map(entry=>{const row=describe(entry),buttons=actions(entry,base.warehouse,assetsById.get(entry.row.assetId)).map(action=>'<button type="button" data-history-action="'+action.id+'" data-series="'+entry.series+'" data-record="'+esc(entry.row.id)+'">'+action.label+'</button>').join('');return '<details class="skHistoryRow"><summary><time>'+esc(row.date||'Sin fecha')+'</time><strong>'+esc(row.type)+'</strong><span>'+esc(row.item)+'</span><span>'+esc([row.quantity,row.unit].filter(v=>v!==''&&v!==undefined).join(' '))+'</span>'+(row.confirmation!=='Confirmado'?'<small>'+esc(row.confirmation)+'</small>':'')+'</summary><div>'+[row.person&&'<p><b>Responsable:</b> '+esc(row.person)+'</p>',row.operator&&'<p><b>Registrado por:</b> '+esc(row.operator)+'</p>',row.destination&&'<p>'+esc(row.destination)+'</p>',row.notes&&'<p>'+esc(row.notes)+'</p>',details(entry),buttons?'<div class="skHistoryActions">'+buttons+'</div>':''].filter(Boolean).join('')+'</div></details>';}).join('');}
   async function load(fresh=false){
    if(busy)return;busy=true;prev.disabled=next.disabled=exportButton.disabled=true;status.textContent='Consultando…';rowsHost.replaceChildren();pendingHost.replaceChildren();
    try{
     currentQuery=query({...base,from:form.elements.from.value,to:form.elements.to.value,search:form.elements.search.value,offset});
     const offline=navigator.onLine===false,result=offline?await localPage(currentQuery):await page(currentQuery,{fresh});
     if(!active())return;
+    if(result.rows.some(entry=>entry.series==='novelties')&&typeof all==='function'){
+     assetsById=new Map((await all('assets')).map(asset=>[asset.id,asset]));
+     if(!active())return;
+    }
     let confirmed=result.rows;
     if(!offline&&offset===0){const pending=await localPage({...currentQuery,offset:0,limit:200},{pendingOnly:true});if(!active())return;const pendingIds=new Set(pending.rows.map(rowKey));confirmed=confirmed.filter(entry=>!pendingIds.has(rowKey(entry)));pendingHost.innerHTML=pending.total?'<h3>Pendientes en este dispositivo</h3>'+html(pending.rows)+(pending.hasMore?'<p>Consulta los demás pendientes en Sincronización.</p>':''):'';}
     rowsHost.innerHTML=html(confirmed)||'<p>No hay registros.</p>';

@@ -180,6 +180,22 @@ test('a level 4 asset is counted and can leave without an opening, exactly once 
  assert.equal(r.sync([moveHammer('transfer_out',{assetId:'repair'})]).receipts[0].status,'accepted');
 });
 
+test('solo la cuenta principal opera un activo dado de baja, incluso con una cola previa',()=>{
+ const asset={...level4,estado:'Dada de baja',disponibleEntrega:'No'};
+ const r=runtime({central:{inventoryCriteria:[hammer],assets:[asset]}});
+ const request=moveHammer('loan',{principal:true});
+ const delegated=r.sync([request],{token:'admin'});
+ assert.match(delegated.receipts[0].error,/administrador maestro/);
+ assert.equal(delegated.catalog.assets[0].inWarehouse,false);
+ const verified=r.c.verifyProductionToken_;
+ r.c.verifyProductionToken_=()=>({...verified('admin'),principal:true});
+ const master=r.sync([],{catalogRevision:delegated.catalogRevision});
+ assert.equal(master.catalog.assets[0].inWarehouse,true);
+ assert.equal(master.catalog.assets[0].canIssue,true);
+ assert.equal(master.balances[0].quantity,0);
+ assert.equal(r.sync([request]).receipts[0].status,'accepted');
+ assert.equal(r.sync([request]).receipts[0].status,'already-applied');
+});
 test('an existing level 4 transfer and its asset are counted once, with the Plaza loan still linked',()=>{
  const source=transfer('plaza-loan',{quantity:1,itemId:hammer.id,assetId:level4.id,destination:'Bodega de Producción - N. 4',deliveryType:'PRÉSTAMO'});
  const r=runtime({central:{inventoryCriteria:[hammer],assets:[level4],blendingDeliveries:[source]}});

@@ -393,13 +393,30 @@ test('mover la última novedad detrás de una anterior restaura la anterior y pe
  s.sync([event('first','2026-11-16','10:00',{estado:'Operativo/a'})]);
  s.sync([event('last','2026-11-17','11:00',{descripcion:'Dada de baja mediante acta',actaId:'acta-1'})]);
  const before=s.get().novelties.find(n=>n.id==='last');
- assert.throws(()=>s.edit(correction(before,{actaId:'ausente'})),/acta/);
- const fixed=s.edit(correction(before,{actaId:'acta-2'}));
+ assert.throws(()=>s.edit(correction(before,{actaId:'acta-2'}),'admin'),/administrador maestro/);
+ assert.throws(()=>s.edit(correction(before,{actaId:'ausente'}),'owner'),/acta/);
+ const fixed=s.edit(correction(before,{actaId:'acta-2'}),'owner');
  assert.equal(fixed.novelty.actaEnlace,docs[1].enlace);assert.equal(fixed.novelty.actaNumero,undefined);
  assert.equal(fixed.novelty.actaSinNumero,true);assert.equal(fixed.asset.ubicacion,'Desechado/a');
- const past=s.edit(correction(fixed.novelty,{fechaNovedad:'2026-11-10'},'mover-fecha'));
+ const past=s.edit(correction(fixed.novelty,{fechaNovedad:'2026-11-10'},'mover-fecha'),'owner');
  assert.equal(past.novelty.historyOnly,true);assert.equal(past.asset.currentNoveltyId,'first');
  assert.equal(past.asset.estado,'Operativo/a');
+});
+test('una baja acepta el reenvío original y bloquea cambios pendientes de sesiones delegadas',()=>{
+ const s=service(),retirement=event('baja','2026-11-17','09:00',{descripcion:'Dado de baja'});
+ s.sync([retirement],'assistant');
+ const current=copy(s.get().assets[0]);
+ s.sync([retirement],'assistant');
+ assert.deepEqual(s.get().assets[0],current);
+ const review=event('posterior','2026-11-18','09:00',{estado:'Operativo/a',ubicacion:'Taller'});
+ for(const role of ['assistant','admin']){
+  assert.throws(()=>s.sync([review],role),/administrador maestro/);
+  assert.throws(()=>s.sync([],role,[{...yt,syncState:'pending'}]),/administrador maestro/);
+ }
+ assert.throws(()=>s.sync([cancel(s.get().novelties[0])],'admin'),/administrador maestro/);
+ assert.equal(s.get().novelties.length,1);
+ s.sync([review],'owner');
+ assert.equal(s.get().assets[0].estado,'Operativo/a');
 });
 test('edita una novedad antigua sin atribuirle al editor la creación',()=>{
  const legacy={id:'legacy',assetId:yt.id,descripcion:'Revisión',createdAt:'2026-11-10T12:00:00Z',notes:'antiguo'};

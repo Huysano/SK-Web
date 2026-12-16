@@ -29,6 +29,12 @@ async function currentAssetProfile(tx,asset){
  history.personal=personal;
  return window.SKAssetHistory.project(asset,history).asset;
 }
+async function assetForOperation(id,tx=db.transaction(assetProfileTables)){
+ const stored=await idbResult(tx.objectStore('assets').get(id));
+ const asset=stored&&await currentAssetProfile(tx,stored);
+ window.SKAdminAuth?.requireAssetOperation?.(asset);
+ return asset;
+}
 async function all(name){
  if(!db)await initialDatabase;
  if(name!=='assets'||!window.SKAssetHistory)return storedRows(name);
@@ -66,8 +72,11 @@ function countStore(s){return new Promise((ok,no)=>{const r=db.transaction(s).ob
    }
    if(!old||!window.SKAssetHistory||o.syncState!=='pending'){table.put(o);return;}
    assetEventData(tx,o.id).then(data=>{
-    if(data.novelties.some(row=>row.syncState==='pending'&&(row.datedNovelty&&!row.historyOnly||row.noveltyAction?.status==='pending'))){
-     const visible=window.SKAssetHistory.project(old,data).asset,edit={...o};
+    const hasPending=data.novelties.some(row=>row.syncState==='pending'&&(row.datedNovelty&&!row.historyOnly||row.noveltyAction?.status==='pending'));
+    const visible=hasPending||!window.SKHistoryClient?.state?.()?window.SKAssetHistory.project(old,data).asset:old;
+    window.SKAdminAuth?.requireAssetOperation?.(visible);
+    if(hasPending){
+     const edit={...o};
      for(const key of Object.keys(visible))if(JSON.stringify(o[key])===JSON.stringify(visible[key])&&JSON.stringify(visible[key])!==JSON.stringify(old[key])){
       if(key in old)edit[key]=old[key];else delete edit[key];
      }
@@ -176,7 +185,7 @@ function renderAssetList(rows){window.SKAssetOwnership?.render(rows)}async funct
   for(const[k,v]of Object.entries(a))if(f.elements[k])f.elements[k].value=v??'';
   if(button)button.textContent='Guardar cambios';const visible=await window.SKAssetAdminUI?.hydrateEdit();
   if(f.elements.id.value===id&&f.dataset.assetLoadToken===token){loaded=true;window.SKAssetOwnership?.showEditor?.(visible||a);}
- }finally{if(f.elements.id.value===id&&f.dataset.assetLoadToken===token){if(loaded)delete f.dataset.assetLoading;if(button)button.disabled=!loaded||!!(window.SKAdminAuth&&!window.SKAdminAuth.canManageAssets?.());}}
+ }finally{if(f.elements.id.value===id&&f.dataset.assetLoadToken===token){if(loaded)delete f.dataset.assetLoading;if(loaded&&window.SKAssetAdminUI?.setAssetMode)window.SKAssetAdminUI.setAssetMode(true);else if(button)button.disabled=!loaded||!!(window.SKAdminAuth&&!window.SKAdminAuth.canManageAssets?.());}}
 }function newAsset(prefillYT=false){const summary=$('#assetLatestSummary');if(summary)summary.hidden=true;const f=$('#assetForm');f.reset();delete f.dataset.assetLoading;f.dataset.assetLoadToken=String(Number(f.dataset.assetLoadToken||0)+1);f.elements.id.value='';f.elements.ubicacion.value='Bodega de Superficie';if(prefillYT){f.elements.clase.value='YT';window.SKAssetOwnership?.showEditor?.(null)}$('#assetSaveBtn').textContent='Registrar activo'}async function updateNoveltyOptions(){return window.SKNoveltyForm?.update()}
 async function editPerson(id){const p=(await all('personal')).find(x=>x.id===id&&!x.deleted);if(!p)return;const f=$('#personalForm');for(const[k,v]of Object.entries(p))if(f.elements[k])f.elements[k].value=v??'';updatePersonDeleteButton();$('#personSaveBtn').textContent='Guardar cambios';window.SKCargoSearch?.refresh();f.scrollIntoView({behavior:'smooth',block:'start'})}
 function updatePersonDeleteButton(){

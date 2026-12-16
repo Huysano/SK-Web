@@ -120,7 +120,7 @@ async function refreshRequestButton(){
   button.hidden=true;const version=++requestViewVersion,id=form.elements.id.value;
   if(!id||!window.SKAdminAuth?.canManageAssets?.()||typeof all!=='function')return;
   const assets=await all('assets'),asset=assets.find(row=>row.id===id);
-  if(version!==requestViewVersion||form.elements.id.value!==id||!asset||asset.deleted)return;
+  if(version!==requestViewVersion||form.elements.id.value!==id||!asset||asset.deleted||window.SKAdminAuth.retiredReadOnly?.(asset))return;
   if(asset.legacyUnmarked){
     if(asset.markRelease){note.textContent='Marca liberada: '+asset.markRelease.code+' · '+new Date(asset.markRelease.at).toLocaleString('es-CO');note.hidden=false;label.classList.remove('criterion-disabled-field');}
     return;
@@ -147,6 +147,7 @@ async function correctDuplicate(id){
     if(!await window.skSyncApi.sync({silent:true,forceFull:true}))throw new Error('No se pudo sincronizar. Resuelve el aviso de la nube y vuelve a intentar la corrección.');
     if(form?.elements.id.value!==id||form?.dataset.historyEditRevision)return false;
     const assets=await all('assets'),asset=assets.find(row=>row.id===id);
+    window.SKAdminAuth.requireAssetOperation?.(asset);
     if(!asset||asset.deleted||!eligible(asset)||!hasDuplicateMark(assets,asset)){alert('No se encontró una marca duplicada en esta ficha después de sincronizar.');return false;}
     if(asset.syncState==='pending')throw new Error('Este activo tiene cambios pendientes. Sincronízalos antes de corregir su marca.');
     const expectedMark=clean(asset.nuevaMarca).toUpperCase(),identity=[asset.clase,asset.fabricante,asset.serial&&'Serial: '+asset.serial].filter(Boolean).join(' · ');
@@ -177,6 +178,7 @@ async function releaseLegacyMark(id){
     if(!await window.skSyncApi.sync({silent:true,forceFull:true}))throw new Error('Sincroniza primero los cambios pendientes.');
     const asset=(await all('assets')).find(row=>row.id===id);
     if(form.elements.id.value!==id||form.dataset.historyEditRevision)return false;
+    window.SKAdminAuth.requireAssetOperation?.(asset);
     if(!asset||asset.deleted||asset.syncState!=='synced'||asset.nuevaMarca!==displayed||!displayed)throw new Error('La ficha cambió. Vuelve a abrirla y revisa la marca.');
     const identity=[asset.clase,asset.numeroClase&&'N.º '+asset.numeroClase,asset.fabricante,asset.serial&&'Serial '+asset.serial].filter(Boolean).join(' · ');
     if(!confirm('¿Liberar '+displayed+' de '+identity+'?\n\nConfirma que el equipo no lleva físicamente '+displayed+'. El activo conservará su ficha y su historial. La marca podrá asignarse a otro equipo de la misma mina.'))return false;
@@ -199,6 +201,7 @@ async function requestExisting(id){
   requesting=true;
   try{
     const asset=(await all('assets')).find(row=>row.id===id);
+    window.SKAdminAuth.requireAssetOperation?.(asset);
     if(!asset||asset.deleted||!eligible(asset)||clean(asset.nuevaMarca))return false;
     if(asset.markRequest==='existing-v1'&&asset.markStatus==='pending')return false;
     if(asset.syncState==='pending'){alert('Sincroniza primero los cambios guardados de este activo y luego solicita su marca nueva.');window.skSyncApi?.schedule?.(300);return false;}

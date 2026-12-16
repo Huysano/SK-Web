@@ -308,9 +308,8 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 .assetSortEntry {display:inline-flex;align-items:center;border:1px solid #aac1cf;border-radius:.4rem;background:#edf4f8}
 .assetSortEntry button,#assetQueryList th button {background:transparent;border:0;color:#173d59;font:inherit;cursor:pointer}
 .assetSortEntry button {padding:.25rem .4rem;min-height:2rem;font-size:.88rem}
-#assetQueryList :is(table,thead,tbody) {display:block;width:100%;border-spacing:0}
-#assetQueryList thead,#assetQueryList .assetQueryNoveltyDate {display:none}
-#assetQueryList .assetQueryNoveltyTitle {grid-column:1/-1;overflow-wrap:anywhere}
+#assetQueryList {max-width:100%;overscroll-behavior-x:contain}
+#assetQueryList table {border-spacing:0}
 #assetQueryList :is(th,td) {min-width:0;padding:0;text-align:left}
 #assetQueryList th button {display:block;width:100%;padding:0;min-height:0;overflow-wrap:anywhere;text-align:left;text-transform:none;letter-spacing:normal}
 #assetQueryList th button span {color:#466c83}
@@ -492,9 +491,10 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 }
 .assetPickerRows .assetRowExternal {box-shadow:inset 3px 0 #b7791f}
 .assetPickerRows .assetRow:is(:hover,:focus-visible),:is(#assetListClasses,#novClassOptions,#assetQueryClasses) button:is(:hover,:focus-visible) {background:#e5f0f7}
-.assetPickerRows .assetRowRetired {background:#fceceb;color:#343940}
-.assetPickerRows .assetRowRetired:is(:hover,:focus-visible) {background:#f8dbd9}
-.assetRowRetired .assetStateValue {color:#842b34;font-weight:650}
+.assetPickerRows .assetRowRetired {background:#dce0e4;color:#263540}
+.assetPickerRows .assetRowRetired:is(:hover,:focus-within) {background:#ced5db}
+.assetRowRetired .assetStateValue {color:#31414e;font-weight:650}
+.assetPickerRows .assetRow.assetRowInspection {outline:2px solid #395974;outline-offset:-2px}
 .assetPickerRows .assetRowExternalYt {box-shadow:inset 5px 0 #b7791f}
 .assetPickerRows .assetRowExternalYt:not(.assetRowRetired) {background-color:#fff8e8}
 .assetPickerRows .assetRowExternalYt:not(.assetRowRetired):is(:hover,:focus-visible) {background-color:#fff1cf}
@@ -524,28 +524,35 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
   .assetPickerRows .assetListCaption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
 }
 
+#assetQueryList table {display:grid;width:max-content;grid-template-columns:var(--asset-query-columns,none)}
+#assetQueryList :is(thead,tbody,.assetListHeader,.assetListFields) {
+  display:grid;width:auto;grid-column:1/-1;grid-template-columns:subgrid;gap:0;padding:0
+}
+#assetQueryList thead {position:sticky;top:0;z-index:1;align-items:stretch;background:#e3eff7;color:#173d59;font-size:.76rem;font-weight:650}
+#assetQueryList thead tr {display:contents}
+#assetQueryList th[rowspan] {grid-row:span 2;align-content:center}
+#assetQueryList .assetQueryNoveltyGroup {grid-column:span 2;text-align:center;border-bottom:1px solid #b6ccda}
+#assetQueryList .assetListFields {align-items:center}
+#assetQueryList :is(th,td) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.2rem .55rem}
+#assetQueryList th {position:relative;padding:.34rem .85rem .34rem .55rem}
+#assetQueryList th button {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#assetQueryList .assetRow small {display:inline;margin:0 0 0 .5rem}
+#assetQueryList .assetListCaption {display:none}
+@media(max-width:999px){
+  #assetQueryList .assetListFields {min-height:2.75rem}
+  #assetQueryList th[rowspan]:first-child,#assetQueryList tbody td:first-child {
+    position:sticky;left:0;z-index:1;align-self:stretch;align-content:center;background-color:inherit;border-right:1px solid #b6c5cf
+  }
+  #assetQueryList thead {z-index:2}
+  #assetQueryList th[rowspan]:first-child {background:#e3eff7}
+}
+
 @media(min-width:1000px){
   #assetQueryAddOrder,#assetQueryOrder:has(#assetQueryPriorities:empty):not([hidden]) {display:none}
   #assetQueryPicker .assetPickerMeta {display:grid;grid-template-columns:subgrid;column-gap:inherit}
   #assetQueryCount {grid-column:1/3}
   #assetQueryAutoWidth {grid-column:3;justify-self:stretch;display:inline-block;min-height:1.8rem;padding:.2rem .55rem;background:white;color:#173d59;border:1px solid #aac1cf}
   #assetQueryAutoWidth:disabled {opacity:.55}
-  #assetQueryList table {display:grid;width:max-content;grid-template-columns:var(--asset-query-columns,none)}
-  #assetQueryList :is(thead,tbody,.assetListHeader,.assetListFields) {
-    display:grid;width:auto;grid-column:1/-1;grid-template-columns:subgrid;gap:0;padding:0
-  }
-  #assetQueryList thead {position:sticky;top:0;z-index:1;align-items:stretch;background:#e3eff7;color:#173d59;font-size:.76rem;font-weight:650}
-  #assetQueryList thead tr {display:contents}
-  #assetQueryList th[rowspan] {grid-row:span 2;align-content:center}
-  #assetQueryList .assetQueryNoveltyGroup {grid-column:span 2;text-align:center;border-bottom:1px solid #b6ccda}
-  #assetQueryList .assetQueryNoveltyDate {display:block}
-  #assetQueryList .assetQueryNoveltyTitle {grid-column:auto}
-  #assetQueryList .assetQueryMobileStamp {display:none}
-  #assetQueryList .assetListFields {align-items:center}
-  #assetQueryList :is(th,td) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.2rem .55rem}
-  #assetQueryList th {position:relative;padding:.34rem .85rem .34rem .55rem}
-  #assetQueryList th button {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  #assetQueryList .assetRow small {display:inline;margin:0 0 0 .5rem}
   #assetQueryList .assetColumnGrip {
     display:grid;place-items:center;position:absolute;inset:0 0 0 auto;width:.65rem;cursor:col-resize;
     touch-action:none;user-select:none

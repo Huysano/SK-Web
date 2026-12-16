@@ -67,6 +67,10 @@ async function request(action,body={},withKey=false){
 function ready(){return Boolean(validated&&token&&validUser(user)&&sessionPolicy.check())}
 function isOwner(){return ready()&&user.role==='owner'}
 function isAdmin(){return ready()&&['owner','admin'].includes(user.role)}
+function retiredReadOnly(asset){return !!window.SKAssetHistory?.isRetired?.(asset)&&!isOwner()}
+function requireAssetOperation(asset){
+ if(retiredReadOnly(asset))throw new Error('Activo dado de baja. Solo el administrador maestro puede realizar operaciones con esta ficha.');
+}
 function canManageAssets(){return ready()}
 function canView(view){return view!=='consumption'&&view!=='inventoryStockAdmin'&&ready()&&(isAdmin()||assistantViews.has(view))}
 function saveSession(result,online=true){const nextUser=checkSession(result,result.token);if(online)sessionPolicy.signedIn(result.token);else if(!sessionPolicy.allows(result.token))throw new Error(sessionPolicy.loginMessage);token=result.token;user=nextUser;validated=true;sessionStorage.setItem('skAdminToken',token);sessionStorage.setItem('skAdminUser',JSON.stringify(user));applyPermissions();hideGate();window.dispatchEvent(new CustomEvent('skadmin-authenticated',{detail:{user}}));window.skSyncApi?.sync?.({silent:true})}
@@ -185,7 +189,7 @@ window.addEventListener('skadmin-permissions',polishAdminUsersButton);
 document.addEventListener('click',event=>{const button=event.target.closest?.('[data-view],[data-home-view],[data-open]');if(!button)return;const view=button.dataset.view||button.dataset.homeView||button.dataset.open;if(button.classList.contains('homeAccessRegister'))return;if(view&&!canView(view)){event.preventDefault();event.stopImmediatePropagation()}},true);
 document.addEventListener('submit',event=>{const view=event.target.closest?.('main .view');if(view&&!canView(view.id)){event.preventDefault();event.stopImmediatePropagation()}},true);
 
-window.SKAdminAuth={waitForLoginRenewal,requireActive:()=>sessionPolicy.requireActive(token),sessionRejected:sessionPolicy.reject,synced:sessionPolicy.synced,token:()=>token,user:()=>user,ready,isOwner,isAdmin,canManageAssets,canView,request,logout,openUsers};
+window.SKAdminAuth={waitForLoginRenewal,requireActive:()=>sessionPolicy.requireActive(token),sessionRejected:sessionPolicy.reject,synced:sessionPolicy.synced,token:()=>token,user:()=>user,ready,isOwner,isAdmin,retiredReadOnly,requireAssetOperation,canManageAssets,canView,request,logout,openUsers};
  function mountSettings(){
   const auth=window.SKAdminAuth,host=document.querySelector('#adminUserManagement .adminAccessRow');
   if(!host||!auth)return;

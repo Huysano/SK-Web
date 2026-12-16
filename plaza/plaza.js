@@ -93,7 +93,7 @@ const deviceAccess=createDeviceAccess('sk-plaza');
   const itemSearchLabel=item=>[itemName(item)||'Elemento',...itemAliases(item)].join(' · ');
   const assetNumber=asset=>String(asset.numeroClase||asset.numeroYT||asset.orden||'').trim();
   function options(rows,label){return '<option value="">Seleccionar…</option>'+rows.filter(row=>!row.deleted).map(row=>`<option value="${esc(row.id)}">${esc(label(row))}</option>`).join('')}
-  function isRetired(asset){return /dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)}
+  function isRetired(asset){return window.SKAssetHistory.isRetired(asset)}
   function isFixedItem(item){const value=item?.isFixedAsset??item?.esActivoFijo??item?.fixedAsset??item?.CI_ES_A_FIJO;return value===true||['true','si','sí','1','yes'].includes(norm(value))}
   function isEppDeliveryItem(item){return item?.isEpp===true&&!isFixedItem(item)}
   function replacementApplies(item,row={}){return isEppDeliveryItem(item)&&!row.assetId&&norm(row.deliveryType)!=='prestamo'}
@@ -139,7 +139,7 @@ const deviceAccess=createDeviceAccess('sk-plaza');
     for(const event of later)scoped[event.source].push(event.raw);
     return window.SKAssetHistory.project(current,scoped);
   }
-  function assetAvailableForDelivery(asset,options){
+  function assetAvailableForDelivery(asset,options={}){
     if(!asset||asset.syncRejected||asset.syncError||asset.bridgePending||asset.status==='rejected'||asset._historyConfirmed===false)return false;
     const current=plazaAssetProjection(asset).asset;
     if(asset.requiresWarehouseIncome===true){
@@ -151,7 +151,10 @@ const deviceAccess=createDeviceAccess('sk-plaza');
         Date.parse(row.createdAt)>requiredAt&&norm(row.receivedState)==='operativo/a'&&norm(row.incomeType)!=='reparacion');
       if(!received&&!repairExit)return false;
     }
-    return Boolean(window.SKAssetHistory?.available(current,{},options));
+    const allowRetired=user?.principal===true;
+    // La ficha proyectada muestra «Desechado/a» al dar de baja. Solo un ingreso real acredita Plaza.
+    const location=allowRetired&&isRetired(current)&&isRetired(asset)?asset.ubicacion:current.ubicacion;
+    return window.SKAssetHistory.availableInWarehouse(current,location,{...options,allowRetired});
   }
   function availableAssets(item,includeAdded=false){const className=norm(itemName(item)),reserved=new Set(deliveryDraft.map(row=>row.assetId).filter(Boolean));return(data.assets||[]).filter(asset=>norm(asset.clase)===className&&(includeAdded||!reserved.has(asset.id))&&assetAvailableForDelivery(asset)).sort((a,b)=>(Number(assetNumber(a))||Number.MAX_SAFE_INTEGER)-(Number(assetNumber(b))||Number.MAX_SAFE_INTEGER)||assetNumber(a).localeCompare(assetNumber(b),'es',{numeric:true})||(a.serial||'').localeCompare(b.serial||'','es',{numeric:true}))}
   function movementAssetLabel(row){return window.SKAssetRules.movementLabel(row,data.assets||[],assetLabel)}
@@ -188,10 +191,13 @@ const deviceAccess=createDeviceAccess('sk-plaza');
       const hits=deliveryAssetResults(rows,query);
       const needsIncome=deliveryAssetResults((data.assets||[]).filter(asset=>!asset.deleted&&norm(asset.clase)===norm(itemName(item))&&
         (window.SKAssetHistory.isLost(asset)||asset.requiresWarehouseIncome===true&&!isRetired(asset)&&!assetAvailableForDelivery(asset))),query);
+      const retiredRows=deliveryAssetResults((data.assets||[]).filter(asset=>!asset.deleted&&norm(asset.clase)===norm(itemName(item))&&
+        isRetired(asset)&&!assetAvailableForDelivery(asset)),query);
+      const previews=retiredRows.map(({asset,lines,detail})=>`<button type="button" class="retiredPreview" data-preview-retired="${esc(asset.id)}"><span class="itemSearchNames"><strong>${query.html(lines[0])}</strong>${detail?'<small>'+query.html(detail)+'</small>':''}<small>Dado de baja · Solo consulta</small></span></button>`).join('');
       // Las opciones bloqueadas quedan fuera de la navegación por teclado y del saldo.
       const blocked=needsIncome.map(({asset,lines,detail})=>`<button type="button" role="option" disabled aria-disabled="true"><span class="itemSearchNames"><strong>${query.html(lines[0])}</strong>${detail?'<small>'+query.html(detail)+'</small>':''}<small style="color:#8b231b">${window.SKAssetHistory.isLost(asset)?'Extravío · ':''}Entrega bloqueada. Registra primero su ingreso en Plaza Blending.</small></span></button>`).join('');
       visibleRows=hits.map(hit=>hit.asset);activeIndex=-1;input.removeAttribute('aria-activedescendant');
-      menu.innerHTML=hits.map(({asset,lines,detail},index)=>`<button type="button" role="option" tabindex="-1" id="deliveryAssetOption-${index}" data-asset-id="${esc(asset.id)}" aria-selected="${asset.id===select.value}"><span class="itemSearchNames"><strong>${query.html(lines[0])}</strong>${detail?'<small>'+query.html(detail)+'</small>':''}${deliveryDraft.some(row=>row.assetId===asset.id)?'<small>Ya agregado a esta entrega</small>':''}</span></button>`).join('')+blocked||`<p role="status">${rows.length?'No hay activos que coincidan con la búsqueda.':'No hay activos disponibles de esta clase.'}</p>`;
+      menu.innerHTML=hits.map(({asset,lines,detail},index)=>`<button type="button" role="option" tabindex="-1" id="deliveryAssetOption-${index}" data-asset-id="${esc(asset.id)}" class="${isRetired(asset)?'retiredPreview':''}" aria-selected="${asset.id===select.value}"><span class="itemSearchNames"><strong>${query.html(lines[0])}</strong>${detail?'<small>'+query.html(detail)+'</small>':''}${deliveryDraft.some(row=>row.assetId===asset.id)?'<small>Ya agregado a esta entrega</small>':''}</span></button>`).join('')+blocked+previews||`<p role="status">${rows.length?'No hay activos que coincidan con la búsqueda.':'No hay activos disponibles de esta clase.'}</p>`;
       menu.hidden=false;field.classList.add('isOpen');input.setAttribute('aria-expanded','true');
     };
     const refresh=()=>{
@@ -227,7 +233,11 @@ const deviceAccess=createDeviceAccess('sk-plaza');
       menu.querySelectorAll('[data-asset-id]').forEach((button,index)=>{button.dataset.active=String(index===activeIndex)});
       const button=menu.querySelector(`#deliveryAssetOption-${activeIndex}`);input.setAttribute('aria-activedescendant',button.id);button.scrollIntoView({block:'nearest'});
     });
-    menu.addEventListener('click',event=>{const button=event.target.closest('[data-asset-id]');if(button)choose(button.dataset.assetId)});
+    menu.addEventListener('click',event=>{
+      const preview=event.target.closest('[data-preview-retired]');
+      if(preview){preview.focus();return}
+      const button=event.target.closest('[data-asset-id]');if(button)choose(button.dataset.assetId)
+    });
     document.addEventListener('click',event=>{if(form.dataset.assetStep!=='search'&&!field.contains(event.target))close()});
     field._refreshAssetSearch=refresh;refresh();
   }
@@ -853,8 +863,9 @@ function matchesItemSearch(text,number,query){
       const syncToken=token;
       const result=await post({action:'plazaSync',token:syncToken,includeQuantityHistory:!Array.isArray(data.warehouseQuantityHistory),syncProtocol:'plaza-receipts-v1',since:silent&&collaboratorRevisionApi&&collaboratorRevisionApi===api()?(localStorage.getItem('skPlazaServerUpdatedAt')||''):'',data:sent,operationalHistoryV1:true,...(data.capabilities?.assetAvailabilityV1===true?{assetAvailabilityVersion:1}:{})});
       if(!result||result.ok!==true)throw new Error('No se recibió confirmación de la base central.');
-      if(syncToken===token && ['plaza_operator','plaza_assistant','plaza_supervisor','plaza_admin'].includes(result.sessionRole) && result.sessionRole!==user?.role){
-        user={...user,role:result.sessionRole};
+      const principalChanged=typeof result.sessionPrincipal==='boolean' && result.sessionPrincipal!==(user?.principal===true);
+      if(syncToken===token && ['plaza_operator','plaza_assistant','plaza_supervisor','plaza_admin'].includes(result.sessionRole) && (result.sessionRole!==user?.role||principalChanged)){
+        user={...user,role:result.sessionRole,...(principalChanged?{principal:result.sessionPrincipal}:{})};
         sessionStorage.setItem('skPlazaUser',JSON.stringify(user));
         const cached=deviceAccess.byToken(token);
         if(cached)deviceAccess.refresh(token,{...cached,user});
@@ -1509,7 +1520,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       .sort((a,b)=>movementDate(b)-movementDate(a));
   }
   function queryMovementCard(row){if(row.movementType==='REVERSIÓN')return `<article${reversalAppearance(row)}><div><b>REVERSIÓN · ${esc(movementItem(row))}</b><span>${esc(movementDate(row)?.toLocaleString('es-CO'))}</span>${reversalBalance(row)}${reversalStatus(row)}${reversalRequester(row)}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}</div></article>`;const person=queryPerson(row),name=row.queryType==='INGRESO'?(row.broughtByName||person?.nombre):(row.recipientName||person?.nombre),unit=findItem(row.itemId)?.unit||findItem(row.itemId)?.CI_UNIDAD_MEDIDA||'unidades';return `<article${reversalAppearance(row)}><div><b>${esc(row.queryType)} · ${esc(movementItem(row))}</b>${reversalStatus(row)}<span>${esc(movementDate(row)?.toLocaleString('es-CO'))} · Cantidad: ${esc(row.quantity??1)} ${esc(unit)}</span><span>${row.queryType==='INGRESO'?'Trae':row.exitKind==='mine'?'Quién transporta':'Recibe'}: ${esc(name||'No informado')} · Documento: ${esc(person?.documento||row.recipientDocument||row.broughtByDocument||'No informado')}</span>${!['INGRESO','DEVOLUCIÓN'].includes(row.queryType)?`<span>${row.exitKind==='mine'?'Empresa de quien transporta':'Empresa receptora'}: ${esc(String(row.recipientCompany||'').trim()||'Sin empresa registrada')}</span>`:''}${deliveryReplacementLabel(row)?`<span>Trae reposición: ${esc(deliveryReplacementLabel(row))}</span>`:''}${row.assetLabel?`<span>Activo: ${esc(movementAssetLabel(row))}</span>`:''}${row.destination?`<span>Destino: ${esc(row.destination)}</span>`:''}${row.notes?`<span>Observaciones: ${esc(row.notes)}</span>`:''}${loanReturnSummary(row)?`<span>${esc(loanReturnSummary(row))}</span>`:''}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}</div></article>`}
-  function queryStock(item){if(!isFixedItem(item))return itemAvailability(item);return(data.assets||[]).filter(asset=>norm(asset.clase)===norm(itemName(item))&&assetAvailableForDelivery(asset)).length}
+  function queryStock(item){if(!isFixedItem(item))return itemAvailability(item);return(data.assets||[]).filter(asset=>norm(asset.clase)===norm(itemName(item))&&!isRetired(asset)&&assetAvailableForDelivery(asset)).length}
   let stockGroup='',stockRootFilter='';
   const stockBalances=new Map();
   function stockEntries(items,group,query){
@@ -1564,7 +1575,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     ['label','ACTIVO'],['number','N.º DE CLASE'],['mark','MARCA'],['serial','SERIAL'],
     ['state','ESTADO'],['location','UBICACIÓN'],['area','ÁREA'],['responsible','RESPONSABLE REGISTRADO']
   ];
-  let assetConsultationSource=null,assetConsultationCache=[];
+  let assetConsultationSource=null,assetConsultationCache=[],highlightedQueryAsset='';
   function assetRepairDays(asset,at=Date.now()){
     if(!asset.repairStartedAt&&norm(asset.estado)!=='en reparacion')return '';
     const started=Date.parse(asset.repairStartedAt);
@@ -1631,17 +1642,18 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     const {query,rows,total}=filteredAssetConsultation(refresh);
     section.querySelector('tbody').innerHTML=rows.map(row=>{
       const {asset,values}=row,extra=query.extra(asset,row.visibleText);
-      const cells=assetConsultationColumns.map(([key,title])=>{
+      const cells=assetConsultationColumns.map(([key])=>{
         const value=values[key]||(key==='location'?'Sin ubicación registrada':key==='state'?'Sin estado registrado':'—');
         const detail=key==='label'?[row.detail,extra].filter(Boolean).join(' · '):'';
         const status=key==='state'&&values.status?'<small class="plazaAssetStatus">'+esc(values.status)+'</small>':'';
         const days=key==='state'?assetRepairDays(asset):'';
         const repair=key==='state'&&(asset.repairStartedAt||norm(asset.estado)==='en reparacion')?'<small class="plazaAssetRepairDays">'+
           (days===''?'Sin fecha de reparación registrada':days+' '+(days===1?'día':'días')+' en reparación')+'</small>':'';
-        return '<td><span class="plazaAssetCaption">'+title+'</span><span>'+query.html(value)+'</span>'+
+        const content=key==='label'?'<button type="button" class="plazaAssetHighlight" aria-pressed="'+(highlightedQueryAsset===asset.id)+'">'+query.html(value)+'</button>':'<span>'+query.html(value)+'</span>';
+        return '<td>'+content+
           (detail?'<small>'+query.html(detail)+'</small>':'')+repair+status+'</td>';
       }).join('');
-      return '<tr data-plaza-query-asset="'+esc(asset.id)+'">'+cells+'</tr>';
+      return '<tr data-plaza-query-asset="'+esc(asset.id)+'" class="'+[isRetired(asset)?'retiredPreview':'',highlightedQueryAsset===asset.id?'isHighlighted':''].join(' ')+'">'+cells+'</tr>';
     }).join('');
     $('#plazaAssetCount').textContent=rows.length+' '+(rows.length===1?'activo encontrado':'activos encontrados')+' · '+total+' registrados';
     $('#plazaAssetEmpty').hidden=rows.length>0;
@@ -1678,11 +1690,21 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       'placeholder="Clase, número, marca, serial, estado, ubicación, área o responsable…"></label>'+
       '<label for="plazaAssetState">ESTADO<select id="plazaAssetState"><option value="">Todos los estados</option><option value="repair">En reparación</option></select></label></div>'+
       '<p id="plazaAssetCount" role="status" aria-live="polite"></p>'+
-      '<div class="plazaAssetTableWrap"><table><thead><tr>'+assetConsultationColumns.map(([,title])=>'<th scope="col">'+title+'</th>').join('')+
+      '<div class="plazaAssetTableWrap" role="region" aria-label="Activos fijos" tabindex="0"><table><thead><tr>'+assetConsultationColumns.map(([,title])=>'<th scope="col">'+title+'</th>').join('')+
       '</tr></thead><tbody></tbody></table></div><p id="plazaAssetEmpty" class="permission" hidden></p>';
     $('#stockQuery').after(section);
     $('#plazaAssetSearch').addEventListener('input',()=>renderAssetConsultation());
     $('#plazaAssetState').addEventListener('change',()=>renderAssetConsultation());
+    section.querySelector('tbody').addEventListener('click',event=>{
+      const row=event.target.closest('[data-plaza-query-asset]');
+      if(!row)return;
+      highlightedQueryAsset=highlightedQueryAsset===row.dataset.plazaQueryAsset?'':row.dataset.plazaQueryAsset;
+      for(const record of section.querySelectorAll('[data-plaza-query-asset]')){
+        const selected=record.dataset.plazaQueryAsset===highlightedQueryAsset;
+        record.classList.toggle('isHighlighted',selected);
+        record.querySelector('.plazaAssetHighlight').setAttribute('aria-pressed',String(selected));
+      }
+    });
     $('#plazaAssetExcel').addEventListener('click',exportAssetConsultation);
   }
   function queryAssignedAssets(){const person=(data.personal||[]).find(p=>p.id===historyPersonId);return(data.assets||[]).map(asset=>window.SKAssetHistory.project(asset,data).asset).filter(asset=>validQueryRow(asset)&&!isRetired(asset)&&norm(asset.ubicacion)!=='bodega de superficie'&&(String(asset.asignadaId||'')===historyPersonId||person?.documento&&String(asset.documentoAsignado||'')===String(person.documento)))}

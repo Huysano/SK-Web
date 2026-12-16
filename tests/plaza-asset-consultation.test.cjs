@@ -6,7 +6,7 @@ const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 const clone=value=>JSON.parse(JSON.stringify(value));
 const incident='2026-12-10T15:00:00.000Z',receivedAt='2026-12-14T15:00:00.000Z';
 
-function harness(initial={}){
+function harness(initial={},sessionUser={id:'operator',documento:'operator',role:'plaza_operator'}){
  const nodes=new Map(),downloads=[],alerts=[],writes=[],storage=new Map();
  const makeNode=()=>({value:'',hidden:false,textContent:'',innerHTML:'',dataset:{},style:{},classList:{add(){},remove(){}},
    addEventListener(){},setAttribute(){},removeAttribute(){}});
@@ -15,7 +15,7 @@ function harness(initial={}){
   alert:message=>alerts.push(message),navigator:{onLine:true},
   window:{SKEntry:entry,alert:message=>alerts.push(message),addEventListener(){},dispatchEvent(){},SK_SYNC_CONFIG:{apiUrl:'https://fixture.invalid/'},
    SKPlazaLocal:{write:async value=>writes.push(clone(value))}},
-  sessionStorage:{getItem:key=>key==='skPlazaToken'?'test':key==='skPlazaUser'?JSON.stringify({id:'operator',documento:'operator',role:'plaza_operator'}):null,setItem(){}},
+  sessionStorage:{getItem:key=>key==='skPlazaToken'?'test':key==='skPlazaUser'?JSON.stringify(sessionUser):null,setItem(){}},
   localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}});
  for(const file of ['asset-history.js','asset-search.js','asset-record-rules.js','spare-groups.js','plaza/asset-returns.js'])vm.runInContext(read(file),ctx);
  const source=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
@@ -50,6 +50,19 @@ test('la consulta incluye todos los estados y clases, con ubicación, mina y res
  assert.equal(h.api.available(data.assets[0]),true);
  for(const id of ['retired','lost','repair','other','assigned'])assert.equal(h.api.available(data.assets.find(row=>row.id===id)),false,id);
  assert.deepEqual(data,before);
+});
+
+test('solo la sesión principal opera sobre una baja desde su bodega sin omitir los requisitos del movimiento',()=>{
+ const data=seed(),retired=asset('one',{estado:'Dado/a de baja'});data.assets=[retired];
+ for(const session of [{role:'plaza_operator'},{role:'plaza_admin'},{role:'plaza_admin',principal:true}]){
+  const h=harness(data,session);
+  assert.equal(h.api.rows().length,1);
+  assert.equal(h.api.available(retired,{allowRetired:true}),session.principal===true);
+  assert.equal(h.api.options(data.inventoryCriteria[0]).length,session.principal===true?1:0);
+  assert.equal(h.api.available({...retired,ubicacion:'Desechado/a'}),false);
+  assert.equal(h.api.available({...retired,requiresWarehouseIncome:true}),false);
+  assert.equal(h.api.available({...retired,syncRejected:true}),false);
+ }
 });
 
 test('proyecta la ubicación de un movimiento válido, etiqueta pendientes y no usa un destino rechazado como ubicación',()=>{

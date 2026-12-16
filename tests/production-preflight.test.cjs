@@ -73,7 +73,8 @@ test('consumption verifies the responsible person and mechanic scope using the l
  assert.throws(()=>r.c.prepareConsumptionRows([line],{...shared,responsableId:'person2'},current,r.c.session.user),/a su nombre/);
  assert.equal(r.c.prepareConsumptionRows([line],{...shared,responsableId:'person2'},current,{...r.c.session.user,roles:['mechanic','admin']})[0].responsableId,'person2');
  current.assets[0]={...machine,estado:'Dado/a de baja'};
- assert.throws(()=>r.c.prepareConsumptionRows([line],shared,current,r.c.session.user),/equipo habilitado/);
+ assert.throws(()=>r.c.prepareConsumptionRows([line],shared,current,{...r.c.session.user,role:'admin'}),/equipo habilitado/);
+ assert.equal(r.c.prepareConsumptionRows([line],shared,current,{...r.c.session.user,role:'admin',principal:true})[0].assetId,machine.id);
 });
 
 test('a removed spare cannot enter the queue even if it was selected before local catalogue changed',async()=>{

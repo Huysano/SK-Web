@@ -103,12 +103,11 @@ body:has(#workspace:not([hidden]) #changeProductionModule:not([hidden])){padding
 #warehouseTable.warehouseAssetDirectory th{background:#e6eef3;color:#173d59}
 #warehouseTable.warehouseAssetDirectory td[colspan]{text-align:center;line-height:1.5}
 #warehouseTable.warehouseAssetDirectory td[colspan] button{min-height:44px;white-space:normal}
-@media(max-width:720px){
- #warehouseTable.warehouseAssetDirectory{display:block;background:transparent;border:0}
- #warehouseTable.warehouseAssetDirectory thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #warehouseTable.warehouseAssetDirectory tbody{display:block}
- #warehouseTable.warehouseAssetDirectory tr{display:block;margin-bottom:12px;padding:8px 12px;border:1px solid #b5c8d3;border-radius:10px;background:#f8fafc}
- #warehouseTable.warehouseAssetDirectory td{display:block;min-width:0;padding:7px 0;border:0;text-align:left}
- #warehouseTable.warehouseAssetDirectory td[data-label]::before{content:attr(data-label);display:block;margin-bottom:3px;color:#496476;font-size:.73rem;font-weight:750;letter-spacing:.03em}
- #warehouseTable.warehouseAssetDirectory td[data-label="ACTIVO FIJO"]{font-weight:750}
-}
+#warehousePanel .tableWrap:has(.warehouseAssetDirectory){max-width:100%;overflow-x:auto}
+#warehouseTable.warehouseAssetDirectory{min-width:65rem;table-layout:auto}
+#warehouseTable.warehouseAssetDirectory td:not([colspan]){max-width:21rem}
+#warehouseTable.warehouseAssetDirectory tr.retiredAsset>td,#warehouseReturnList article.retiredAsset,
+#machineOptions button.retiredAsset,#machineOptions.ytSheet button.retiredAsset{background:#e1e4e8;color:#313e49}
+#warehouseTable.warehouseAssetDirectory tr:focus>td{background:#dfedf6;box-shadow:inset 0 -2px #457b98}
+#warehouseTable.warehouseAssetDirectory tr.retiredAsset:focus>td,#warehouseReturnList article.retiredAsset:focus,
+#machineOptions button.retiredAsset[aria-pressed="true"],#machineOptions.ytSheet button.retiredAsset[aria-pressed="true"]{background:#cdd4da;color:#253441;box-shadow:inset 0 -2px #687d8d}

@@ -250,8 +250,8 @@ function mountIncome(){
  const updateSelection=mountAssetSelection(form,summary,search);
  let mode='registered',lastItemId='',newValues={},registeredId='';
  const input=name=>panel.querySelector(`[data-income-asset-input="${name}"]`),currentItem=()=>{const data=window.SKPlaza?.getData?.()||{};return(data.inventoryCriteria||[]).find(item=>item.id===form.elements.itemId.value)},selectedAsset=()=> (window.SKPlaza?.getData?.().assets||[]).find(row=>row.id===registeredId);
- const classAssets=item=>{const type=norm(itemName(item));return(window.SKPlaza?.getData?.().assets||[]).filter(asset=>!window.SKPlaza.incomeHasAsset(asset.id)&&!asset.deleted&&!/dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)&&norm(asset.clase)===type).sort((a,b)=>assetNumber(a).localeCompare(assetNumber(b),'es',{numeric:true}))};
- const blockedReason=asset=>/dado\/?a? de baja|retirado|desechado/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)?'Este activo está dado de baja o retirado.':!recovering(asset)&&asset.requiresWarehouseIncome!==true&&norm(asset.ubicacion)==='bodega de superficie'?'Este activo ya está en Bodega de Superficie. No necesita otro ingreso.':'';
+ const classAssets=item=>{const type=norm(itemName(item));return(window.SKPlaza?.getData?.().assets||[]).filter(asset=>!window.SKPlaza.incomeHasAsset(asset.id)&&!asset.deleted&&norm(asset.clase)===type).sort((a,b)=>assetNumber(a).localeCompare(assetNumber(b),'es',{numeric:true}))};
+ const blockedReason=asset=>window.SKAssetHistory.isRetired(asset)&&window.SKPlaza.getUser()?.principal!==true?'Dado de baja · Solo consulta':!recovering(asset)&&asset.requiresWarehouseIncome!==true&&norm(asset.ubicacion)==='bodega de superficie'?'Este activo ya está en Bodega de Superficie. No necesita otro ingreso.':'';
  const matches=query=>query.rows(classAssets(currentItem()),asset=>[
   assetLabel(asset),recovering(asset)?'Extravío · Registrar recuperación':blockedReason(asset)||[asset.ubicacion||'Sin ubicación registrada',asset.minaOrigen&&'Origen: '+asset.minaOrigen].filter(Boolean).join(' · ')
  ]);
@@ -305,9 +305,12 @@ function mountIncome(){
   status.textContent=rows.length?`${rows.length} ${rows.length===1?'activo encontrado':'activos encontrados'}. Selecciona el que ingresa.`:query?`No se encontró un activo con “${query}”. Si no está registrado, elige ACTIVO NUEVO.`:'No hay activos registrados de esta clase. Elige ACTIVO NUEVO para registrarlo.';
   rows.slice(0,20).forEach(({asset,lines,detail})=>{
    const button=document.createElement('button'),label=document.createElement('b'),note=document.createElement('small');
-   button.type='button';button.dataset.incomeAsset=asset.id;button.disabled=!!blockedReason(asset);
+   button.type='button';button.dataset.incomeAsset=asset.id;
+   const retired=window.SKAssetHistory.isRetired(asset);
+   if(retired)button.classList.add('retiredPreview');
+   button.disabled=!!blockedReason(asset)&&!retired;
    label.innerHTML=matcher.html(lines[0]);note.innerHTML=matcher.html([lines[1],detail].filter(Boolean).join(' · '));
-   button.append(label,note);button.addEventListener('click',()=>choose(asset));results.append(button);
+   button.append(label,note);button.addEventListener('click',()=>{if(blockedReason(asset))button.focus();else choose(asset)});results.append(button);
   });
  };
  const refresh=()=>{const id=form.elements.itemId.value;if(id!==lastItemId){lastItemId=id;mode='registered';newValues={};registeredId='';search.value='';incomeType.value='';originMine.value='';clearCondition()}fillMines();configure();if(!registeredId)renderSearch()};

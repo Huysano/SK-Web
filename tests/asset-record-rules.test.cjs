@@ -20,7 +20,7 @@ test('bajas conservan su serial; eliminados, vacíos y No aplica no bloquean otr
  for(const serial of ['',undefined,'No aplica',' no aplica '])assert.equal(duplicateSerial([{id:'1',serial}],{id:'2',serial}),null);
 });
 function deletionUI({owner=true,confirmed=true,fail=false,auth=null}={}){
- const fields={id:{value:'asset-1'}},form={elements:fields,dataset:{autoMarkPolicy:'letters-v1'},reset(){fields.id.value=''}},remove={},save={};
+ const fields={id:{value:'asset-1'},cancel:{type:'reset',disabled:false,dataset:{}}},form={elements:fields,dataset:{autoMarkPolicy:'letters-v1'},reset(){fields.id.value=''}},remove={},save={};
  let rows=[{id:'asset-1',clase:'Pulidora',serial:'SN-1',updatedAt:'2026-10-01T00:00:00Z'}],prompts=0,writes=0,scheduled=0,refreshed=0;const alerts=[];
  const accept={disabled:false},name={};
  const dialog={returnValue:'',querySelector:selector=>selector==='#assetDeleteName'?name:accept,
@@ -28,13 +28,13 @@ function deletionUI({owner=true,confirmed=true,fail=false,auth=null}={}){
   addEventListener(type,close){assert.equal(type,'close');queueMicrotask(()=>{dialog.returnValue=confirmed?'delete':'cancel';close()})}};
  const document={querySelector:selector=>({'#assetDeleteDialog':dialog,'#assetForm':form,'#assetDeleteBtn':remove,'#assetSaveBtn':save}[selector])||null};
  // Read-only mode iterates the actual form controls.
- fields[Symbol.iterator]=function*(){yield fields.id};fields.id.dataset={};
+ fields[Symbol.iterator]=function*(){yield fields.id;yield fields.cancel};fields.id.dataset={};
  const ctx={document,console,window:{addEventListener(){},SKAssetRules:window.SKAssetRules,SKAdminAuth:auth||{canManageAssets:()=>owner,user:()=>({username:'admin',name:'Administrador'})},skSyncApi:{schedule(){scheduled++}}},all:async()=>rows,put:async(_,row)=>{writes++;if(fail)throw new Error('Storage failed');rows=[row]},refresh:async()=>{refreshed++},setTimeout:(fn,ms)=>{assert.equal(ms,3000);if(confirmed)queueMicrotask(fn);return 1},clearTimeout(){},alert:message=>alerts.push(message)};
  let source=fs.readFileSync(path.join(__dirname,'../asset-admin-ui.js'),'utf8');
- source=source.replace('window.addEventListener(\'load\',',"window.__test={deleteAsset,setAssetMode};window.addEventListener('load',");
+ source=source.replace('window.addEventListener(\'load\',',"window.__test={deleteAsset,setAssetMode,display:asset=>{displayedAsset=asset;setAssetMode(true)}};window.addEventListener('load',");
  source=source.replace('saved=true;showLatestSummary(null);form.reset();form.elements.id.value=\'\';delete form.dataset.autoMarkPolicy;updateAssetFields();',"saved=true;showLatestSummary(null);form.reset();form.elements.id.value='';delete form.dataset.autoMarkPolicy;");
  vm.runInNewContext(source,ctx);
- return{run:ctx.window.__test.deleteAsset,mode:ctx.window.__test.setAssetMode,remove,form,rows:()=>rows,stats:()=>({prompts,writes,scheduled,refreshed,alerts})};
+ return{run:ctx.window.__test.deleteAsset,mode:ctx.window.__test.setAssetMode,display:ctx.window.__test.display,remove,save,form,rows:()=>rows,stats:()=>({prompts,writes,scheduled,refreshed,alerts})};
 }
 test('eliminar requiere permiso de activos y confirmación; cancelar no cambia datos',async()=>{
  for(const options of [{owner:false},{confirmed:false}]){const ui=deletionUI(options);await ui.run();assert.equal(ui.stats().writes,0);assert.equal(ui.rows()[0].deleted,undefined);}
@@ -56,7 +56,7 @@ test('criterio sin serial permite identidad interna sin exigir serial ni marca a
 });
 
 function adminPermissions(role,{validated=true,token=true}={}){
- const authWindow={SKEntry:entry,addEventListener(){}},storage={getItem:()=>null,removeItem(){}};
+ const authWindow={SKAssetHistory:require('../asset-history.js'),SKEntry:entry,addEventListener(){}},storage={getItem:()=>null,removeItem(){}};
  const source=fs.readFileSync(path.join(__dirname,'../admin-auth.js'),'utf8').replace('window.SKAdminAuth={',"window.setTestSession=(role,checked,hasToken)=>{user={role,username:'test',name:'Prueba'};validated=checked;token=hasToken?'test':''};window.SKAdminAuth={");
  vm.runInNewContext(source,{window:authWindow,document:{querySelector:()=>null,addEventListener(){}},sessionStorage:storage,localStorage:storage});
  authWindow.setTestSession(role,validated,token);return authWindow.SKAdminAuth;
@@ -66,6 +66,20 @@ test('principal, administrador y auxiliar comparten edición de activos con sesi
   const auth=adminPermissions(role),ui=deletionUI({auth});assert.equal(auth.canManageAssets(),true);assert.equal(auth.isOwner(),role==='owner');
   ui.mode(true);assert.equal(ui.remove.hidden,false);assert.notEqual(ui.form.elements.id.disabled,true);
   await ui.run();assert.equal(ui.stats().writes,1);assert.equal(ui.rows()[0].deletedBy,'test');
+ }
+});
+test('la ficha dada de baja permite salir, bloquea cambios y recupera los controles al abrir un activo vigente',()=>{
+ for(const role of ['assistant','admin','owner']){
+  const auth=adminPermissions(role),ui=deletionUI({auth}),retired={id:'asset-1',estado:'Dado/a de baja'};
+  ui.display(retired);
+  assert.equal(ui.save.disabled,role!=='owner');
+  assert.equal(ui.remove.hidden,role!=='owner');
+  assert.equal(ui.form.elements.cancel.disabled,false);
+  if(role==='owner')assert.doesNotThrow(()=>auth.requireAssetOperation(retired));
+  else assert.throws(()=>auth.requireAssetOperation(retired),/administrador maestro/);
+  ui.display({id:'asset-2',estado:'Operativo/a'});
+  assert.equal(ui.save.disabled,false);assert.equal(ui.remove.hidden,false);
+  assert.notEqual(ui.form.elements.id.disabled,true);
  }
 });
 test('Administrador abre los módulos administrativos sin convertirse en la cuenta principal',()=>{

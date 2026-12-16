@@ -520,8 +520,8 @@ function paintDraft(){
   li.append(identity,button,stepper);return li;
  }));
 }
-function availableForConsumption(asset){
- return !consumptionRetirement(asset);
+function availableForConsumption(asset,actor){
+ return actor?.principal===true||!consumptionRetirement(asset);
 }
 function consumptionRetirement(asset){
  const retired=/dad[oa](?:\/[oa])? de baja|retirad[oa]|desechad[oa]/;
@@ -547,7 +547,7 @@ function machinesForType(){
  return (state.assets||[]).filter(row=>!row.deleted&&norm(row.clase).startsWith(norm(fields.tipoEquipo.value)));
 }
 function selectedMachine(){
- return machinesForType().find(row=>String(row.id)===fields.assetId.value&&availableForConsumption(row));
+ return machinesForType().find(row=>String(row.id)===fields.assetId.value&&availableForConsumption(row,session?.user));
 }
 function filterMachines(){
  const machines=machinesForType(),query=window.SKAssetSearch.query(machineOptions.hidden?'':machineSearch.value);
@@ -574,12 +574,16 @@ function filterMachines(){
   }else{
    button.innerHTML=query.html([lines[0],detail,status].filter(Boolean).join(' · '));
   }
-  if(status){button.disabled=true;return button}
+  if(status)button.className=(button.className||'')+' retiredAsset';
   button.setAttribute('aria-pressed',String(String(asset.id)===fields.assetId.value));
   button.onclick=()=>{
-   fields.assetId.value=asset.id;selectedMachineLabel=machinePickerLabel(asset);
    machineOptions.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
-   button.setAttribute('aria-pressed','true');machineSearch.blur();closeMachine();
+   button.setAttribute('aria-pressed','true');
+   if(!availableForConsumption(asset,session?.user)){
+    fields.assetId.value='';selectedMachineLabel='';return;
+   }
+   fields.assetId.value=asset.id;selectedMachineLabel=machinePickerLabel(asset);
+   machineSearch.blur();closeMachine();
   };
   return button;
  });
@@ -731,7 +735,9 @@ async function performSync(){
    const fresh=await changeState(document,current=>window.SKProductionSync.reconcile(result,received,current,inventoryRequest,incomeChanges));
    if(session===active){
     state=fresh;
-    if(Array.isArray(result.productionRoles)){session.user.roles=result.productionRoles;try{localStorage.setItem(sessionKey,JSON.stringify(session));}catch(_){}}
+    if(Array.isArray(result.productionRoles))session.user.roles=result.productionRoles;
+    if(typeof result.sessionPrincipal==='boolean')session.user.principal=result.sessionPrincipal;
+    try{localStorage.setItem(sessionKey,JSON.stringify(session));}catch{}
     syncFailed=Boolean(fresh.pending.length||fresh.countQueue.length||fresh.incomeChanges.length);
     if(!syncFailed)sessionPolicy.synced(active.token);
     syncError=fresh.pending.find(row=>row.syncError)?.syncError||fresh.incomeChanges.find(row=>row.syncError)?.syncError||fresh.countSyncError||'';
@@ -1087,7 +1093,7 @@ async function openWorkspace({offlineAccess=!navigator.onLine}={}){
 function prepareConsumptionRows(lines,shared,snapshot,actor){
  if(!lines.length)throw new Error('Selecciona al menos un repuesto.');
  const type=shared.tipoEquipo,asset=(snapshot.assets||[]).find(row=>row.id===shared.assetId&&!row.deleted);
- if(!['YT','Columna'].includes(type)||!asset||!norm(asset.clase).startsWith(norm(type))||!availableForConsumption(asset))
+ if(!['YT','Columna'].includes(type)||!asset||!norm(asset.clase).startsWith(norm(type))||!availableForConsumption(asset,actor))
   throw new Error('Selecciona un equipo habilitado para registrar el consumo.');
  const responsible=(snapshot.personal||[]).find(row=>row.id===shared.responsableId&&!row.deleted);
  if(!responsible)throw new Error('Selecciona el mecánico o responsable de la reparación del listado de Personal.');
