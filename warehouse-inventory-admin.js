@@ -16,6 +16,7 @@ const displayDate=value=>Number.isFinite(Date.parse(value))?new Date(value).toLo
 const key=(owner,warehouse)=>'sk-warehouse-inventory-v1:'+encodeURIComponent(owner)+':'+warehouse;
 const clone=value=>JSON.parse(JSON.stringify(value));
 let section,draft,report,history=[],warehouse='plaza',owner='',busy=false,view=0;
+let criteria=new Map(),catalog=[],spareGroup='',rootSearch='';
 const $=selector=>section.querySelector(selector);
 function administrator(){
  window.SKAdminAuth?.requireActive?.();
@@ -24,10 +25,14 @@ function administrator(){
  if(!username)throw new Error('Inicia sesión en SK Web.');
  return username;
 }
+function physicalInput(row,input){
+ if(input.mode==='difference'&&String(input.raw).trim()!=='')return row.quantity+Number(input.raw);
+ return input.raw;
+}
 function parseCount(row,input){
  if(!input||String(input.raw).trim()===''&&!input.bad)return null;
- const value=Number(input.raw),physical=input.mode==='difference'?row.quantity+value:value;
- if(input.bad||!Number.isFinite(value)||!Number.isFinite(physical)||physical<0||physical>Number.MAX_SAFE_INTEGER)
+ const physical=Number(physicalInput(row,input));
+ if(input.bad||!Number.isFinite(physical)||physical<0||physical>Number.MAX_SAFE_INTEGER)
   throw new Error('El saldo físico debe estar entre cero y '+Number.MAX_SAFE_INTEGER+'.');
  if(row.integerOnly&&!Number.isSafeInteger(physical))throw new Error('El elemento requiere cantidades enteras.');
  return {physical,difference:physical-row.quantity};
@@ -59,6 +64,14 @@ function restore(username,target){
  const value=JSON.parse(text);
  if(value.owner!==username||value.warehouse!==target||value.protocol!==protocol||!Array.isArray(value.rows)||!value.values||!value.operationId)
   throw new Error('No se pudo leer el borrador guardado.');
+ // Las diferencias de borradores anteriores se calcularon sobre el saldo de esa captura.
+ for(const row of value.rows){
+  const input=value.values[row.itemId];
+  if(input?.mode!=='difference')continue;
+  input.raw=String(physicalInput(row,input));
+  input.mode='physical';
+ }
+ value.mode='physical';
  return value;
 }
 function message(text){$('#warehouseInventoryStatus').textContent=text||''}
@@ -122,9 +135,7 @@ function mount(){
      ${Object.entries(warehouses).map(([id,{name,logo}])=>`<button type="button" data-warehouse="${id}"><img src="${logo}" alt=""><span>${name}</span></button>`).join('')}
     </div>
    </div>
-   <label>Buscar<input id="warehouseInventorySearch" type="search" placeholder="Elemento" autocomplete="off"></label>
-   <label>Catálogo<select id="warehouseInventoryCatalog"><option value="">Todos</option><option value="common">Elementos comunes</option><option value="spare">Repuestos YT / Columna</option></select></label>
-   <label>Registrar<select id="warehouseInventoryMode"><option value="physical">Cantidad física</option><option value="difference">Diferencia (+ / −)</option></select></label>
+   <label><span id="warehouseInventorySearchLabel">Seleccione el elemento a contar</span><input id="warehouseInventorySearch" type="search" placeholder="Buscar elemento" autocomplete="off"></label>
   </div>
   <div class="warehouseInventoryActions">
    <button type="button" id="warehouseInventoryRefresh">Actualizar saldos</button>
@@ -137,20 +148,38 @@ function mount(){
   </div>
   <dialog id="warehouseInventoryClearInfoDialog" aria-labelledby="warehouseInventoryClearTitle" aria-describedby="warehouseInventoryClearText">
    <h3 id="warehouseInventoryClearTitle">¿Qué hace «Limpiar conteo»?</h3>
-   <p id="warehouseInventoryClearText">Si confirmas, se borran las cantidades y diferencias que ingresaste en el conteo actual de <strong id="warehouseInventoryClearName"></strong> en este equipo, incluso las que estén ocultas por un filtro. Los saldos del sistema y los inventarios ya guardados se conservan.</p>
+   <p id="warehouseInventoryClearText">Si confirmas, se borran las cantidades físicas que ingresaste en el conteo actual de <strong id="warehouseInventoryClearName"></strong> en este equipo, incluso las que estén ocultas por un filtro. También se quitan sus diferencias calculadas. Los saldos del sistema y los inventarios ya guardados se conservan.</p>
    <button type="button" autofocus>Entendido</button>
   </dialog>
   <p id="warehouseInventoryStamp" class="warehouseInventoryStamp"></p>
   <label id="warehouseInventoryHistoryLabel" hidden>Inventario guardado<select id="warehouseInventoryHistorySelect"><option value="">Selecciona un inventario</option></select></label>
   <p id="warehouseInventorySummary" role="status"></p>
+  <div class="warehouseInventoryFolderPath" hidden>
+   <button type="button" id="warehouseInventoryCatalogBack">‹ Todos los elementos</button>
+   <strong id="warehouseInventoryFolderName"></strong>
+  </div>
   <div class="warehouseInventoryTable"><table><thead><tr><th scope="col">Elemento</th><th scope="col">Saldo del sistema</th><th scope="col">Cantidad física</th><th scope="col">Diferencia</th></tr></thead><tbody id="warehouseInventoryRows"></tbody></table></div>
   <div class="warehouseInventoryActions"><button type="button" id="warehouseInventorySave">Guardar inventario</button></div>
   <p id="warehouseInventoryStatus" class="status" role="status" aria-live="polite"></p>`;
  document.querySelector('main').append(section);
  bindWarehousePicker();
  $('#warehouseInventorySearch').oninput=renderRows;
- $('#warehouseInventoryCatalog').onchange=renderRows;
- $('#warehouseInventoryMode').onchange=()=>{if(draft){draft.mode=$('#warehouseInventoryMode').value;try{store(draft)}catch(error){message(error.message)}}renderRows()};
+ $('#warehouseInventoryCatalogBack').onclick=()=>{
+  const previous=spareGroup;
+  spareGroup='';$('#warehouseInventorySearch').value=rootSearch;renderRows();
+  $('#warehouseInventoryRows').querySelector(`[data-spare-group="${previous}"]`)?.focus();
+ };
+ $('#warehouseInventoryRows').addEventListener('click',event=>{
+  const folder=event.target.closest('[data-spare-group]'),search=$('#warehouseInventorySearch');
+  if(folder){
+   rootSearch=search.value;spareGroup=folder.dataset.spareGroup;
+   const parts=window.SKSpareGroups.parts(catalog,spareGroup),matches=matchingParts(parts,rootSearch);
+   search.value=matches.length>0&&matches.length<parts.length?rootSearch:'';
+   renderRows();search.focus();
+  }else if(event.target.closest('[data-select-count]')){
+   event.target.closest('tr').querySelector('[data-count-item]:enabled')?.focus();
+  }
+ });
  $('#warehouseInventoryRefresh').onclick=()=>loadSnapshot(true);
  $('#warehouseInventoryClear').onclick=clear;
  const clearInfo=$('#warehouseInventoryClearInfo'),clearDialog=$('#warehouseInventoryClearInfoDialog');
@@ -163,7 +192,7 @@ function mount(){
  $('#warehouseInventorySave').onclick=save;
  $('#warehouseInventoryHistory').onclick=()=>loadHistory();
  $('#warehouseInventoryHistorySelect').onchange=()=>loadHistory($('#warehouseInventoryHistorySelect').value);
- $('#warehouseInventoryBack').onclick=()=>{report=null;$('#warehouseInventoryHistoryLabel').hidden=true;render();message('')};
+ $('#warehouseInventoryBack').onclick=()=>{report=null;resetCatalog();$('#warehouseInventoryHistoryLabel').hidden=true;render();message('')};
  $('#warehouseInventoryRows').addEventListener('input',inputCount);
  for(const event of ['online','offline'])window.addEventListener(event,controls);
 }
@@ -171,8 +200,6 @@ function controls(){
  if(!section)return;
  const pending=Boolean(draft?.attempt),editable=!busy&&!pending&&!report&&window.SKAdminAuth?.isAdmin?.();
  $('#warehouseInventoryWarehouse').setAttribute('aria-disabled',String(busy));
- $('#warehouseInventoryMode').disabled=!editable;
- $('#warehouseInventoryCatalog').disabled=Boolean(report);
  $('#warehouseInventoryRefresh').disabled=busy||pending||!navigator.onLine;
  $('#warehouseInventoryClear').disabled=!editable||!hasValues();
  $('#warehouseInventoryHistory').disabled=busy||!navigator.onLine;
@@ -190,29 +217,68 @@ function summary(){
   counted+' contados · '+differences+' con diferencias'+(invalid?' · '+invalid+' por revisar':'');
  controls();
 }
+function resetCatalog(){
+ spareGroup='';rootSearch='';$('#warehouseInventorySearch').value='';
+}
+function indexCatalog(){
+ const grouped=warehouse==='plaza'||warehouse==='production';
+ catalog=(draft?.rows||[]).filter(row=>grouped||!row.spareEquipment).map(row=>{
+  const item=criteria.get(row.itemId)||{};
+  const entry={...item,...row,isYtSpare:Boolean(row.spareEquipment),active:true,deleted:false};
+  if(entry.isYtSpare){
+   const legacy=String(row.name).match(/[íi]tem\s+([^\s·–—]+?)\s*[-·–—]\s*(.+)$/i);
+   entry.spareItemNumber=entry.spareItemNumber||legacy?.[1]||'';
+   entry.spareItemName=entry.spareItemName||legacy?.[2]||row.name;
+  }
+  return entry;
+ });
+}
+function matchesStockField(row,query){
+ return norm(row.itemId).includes(norm(query))||norm(row.unit).includes(norm(query));
+}
+function matchingParts(parts,query){
+ return parts.filter(item=>window.SKSpareGroups.matches(item,query)||matchesStockField(item,query));
+}
+function catalogEntries(query){
+ if(report)return report.rows.filter(row=>norm(row.name).includes(norm(query))||matchesStockField(row,query)).map(item=>({item}));
+ const groups=window.SKSpareGroups;
+ if(spareGroup)return matchingParts(groups.parts(catalog,spareGroup),query).map(item=>({item}));
+ const entries=groups.entries(catalog,query);
+ if(!query)return entries;
+ const extra=catalog.filter(row=>matchesStockField(row,query));
+ if(!extra.length)return entries;
+ const matches=new Set([...entries.map(entry=>entry.item||entry.type),...extra.map(item=>groups.key(item)||item)]);
+ return groups.entries(catalog).filter(entry=>matches.has(entry.item||entry.type));
+}
 function renderRows(){
- const mode=draft?.mode||'physical',query=norm($('#warehouseInventorySearch').value),kind=$('#warehouseInventoryCatalog').value;
- const rows=(report?.rows||draft?.rows||[]).filter(row=>(!query||norm([row.name,row.itemId,row.unit,row.spareEquipment].join(' ')).includes(query))&&
-  (!kind||(kind==='spare')===Boolean(row.spareEquipment)));
- $('#warehouseInventoryRows').innerHTML=rows.map(row=>{
+ const groups=window.SKSpareGroups,inside=Boolean(spareGroup&&!report);
+ $('.warehouseInventoryFolderPath').hidden=!inside;
+ $('#warehouseInventoryFolderName').textContent=inside?groups.groupName(spareGroup):'';
+ $('#warehouseInventorySearchLabel').textContent=report?'Buscar elemento':inside?'Buscar repuesto':'Seleccione el elemento a contar';
+ const search=$('#warehouseInventorySearch');
+ search.placeholder=inside?'Ítem, código o nombre':'Buscar elemento';
+ $('#warehouseInventoryRows').innerHTML=catalogEntries(search.value.trim()).map(({type,label,item:row})=>{
+  if(type)return `<tr class="warehouseInventoryFolder"><th scope="row" colspan="4"><button type="button" data-spare-group="${esc(type)}"><span aria-hidden="true">📂</span> ${esc(label)}</button></th></tr>`;
   let count,error='',raw='';
   if(report)count={physical:row.physical,difference:row.difference};
   else{
    const input=draft.values[row.itemId];
    try{count=parseCount(row,input)}catch(e){error=e.message}
-   raw=input?.mode===mode?input.raw:count?String(mode==='physical'?count.physical:count.difference):'';
+   raw=input?.raw??'';
   }
   const output=value=>value==null?'—':format.format(value);
-  const field=`<input type="number" inputmode="${mode==='difference'?'text':'decimal'}" step="${row.integerOnly?'1':'any'}" ${mode==='physical'?'min="0"':''} value="${esc(raw)}" data-count-item="${esc(row.itemId)}" data-mode="${mode}" aria-label="${mode==='physical'?'Cantidad física':'Diferencia'} de ${esc(row.name)}" aria-invalid="${Boolean(error)}">`;
-  return `<tr data-inventory-item="${esc(row.itemId)}"><th scope="row">${esc(row.name)}${row.unit?`<small>${esc(row.unit)}</small>`:''}<small data-count-error>${esc(error)}</small></th>
-   <td>${output(report?row.expected:row.quantity)}</td><td data-count-physical>${!report&&mode==='physical'?field:output(count?.physical)}</td>
-   <td data-count-difference>${!report&&mode==='difference'?field:output(count?.difference)}</td></tr>`;
+  const errorId='warehouseInventoryCountError-'+encodeURIComponent(row.itemId);
+  const field=`<input type="number" inputmode="${row.integerOnly?'numeric':'decimal'}" step="${row.integerOnly?'1':'any'}" min="0" value="${esc(raw)}" data-count-item="${esc(row.itemId)}" aria-label="Cantidad física de ${esc(row.name)}" aria-describedby="${errorId}" aria-invalid="${Boolean(error)}">`;
+  const name=esc(inside?groups.partName(row):row.name);
+  const title=report||draft?.attempt?name:`<button type="button" data-select-count aria-label="Contar ${esc(row.name)}">${name}</button>`;
+  return `<tr data-inventory-item="${esc(row.itemId)}"><th scope="row">${title}${row.unit?`<small>${esc(row.unit)}</small>`:''}<small data-count-error id="${errorId}">${esc(error)}</small></th>
+   <td>${output(report?row.expected:row.quantity)}</td><td data-count-physical>${report?output(count?.physical):field}</td>
+   <td data-count-difference>${output(count?.difference)}</td></tr>`;
  }).join('')||'<tr><td colspan="4">No hay elementos para mostrar.</td></tr>';
  summary();
 }
 function render(){
  renderWarehouse();
- $('#warehouseInventoryMode').value=draft?.mode||'physical';
  $('#warehouseInventoryStamp').textContent=report?'Inventario · '+displayDate(report.recordedAt)+' · '+(report.recordedByName||''):
   draft?'Saldos de referencia · '+displayDate(draft.sampledAt)+(draft.attempt?' · Guardado por confirmar':hasValues()?' · Borrador local':''):'';
  renderRows();
@@ -223,11 +289,11 @@ function inputCount(event){
  try{if(administrator()!==owner)return}catch(error){message(error.message);controls();return}
  const row=draft.rows.find(row=>row.itemId===input.dataset.countItem);
  if(!row)return;
- draft.values[row.itemId]={raw:input.value,bad:input.validity.badInput,mode:input.dataset.mode};
- const tr=input.closest('tr'),other=tr.querySelector(input.dataset.mode==='physical'?'[data-count-difference]':'[data-count-physical]');
+ draft.values[row.itemId]={raw:input.value,bad:input.validity.badInput,mode:'physical'};
+ const tr=input.closest('tr'),difference=tr.querySelector('[data-count-difference]');
  let error='';
- try{const count=parseCount(row,draft.values[row.itemId]);other.textContent=count?format.format(input.dataset.mode==='physical'?count.difference:count.physical):'—'}
- catch(e){other.textContent='—';error=e.message}
+ try{const count=parseCount(row,draft.values[row.itemId]);difference.textContent=count?format.format(count.difference):'—'}
+ catch(e){difference.textContent='—';error=e.message}
  input.setAttribute('aria-invalid',String(Boolean(error)));tr.querySelector('[data-count-error]').textContent=error;
  try{store(draft);message('Borrador guardado en este equipo.')}catch(error){message('No se pudo guardar el borrador: '+error.message)}
  summary();
@@ -239,12 +305,20 @@ async function open(options={}){
  const version=++view;
  try{
   owner=administrator();warehouse=Object.hasOwn(warehouses,options.warehouse)?options.warehouse:warehouse;
-  draft=null;report=null;history=[];draft=restore(owner,warehouse);
-  $('#warehouseInventorySearch').value='';$('#warehouseInventoryCatalog').value='';$('#warehouseInventoryHistoryLabel').hidden=true;
+  draft=null;report=null;history=[];catalog=[];criteria=new Map();resetCatalog();
+  $('#warehouseInventoryHistoryLabel').hidden=true;
+  if(typeof all==='function'){
+   busy=true;render();message('');
+   try{criteria=new Map((await all('inventoryCriteria')).map(item=>[item.id,item]))}
+   catch{/* Los saldos incluyen los nombres necesarios para contar sin el catálogo local. */}
+   finally{busy=false}
+   if(!current(version,owner,warehouse)){controls();return}
+  }
+  draft=restore(owner,warehouse);indexCatalog();
   render();message(draft?.attempt?'El guardado necesita confirmación.':draft&&hasValues()?'Borrador recuperado.':'');
   if(!draft&&navigator.onLine)await loadSnapshot(false);
   else if(!draft)message('Conéctate para consultar los saldos.');
- }catch(error){draft=null;report=null;history=[];owner='';render();message(error.message);controls()}
+ }catch(error){draft=null;report=null;history=[];catalog=[];owner='';resetCatalog();render();message(error.message);controls()}
 }
 async function loadSnapshot(review=false){
  if(busy||draft?.attempt)return;
@@ -276,7 +350,8 @@ async function loadSnapshot(review=false){
    try{const count=parseCount(row,draft.values[row.itemId]);if(count)values[row.itemId]={raw:String(count.physical),mode:'physical',bad:false}}catch{values[row.itemId]=draft.values[row.itemId]}
   }
   const next={protocol,owner:username,warehouse:target,sampledAt:snapshot.sampledAt,rows:snapshot.rows,values,mode:'physical',operationId:crypto.randomUUID()};
-  store(next);draft=next;report=null;history=snapshot.history||[];
+  store(next);draft=next;report=null;history=snapshot.history||[];indexCatalog();
+  if(spareGroup&&!window.SKSpareGroups.parts(catalog,spareGroup).length)resetCatalog();
   $('#warehouseInventoryHistoryLabel').hidden=true;
   render();message(hasValues()?'Saldos actualizados. Revisa las diferencias antes de guardar.':'');
  }catch(error){if(current(version,username,target))message(error.message)}
@@ -307,7 +382,7 @@ async function save(){
   if(!acknowledged(saved,result))throw new Error('No se recibió la confirmación del inventario. Reintenta el guardado.');
   localStorage.removeItem(key(username,target));
   if(current(version,username,target)){
-   report=result.inventory;draft=null;$('#warehouseInventoryCatalog').value='';render();message('Inventario confirmado.');
+   report=result.inventory;draft=null;catalog=[];resetCatalog();render();message('Inventario confirmado.');
    $('#warehouseInventoryHistoryLabel').hidden=true;
   }
   window.dispatchEvent(new Event('skweb-inventory-refresh'));
@@ -334,7 +409,7 @@ async function loadHistory(id=''){
    `<option value="${esc(row.id)}">${esc(displayDate(row.recordedAt)+' · '+(row.recordedByName||''))}</option>`).join('');
   $('#warehouseInventoryHistorySelect').value=id;
   $('#warehouseInventoryHistoryLabel').hidden=false;
-  report=result.inventory||null;if(report)$('#warehouseInventoryCatalog').value='';render();message(history.length?'':'No hay inventarios guardados.');
+  report=result.inventory||null;if(report)resetCatalog();render();message(history.length?'':'No hay inventarios guardados.');
  }catch(error){if(current(version,username,target))message(error.message)}
  finally{busy=false;controls()}
 }

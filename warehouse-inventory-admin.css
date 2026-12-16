@@ -1,4 +1,4 @@
-#warehouseInventory .warehouseInventoryToolbar{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin:12px 0}
+#warehouseInventory .warehouseInventoryToolbar{display:grid;grid-template-columns:minmax(12rem,1fr) minmax(0,2fr);gap:12px;margin:12px 0}
 #warehouseInventory label{display:grid;gap:6px;min-width:0;font-weight:500}
 #warehouseInventory .warehouseInventoryToolbar label{color:#f1f5f8}
 #warehouseInventory .warehouseInventoryPicker{
@@ -51,8 +51,22 @@
 #warehouseInventory td,#warehouseInventory th{padding:10px;border-bottom:1px solid #d7e0e6;text-align:right;vertical-align:middle}
 #warehouseInventory th:first-child{text-align:left;width:46%}
 #warehouseInventory tbody th{font-weight:400}
+#warehouseInventory tbody :is(th,td){padding:3px 8px;line-height:1.15}
+#warehouseInventory tbody th small{font-size:.75rem;line-height:1.1}
+#warehouseInventory [data-count-error]:empty{display:none}
+#warehouseInventory [data-select-count]{
+ display:block;width:100%;background:transparent;border:0;color:inherit;text-align:left;
+ font:inherit;line-height:inherit;border-radius:3px;padding:0;
+}
+#warehouseInventory .warehouseInventoryFolder th{padding:0;background:#e1edf4}
+#warehouseInventory [data-spare-group]{
+ display:block;width:100%;min-height:38px;padding:4px 8px;text-align:left;color:#173d59;
+ background:transparent;border:0;font:inherit;font-weight:650;
+}
+#warehouseInventory .warehouseInventoryFolderPath{display:flex;align-items:center;flex-wrap:wrap;gap:8px;color:#f1f5f8;margin:6px 0}
+#warehouseInventoryCatalogBack{min-height:36px;padding:4px 9px;background:#edf4f8;color:#173d59}
 #warehouseInventory tbody tr:nth-child(even){background:#f0f5f8}
-#warehouseInventory td input{min-width:95px;max-width:160px;text-align:right;padding:8px;background:#fff}
+#warehouseInventory td input{min-width:80px;max-width:140px;min-height:32px;height:2rem;text-align:right;padding:2px 7px;background:#fff}
 #warehouseInventory small{display:block;color:#516677;font-weight:400}
 #warehouseInventory [data-count-error]{color:#a22a2a}
 #warehouseInventory [aria-invalid=true]{border-color:#a22a2a;background:#fff3f3}
