@@ -373,10 +373,23 @@ test('revista en socavón conserva el nivel numérico y el corte o nombre del lu
  assert.deepEqual(split(format('4','Plomo, frente norte')),{nivel:'4',corteLugar:'Plomo, frente norte'});
  for(const value of ['-1','2.5','1e3','4a','1 2'])assert.throws(()=>format(value,'374'),/solo números/);
 });
+test('Novedades filtra la bodega de nivel 4 solo en sugerencias y admite nombres y códigos libres',()=>{
+ const {suggestions,format}=require('../inspection-location.js');
+ const values=Object.freeze(['Bodega de Superficie','Bodega de Producción-N. 4','Socavón','Bodega nivel 4',
+  'Bodega de Produccion – Nivel 4','Bodega de Producción-N. 4','Bodega Nivel 40','Zona especial','Socavón']);
+ assert.deepEqual(suggestions(values),['Bodega de Superficie','Socavón','Bodega Nivel 40','Zona especial']);
+ assert.equal(format('4','370'),'Socavón, Nivel 4, Corte 370');
+ assert.equal(format('4',' plomo  '),'Socavón, Nivel 4, Plomo');
+ assert.equal(format('','guia'),'Socavón, Guía');
+ assert.equal(format('',' tunel   de   ventilacion '),'Socavón, Túnel de ventilación');
+ assert.equal(format('4','370, Plomo, guia'),'Socavón, Nivel 4, 370, Plomo, guía');
+ assert.equal(format('4','380w'),'Socavón, Nivel 4, Corte 380w');
+ assert.equal(format('4','Frente GUÍA-7b · PLomo18 · La Ye'),'Socavón, Nivel 4, Frente GUÍA-7b · PLomo18 · La Ye');
+});
 test('seleccionar Socavón abre una sola ventana, permite cancelar o editar y respeta ubicaciones bloqueadas',()=>{
  let popup,edit;
  const input=()=>Object.assign(new EventTarget(),{value:'',focus(){},select(){}});
- const location=Object.assign(input(),{value:'Taller',closest:()=>({replaceWith(){}})});
+ const location=Object.assign(input(),{value:'Taller',setAttribute(){},closest:()=>({replaceWith(){}})});
  const form=Object.assign(new EventTarget(),{elements:{ubicacion:location},closest:()=>null});
  const document={
   body:{append(node){assert.ok(!popup);popup=node;}},
@@ -403,6 +416,12 @@ test('seleccionar Socavón abre una sola ventana, permite cancelar o editar y re
  assert.equal(popup.open,true);
  popup.cancel.onclick();
  assert.equal(location.value,'Taller');
+ assert.ok(!popup&&edit.hidden);
+ set('socabon');
+ assert.equal(popup.open,true);
+ popup.cancel.onclick();
+ set('guia   Norte 380w');
+ assert.equal(location.value,'Guía Norte 380w');
  assert.ok(!popup&&edit.hidden);
  set('Socavon');
  const {nivel,corteLugar}=popup.detail.elements;

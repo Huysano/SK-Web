@@ -140,7 +140,11 @@ async function update(){
   if(current&&!states.includes(current))states.push(current);
   fill(form.elements.estado,states,current,visible?.estado?'Sin cambio · '+visible.estado:'Sin cambio');
   const locations=document.querySelector('#novLocationOptions');
-  if(locations){const values=window.SKFormOptions?.values('asset.location')||['Bodega de Superficie','Bodega de Producción-N. 4','Socavón','Extraviado'];const choices=[...new Set([...values,'Desechado/a',window.SKAssetRules.displayLocation(asset?.ubicacion)].filter(Boolean))];locations.replaceChildren(...choices.map(value=>new Option(value,value)));}
+  if(locations){
+    const values=window.SKFormOptions?.values('asset.location')||['Bodega de Superficie','Socavón','Extraviado'];
+    const choices=window.SKInspectionLocation.suggestions([...values,'Desechado/a',window.SKAssetRules.displayLocation(asset?.ubicacion)]);
+    locations.replaceChildren(...choices.map(value=>new Option(value,value)));
+  }
   if(changed){delete form.elements.estado.dataset.beforeActa;form.elements.ubicacion.readOnly=false;delete form.elements.ubicacion.dataset.beforeRetirement;form.elements.ubicacion.value='';inspectionLocation.reset();}
   form.elements.ubicacion.placeholder=visible?.ubicacion?'Sin cambio · '+window.SKAssetRules.displayLocation(visible.ubicacion):'Sin cambio';
   updateFields();

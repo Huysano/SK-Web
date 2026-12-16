@@ -2,6 +2,24 @@
 function createInspectionLocation(){
  'use strict';
  const clean=value=>String(value??'').trim();
+ const fold=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+ // Solo palabras completas del vocabulario de mina. Los nombres y códigos quedan como se escribieron.
+ const spelling=new Map(['guía','socavón','túnel','galería','ventilación','producción','bodega','corte','nivel','plomo']
+  .map(word=>[fold(word),word]));
+ spelling.set('socabon','socavón');
+ function correctPlace(value){
+  return clean(value).replace(/\s+/g,' ').replace(/(^|[\s,(])([\p{L}\p{M}]+)(?=$|[\s,.)])/gu,(match,separator,word,index)=>{
+   const corrected=spelling.get(fold(word));
+   if(!corrected)return match;
+   const capital=index===0||word[0]===word[0].toUpperCase();
+   return separator+(capital?corrected[0].toUpperCase()+corrected.slice(1):corrected);
+  });
+ }
+ function suggestions(values){
+  // El catálogo de altas y los registros anteriores conservan la bodega de Producción.
+  const levelFour=/^bodega(?: (?:de )?produccion)?\s*[-–—]?\s*(?:n\.?|nivel)\s*4$/;
+  return [...new Set(values.map(clean).filter(value=>value&&!levelFour.test(fold(value).replace(/\s+/g,' '))))];
+ }
  function split(value){
   const match=/^socav[oó]n(?:\s*[,·]\s*(.+))?$/i.exec(clean(value));
   if(!match)return null;
@@ -10,13 +28,14 @@ function createInspectionLocation(){
   return {nivel:level?.[1]||'',corteLugar:level?clean(level[2]):tail};
  }
  function format(nivel,corteLugar){
-  const level=clean(nivel),place=clean(corteLugar);
+  const level=clean(nivel),place=correctPlace(corteLugar);
   if(level&&!/^\d+$/.test(level))throw new Error('En Nivel ingresa solo números.');
   const cut=/^\d+[a-z]*$/i.test(place)?'Corte '+place:place;
   return ['Socavón',level&&'Nivel '+level,cut].filter(Boolean).join(', ');
  }
  function attach(form,{currentLocation=()=>''}={}){
   const location=form.elements.ubicacion,label=location.closest('label');
+  location.lang='es-CO';location.spellcheck=true;location.setAttribute('autocorrect','off');
   const field=document.createElement('div'),edit=document.createElement('button');
   field.className='novLocationField';label.replaceWith(field);field.append(label,edit);
   edit.type='button';edit.textContent='Editar detalle';edit.setAttribute('aria-haspopup','dialog');
@@ -54,9 +73,9 @@ function createInspectionLocation(){
     <h3 id="novLocationTitle">Ubicación en socavón</h3>
     <label>Nivel<input name="nivel" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="4" title="Ingresa solo números" autofocus></label>
     <div class="novRoleField">
-     <label><span>Corte o lugar</span><input name="corteLugar" type="text" autocomplete="off" placeholder="Corte 374"></label>
+     <label><span>Corte o lugar</span><input name="corteLugar" type="text" lang="es-CO" spellcheck="true" autocorrect="off" autocomplete="off" placeholder="370, Plomo, guía"></label>
      <details class="novRoleHelp"><summary class="assetFieldInfo" aria-label="Información sobre corte o lugar"></summary>
-      <p>En este campo ingresa el corte o la ubicación específica. Por ejemplo, Plomo nivel 4 o Corte 380w.</p>
+      <p>Ingresa el corte o la ubicación específica. Por ejemplo, 370, Plomo, guía.</p>
      </details>
     </div>
     <p role="alert" hidden></p>
@@ -88,7 +107,8 @@ function createInspectionLocation(){
    nivel.focus();nivel.select();
   }
   function input(event){
-   if(applying||dialog)return;
+   if(applying||dialog||!available()||event.isComposing)return;
+   if(event.type==='change'||/^socab[oó]n$/i.test(clean(location.value)))location.value=correctPlace(location.value);
    const value=clean(location.value);
    edit.hidden=!available()||!parts(value||currentLocation());
    if(/^socav[oó]n$/i.test(value)||(event.type==='change'&&parts(value)))open();
@@ -103,7 +123,7 @@ function createInspectionLocation(){
   update();
   return {update,reset};
  }
- return {split,format,attach};
+ return {split,format,attach,suggestions};
 }
 if(typeof window!=='undefined')window.SKInspectionLocation=createInspectionLocation();
 if(typeof module==='object'&&module.exports)module.exports=createInspectionLocation();
