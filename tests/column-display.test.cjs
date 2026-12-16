@@ -47,12 +47,16 @@ test('la ficha Admin oculta el serial de columnas sin borrar su valor histórico
   const classes=new Set(),label={classList:{toggle(name,on){on?classes.add(name):classes.delete(name)}}};
   return {value,disabled:false,closest:()=>label,classes};
  };
- const fields=Object.fromEntries(['id','numeroYT','clase','serial','marcaAnterior','modelo','fabricante','largo','marcaInterna','nuevaMarca','estado'].map(name=>[name,makeControl('')]));
+ const fields=Object.fromEntries(['id','numeroYT','clase','serial','marcaAnterior','modelo','fabricante','largo','marcaInterna','nuevaMarca','estado','disponibleEntrega'].map(name=>[name,makeControl('')]));
  Object.assign(fields.id,{value:'col-1'});fields.clase.value='Columna';fields.serial.value='LEGACY-SERIAL';
  const form={elements:fields,dataset:{},classList:{toggle(){}}};ui.document.querySelector=()=>form;
- Object.assign(ui,{norm:v=>String(v||'').toLowerCase(),criteriaByClass:new Map()});
+ ui.window.SKAssetHistory=require('../asset-history.js');
+ ui.criteriaByClass=new Map();
  for(const name of ['fillAssignedArea','updateModelControl','updateManufacturerControl','updateClassOnlyOptions','updateMarkFieldVisibility','applySuggestedMark','setAssetMode'])ui[name]=()=>{};
- vm.runInContext(read('asset-admin-ui.js').split('\n').filter(line=>line.startsWith('function criterionField(')||line.startsWith('function updateAssetFields(')).join('\n'),ui);
+ const source=read('asset-admin-ui.js');
+ vm.runInContext(source.slice(source.indexOf('const norm='),source.indexOf('const CLASS_NUMBER_HELP='))+
+  source.slice(source.indexOf('function criterionField('),source.indexOf('function updateMarkFieldVisibility('))+
+  source.slice(source.indexOf('function legacyMarkChoice('),source.indexOf('const numberOf=')),ui);
  ui.updateAssetFields();assert.equal(fields.serial.classes.has('criterion-disabled-field'),true);assert.equal(fields.serial.value,'LEGACY-SERIAL');
  fields.clase.value='Taladro';ui.updateAssetFields();assert.equal(fields.serial.classes.has('criterion-disabled-field'),false);assert.equal(fields.serial.value,'LEGACY-SERIAL');
 });

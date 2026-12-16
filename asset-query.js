@@ -114,7 +114,7 @@
       <div id="assetQueryClasses" hidden></div>
      </div>
      <div class="assetQuerySearchActions">
-      <label for="assetQuerySearch">Activo<input id="assetQuerySearch" type="search" autocomplete="off" aria-controls="assetQueryList" aria-describedby="assetQueryCount" placeholder="Clase, modelo, fabricante, marca, n.º de marca, serial, responsable o fecha…"></label>
+      <label for="assetQuerySearch">Activo<input id="assetQuerySearch" type="search" autocomplete="off" aria-controls="assetQueryList" aria-describedby="assetQueryCount" placeholder="Clase, modelo, fabricante, marca, serial, ubicación o responsable…"></label>
       <div class="assetQueryExports"><button type="button" id="assetQueryExcel" disabled>Descargar Excel</button><button type="button" id="assetQueryPdf" disabled>Descargar PDF</button></div>
      </div>
      <div class="assetPickerMeta"><small id="assetQueryCount" role="status"></small>
@@ -197,10 +197,6 @@
    #assetQueryList .assetQueryLink{background:none;border:0;padding:0;color:#15547a;text-align:left;font:inherit}
    #assetQueryList a.assetQueryLink{text-decoration:underline}
    #assetQuery .assetQueryLock{width:1.1em;height:1.1em;vertical-align:-.16em;margin-right:.32em;flex:none}
-   #assetQueryList .assetRowLost{background:#f1eaff;box-shadow:inset 4px 0 #8050b0}
-   #assetQueryList .assetExternalMine{background:#fff1cf;color:#653700;border-inline-start:3px solid #b7791f;border-radius:.25rem;padding-inline:.32em;font-weight:600}
-   #assetQueryList .assetRowLost:is(:hover,:focus-within){background:#e7dafb}
-   #assetQueryList .assetRowLost :is(button.assetQueryLink,.assetStateValue){color:#552786;font-weight:650}
    #assetQuery button:focus-visible{outline:3px solid #3981aa;outline-offset:2px}
    #assetQueryDetail[hidden]{display:none}
    #assetQuery .assetQueryCard{border:1px solid #cdd9e2;border-radius:14px;background:#fff;padding:20px;overflow-wrap:anywhere}
@@ -266,11 +262,11 @@
     singleMark?(previousMark?field('MARCA ANTERIOR',previousMark):''):field('No. de marca actual',canonical.numeroMarcaActual)+field('Nueva marca',a.nuevaMarca)+field('Marca anterior',a.marcaPrevia),
     column||text(a.largo)?field('Largo (ft)',a.largo):'',
     selfRescuer||text(a.estadoVisor)?field('Color del visor',a.estadoVisor):'',
-    field('¿Marcada físicamente?',a.marcada),field('Mina propietaria',a.mina),field('Mina de origen',a.minaOrigen),
+    field('¿Marcada físicamente?',a.marcada),field('Mina propietaria',clean(a.mina)||a.minaOrigen),field('Mina de origen',a.minaOrigen),
     field('Fecha de ingreso',date(a.fechaIngreso)||'Sin registro')
    ].join(''))}
    ${group('Última novedad / estado actual',[
-    field('Traslado permanente',projection.transferLabel),field('Ubicación',a.ubicacion,true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
+    field('Traslado permanente',projection.transferLabel),field('Ubicación',window.SKAssetRules.displayLocation(a.ubicacion),true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
     field('Fecha de novedad',date(latest?.date)),field('Hora de novedad',latest?.time),
     field('Descripción de la novedad',latest?.title,true),
     field('Responsable',a.nombreResponsable),field('Documento responsable',a.documentoResponsable),
@@ -359,7 +355,6 @@
     const {clase,label}=classModel(asset);
     const values=window.SKAssetOwnership.pickerValues(asset);
     if(window.SKAssetHistory.isRetired(asset)&&!window.SKAssetHistory.isRetiredState(asset.estado))values.state='Dado de baja';
-    values.responsible=clean(asset.nombreResponsable)||(clean(asset.documentoResponsable)?'Doc. '+clean(asset.documentoResponsable):'');
     values.location=[clean(values.location),transferLabel].filter(Boolean).join(' · ');
     const latest=window.SKAssetHistoryUI.latestNovelty(projection);
     projection.noveltySummary=latest;
@@ -464,7 +459,6 @@
   const body=table.tBodies[0];
   const nodes=reorder?new Map(visible.map((row,index)=>[row,body.children[index]])):null;
   shownColumns=Object.entries(window.SKAssetOwnership.assetColumns).map(([key,title])=>key==='number'?{key,title,fullTitle:'Número de clase'}:{key,title});
-  shownColumns.push({key:'responsible',title:'Responsable'});
   if(filtered.some(row=>window.SKAssetHistory.isRetired(row.asset)))shownColumns.push({key:'acta',title:'Enlace'});
   shownColumns.push(...noveltyColumns);
   applyColumnWidths(table);

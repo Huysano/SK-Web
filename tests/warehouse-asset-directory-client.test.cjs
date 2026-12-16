@@ -23,10 +23,10 @@ const received={id:'income1',kind:'income',itemId:criterion.id,assetId:loss.id,r
 test('global directory includes retired, outside and inactive classes without operative fallback',()=>{
  const directory=c.assetDirectoryRows(catalog,'');assert.equal(directory.ready,true);assert.equal(directory.rows.length,5);
  const retiredEntry=directory.rows.find(entry=>directory.assetsByRow.get(entry).id==='retired');
- assert.equal(retiredEntry[0],'8');assert.equal(retiredEntry[2],'RET-99');assert.doesNotMatch(retiredEntry[1],/8/);
- assert.equal(c.assetDirectoryRows(catalog,'8').rows.length,1);
+ assert.equal(retiredEntry[0],'8');assert.equal(retiredEntry[5],'RET-99');assert.doesNotMatch(retiredEntry[1],/8/);
+ assert.equal(c.assetDirectoryRows(catalog,'8').rows.length,0);
  assert.equal(c.assetDirectoryRows({assets:catalog.assets},'').ready,false);
- assert.equal(c.assetDirectoryRows(catalog,'out-10').rows[0][4],'Sin ubicación registrada');
+ assert.equal(c.assetDirectoryRows(catalog,'out-10').rows[0][7],'Sin ubicación registrada');
  assert.deepEqual(ids(baseline),['ready']);
 });
 test('class numbers use legacy values and keep a YT physical mark out of the # column',()=>{
@@ -45,14 +45,62 @@ test('warehouse operations require principal access for retired assets and stock
 });
 test('search combines identifiers, mine, location and responsible fields',()=>{
  assert.equal(c.assetDirectoryRows(catalog,'ana ret-99 externa').rows.length,1);
- assert.match(c.assetDirectoryRows(catalog,'ret-99').rows[0][1],/Mina: Mina externa/);
+ assert.equal(c.assetDirectoryRows(catalog,'ret-99').rows[0][6],'Mina externa');
  assert.equal(c.assetDirectoryRows(catalog,'123 area 4').rows.length,1);
 });
 test('repair age uses actual repairStartedAt and Bogota calendar dates',()=>{
- const repairs=c.assetDirectoryRows(catalog,'','repair');assert.equal(repairs.rows.length,1);assert.match(repairs.rows[0][7],/4 días en reparación/);
- assert.match(c.assetDirectoryRows({assetDirectory:[{...repair,repairStartedAt:''}]},'','repair').rows[0][7],/Fecha de reparación no registrada/);
+ const repairs=c.assetDirectoryRows(catalog,'','repair');assert.equal(repairs.rows.length,1);assert.match(repairs.rows[0][8],/4 días en reparación/);
+ assert.match(c.assetDirectoryRows({assetDirectory:[{...repair,repairStartedAt:''}]},'','repair').rows[0][8],/Fecha de reparación no registrada/);
  const returnedState={...repair,estado:'Operativo/a',repairStartedAt:'2026-12-11T04:30:00.000Z'};
  assert.equal(c.assetDirectoryRows({assetDirectory:[returnedState]},'','repair').rows.length,1);
+});
+test('consulta y selector usan mina y ubicación del directorio sin habilitar ni mutar activos',()=>{
+ const local={...current,numeroClase:'680',mina:'Sandra K',ubicacion:'Socavón · Nivel 4',serial:'8',nombreResponsable:'Laura',areaAsignada:'Producción'};
+ const other={...current,id:'other',numeroClase:'1',mina:'El Silencio',ubicacion:'Socavon – Nivel 4 · 374',serial:'PH-100',modelo:'B6',fabricante:'Acero',marcaActual:'M1'};
+ const data={assetDirectory:[other,local,{...other,id:'unknown',numeroClase:'52',mina:'Providencia'}]};
+ const before=structuredClone(data);
+ const directory=c.assetDirectoryRows(data,'');
+ assert.deepEqual(Array.from(directory.rows,entry=>entry[6]),['Sandra K','El Silencio','Providencia']);
+ assert.deepEqual(Array.from(directory.rows[1].slice(0,8)),['1','Taladro','B6','Acero','M1','PH-100','El Silencio','Socavón, Nivel 4, Corte 374']);
+ assert.equal(c.assetDirectoryRows(data,'680').rows.length,0);
+ assert.equal(c.assetDirectoryRows(data,'8').rows[0][5],'8');
+ assert.equal(c.assetDirectoryRows(data,'externos nivel 4 corte 374').rows.length,2);
+ const options=c.warehouseAssetOptions([{id:other.id,clase:other.clase},{id:local.id,clase:local.clase}],data);
+ assert.deepEqual(Array.from(options,row=>row[0]),[local.id,other.id]);
+ assert.match(options[0][1],/Sandra K · Socavón, Nivel 4 · Operativo\/a · Laura · Producción/);
+ assert.match(options[1][1],/El Silencio · Socavón, Nivel 4, Corte 374/);
+ assert.deepEqual(data,before);
+});
+test('la ventana de registro solo consulta las opciones vigentes de la operación y el rol',()=>{
+ const retired={...current,id:'retired',estado:'Dado de baja'};
+ c.snapshot={catalog:{...catalog,assets:[...catalog.assets,retired]}};
+ function search(kind,query='',filter='',principal=false){
+  const eligible=c.fixedAssets(criterion,kind,principal);
+  const assetDirectory=c.eligibleAssetDetails(eligible,c.snapshot.catalog);
+  const result=c.assetDirectoryRows({assetDirectory},query,filter);
+  return Array.from(result.rows,entry=>result.assetsByRow.get(entry).id).sort();
+ }
+ assert.deepEqual(search('delivery'),['ready']);
+ assert.deepEqual(search('loan','L-30'),[]);
+ assert.deepEqual(search('transfer_out','','repair'),['repair']);
+ assert.deepEqual(search('income','L-30'),['lost']);
+ assert.deepEqual(search('income','OUT-10','',true),[]);
+ assert.deepEqual(search('income','RET-99'),[]);
+ assert.deepEqual(search('income','RET-99','',true),['retired']);
+ c.snapshot={...c.snapshot,pending:[{id:'issued',kind:'delivery',assetId:current.id}]};
+ assert.deepEqual(search('delivery'),[]);
+});
+test('el préstamo selecciona el activo y se desvincula al cambiarlo manualmente',()=>{
+ const f={assetId:{},incomeType:{},itemId:{value:criterion.id},sourceLoanId:{value:'src'},quantity:{},assetMode:{}};
+ const loan={sourceDeliveryId:'src',itemId:criterion.id,assetId:'ready',quantity:1};
+ const seen=[];
+ const ctx=vm.createContext({f,records:()=>[loan],fieldsForItem(){},fieldsForAssetReceipt(){seen.push(f.assetId.value)}});
+ vm.runInContext(source.slice(source.indexOf(' const sourceLoanForItem='),source.indexOf(" find('#warehouseSearch').oninput=")),ctx);
+ f.sourceLoanId.onchange();
+ assert.equal(f.assetId.value,'ready');assert.equal(f.quantity.value,1);
+ f.assetId.onchange();assert.equal(f.sourceLoanId.value,'src');
+ f.assetId.value='other';f.assetId.onchange();
+ assert.equal(f.sourceLoanId.value,'');assert.deepEqual(seen,['ready','ready','other']);
 });
 test('only a valid later operative receipt unlocks a local recovery',()=>{
  assert.deepEqual(ids({...baseline,pending:[received]}),['lost','ready']);

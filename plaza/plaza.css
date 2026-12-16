@@ -104,9 +104,7 @@
 #deliveryForm #deliveryReplacementField label:has(input[value="first"]){flex:2 0 158px}
 #deliveryReplacementField[hidden]{display:none!important}
 #deliveryForm .recipientCompany label[hidden]{display:none!important}
-#deliveryAssetSearchMenu button{grid-template-columns:minmax(0,1fr)}
 #deliveryAssetSearchMenu button[data-active="true"]{background:#eaf1f6;outline:2px solid #397497;outline-offset:-2px}
-#deliveryAssetSearchMenu .itemSearchNames strong{white-space:normal;overflow-wrap:anywhere}
 #deliveryForm .recipientCompany:has(#loanRecipientCompanyInput:not(:disabled)){flex-wrap:wrap}
 #deliveryForm .recipientCompany:has(#loanRecipientCompanyInput:not(:disabled)) label{flex:1 0 100px}
 #deliveryForm .recipientCompany{min-width:0;width:100%;margin:0;padding:6px 8px 8px;gap:8px}
@@ -145,30 +143,64 @@
 .plazaAssetFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,20%);gap:.75rem;align-items:end}
 .plazaAssetFilters label{min-width:0}
 #plazaAssetCount{color:#52687a;font-size:.9rem}
-.plazaAssetTableWrap{overflow-x:auto;border:1px solid #d2dee5;border-radius:8px}
-.plazaAssetQuery table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem}
-.plazaAssetQuery th,.plazaAssetQuery td{padding:.65rem;vertical-align:top;border-bottom:1px solid #dce5ea;overflow-wrap:anywhere}
-.plazaAssetQuery th{background:#eaf1f6;color:#173d59;font-size:.78rem}
-.plazaAssetQuery :is(th,td):first-child{width:3.5rem;text-align:center;color:#526474;font-variant-numeric:tabular-nums}
-.plazaAssetQuery td:first-child{font-size:.82rem}
-.plazaAssetQuery td:nth-child(2){font-weight:750}
-.plazaAssetQuery td small{display:block;margin-top:.25rem;color:#52687a;font-weight:400}
-.plazaAssetQuery td .plazaAssetStatus{font-weight:750;color:#805115}
-.plazaAssetQuery td .plazaAssetRepairDays{font-weight:750;color:#6f4718}
-.plazaAssetQuery tbody tr:last-child td{border-bottom:0}
+/* Activos fijos: una columna por dato en las consultas y al elegir un activo. */
+.plazaAssetTableWrap,:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults){
+  min-width:0;max-width:100%;overflow:auto;overscroll-behavior-x:contain;scroll-padding-top:2rem
+}
+.plazaAssetTableWrap{border:1px solid #d2dee5;border-radius:8px;max-height:65dvh}
+.plazaAssetTableWrap table{width:max-content;min-width:100%;border-spacing:0;text-align:left;font-size:.9rem}
+.plazaAssetTableWrap :is(th,td),.plazaAssetChoices :is(.plazaAssetLabels,.plazaAssetChoice)>span{
+  padding:.37rem .55rem;vertical-align:middle;white-space:nowrap
+}
+.plazaAssetTableWrap :is(th,td){border-bottom:1px solid #dce5ea}
+.plazaAssetTableWrap th,.plazaAssetLabels{
+  position:sticky;top:0;z-index:1;background:#eaf1f6;color:#173d59;font-size:.78rem;font-weight:650
+}
+.plazaAssetTableWrap :is(th,td):first-child,.plazaAssetChoices :is(.plazaAssetLabels,.plazaAssetChoice)>span:first-child{
+  color:#526474;font-size:.78rem;font-variant-numeric:tabular-nums;font-weight:400
+}
+.plazaAssetTableWrap td:nth-child(2),.plazaAssetChoice>span:nth-child(2){color:#15547a}
+.plazaAssetTableWrap td small,.plazaAssetChoice>span small{display:block;margin-top:.15rem;color:#52687a;font-weight:400}
+.plazaAssetTableWrap tbody tr:last-child td{border-bottom:0}
 .plazaAssetQuery .plazaAssetHighlight{display:inline;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .plazaAssetQuery tbody tr{cursor:pointer}
-.plazaAssetQuery .retiredPreview,#deliveryAssetSearchMenu .retiredPreview,#mineAssetResults .retiredPreview,[data-income-asset].retiredPreview{background:#e1e4e7;color:#303b44}
+.plazaAssetQuery .retiredPreview,:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) .plazaAssetChoice.retiredPreview{
+  background:#e1e4e7;color:#303b44
+}
 .plazaAssetQuery .isHighlighted,.plazaAssetQuery .isHighlighted.retiredPreview{background:#cedce9;outline:2px solid #45627a;outline-offset:-2px}
-#deliveryAssetSearchMenu .retiredPreview:focus,[data-income-asset].retiredPreview:focus,#mineAssetResults .retiredPreview:focus{outline:2px solid #45627a;outline-offset:-2px}
-@media(min-width:1000px){main:has(#assetQuery.active){max-width:1440px}.plazaAssetQuery table{table-layout:fixed}.plazaAssetQuery th:nth-child(2){width:18%}.plazaAssetQuery th:nth-child(6),.plazaAssetQuery th:nth-child(8){width:16%}}
+#incomeAssetPanel,#deliveryAssetField,.mineSearchGroup,#mineOperationFields,#mineExitFields,#personAssigned{min-width:0}
+.plazaAssetChoices{
+  display:grid;grid-template-columns:repeat(var(--asset-columns),max-content);width:max-content;min-width:100%;text-align:left;
+}
+.plazaAssetLabels,:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice{
+  display:grid;grid-column:1/-1;grid-template-columns:subgrid;gap:0;padding:0;align-items:center;
+}
+@supports not (grid-template-columns:subgrid){
+  .plazaAssetChoices{display:block}
+  .plazaAssetLabels,:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice{
+    grid-template-columns:4rem 11rem 10rem 10rem 8rem 7rem 10rem 10rem 17rem 11rem 17rem 12rem
+  }
+  .plazaAssetChoices :is(.plazaAssetLabels,.plazaAssetChoice)>span{white-space:normal;overflow-wrap:anywhere}
+}
+:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice{
+  min-height:2.35rem;width:auto;border-radius:0;border:0;border-bottom:1px solid #dce5ea;
+  background:white;color:#263744;text-align:left;font:400 .9rem/1.25 system-ui,sans-serif;cursor:pointer
+}
+:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice:not(:disabled):is(:hover,:focus,[data-active="true"]){
+  outline:2px solid #45627a;outline-offset:-2px
+}
+:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice:disabled{cursor:not-allowed}
+.plazaAssetChoice .plazaAssetNotice{grid-column:2/-1;max-width:min(72vw,30rem);padding:0 .55rem .4rem;color:#486375;white-space:normal}
+.plazaAssetChoice:is(:disabled,[aria-haspopup="dialog"]) .plazaAssetNotice{color:#8b231b;font-weight:600}
+:is(.plazaAssetTableWrap,.plazaAssetChoice) :is(.plazaAssetStatus,.plazaAssetRepairDays){font-weight:650;color:#805115}
+@media(min-width:1000px){
+  main:has(#assetQuery.active,.view.active form[data-asset-step="search"],.view.active #mineAssetResults:not([hidden])){max-width:100%}
+}
 @media(max-width:760px){
  .plazaAssetQueryHeading{align-items:stretch}.plazaAssetQueryHeading button{width:100%}
  .plazaAssetFilters{grid-template-columns:minmax(0,1fr)}
- .plazaAssetTableWrap{max-width:100%;overscroll-behavior-x:contain}
- .plazaAssetQuery table{min-width:63rem}
- .plazaAssetQuery th,.plazaAssetQuery td{padding:.5rem .65rem}
-
+ .plazaAssetTableWrap tr{height:2.75rem}
+ :is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice{min-height:2.75rem}
 }
 @media(max-width:540px){
  #stockQuery{padding:.7rem}

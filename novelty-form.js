@@ -140,9 +140,9 @@ async function update(){
   if(current&&!states.includes(current))states.push(current);
   fill(form.elements.estado,states,current,visible?.estado?'Sin cambio · '+visible.estado:'Sin cambio');
   const locations=document.querySelector('#novLocationOptions');
-  if(locations){const values=window.SKFormOptions?.values('asset.location')||['Bodega de Superficie','Bodega de Producción-N. 4','Socavón','Extraviado'];const choices=[...new Set([...values,'Desechado/a',asset?.ubicacion].filter(Boolean))];locations.replaceChildren(...choices.map(value=>new Option(value,value)));}
+  if(locations){const values=window.SKFormOptions?.values('asset.location')||['Bodega de Superficie','Bodega de Producción-N. 4','Socavón','Extraviado'];const choices=[...new Set([...values,'Desechado/a',window.SKAssetRules.displayLocation(asset?.ubicacion)].filter(Boolean))];locations.replaceChildren(...choices.map(value=>new Option(value,value)));}
   if(changed){delete form.elements.estado.dataset.beforeActa;form.elements.ubicacion.readOnly=false;delete form.elements.ubicacion.dataset.beforeRetirement;form.elements.ubicacion.value='';inspectionLocation.reset();}
-  form.elements.ubicacion.placeholder=visible?.ubicacion?'Sin cambio · '+visible.ubicacion:'Sin cambio';
+  form.elements.ubicacion.placeholder=visible?.ubicacion?'Sin cambio · '+window.SKAssetRules.displayLocation(visible.ubicacion):'Sin cambio';
   updateFields();
   window.SKAssetHistoryUI?.select('novelty',assetId).catch(console.error);
 }
@@ -152,7 +152,6 @@ async function save(event){
   saving=true;const button=form.querySelector('button[type="submit"],button:not([type])');if(button)button.disabled=true;
   try{
     const data=fd(form);
-    if('nivel' in data)inspectionLocation.write(data);
     data.descripcion=noveltyText(data.descripcion);if(!data.descripcion)throw new Error('Selecciona la novedad.');const asset=data.assetId&&await idbResult(db.transaction('assets').objectStore('assets').get(data.assetId));
     if(!asset||asset.deleted)throw new Error('Selecciona un activo.');
     const needsActa=requiresActa(data.descripcion);
@@ -251,8 +250,10 @@ function installAssetPicker(){
  classOptions.id='novClassOptions';classOptions.hidden=true;classes.hidden=true;
  classField.append('CLASE',classSearch,classes,classOptions);classes.id='novAssetClass';classes.add(new Option('Todas las clases',''));assetField.before(classField);
  const input=document.createElement('input'),results=document.createElement('div'),status=document.createElement('small');
- input.id='novAssetSearch';input.type='search';input.autocomplete='off';input.placeholder='Clase, modelo, fabricante, marca, n.º de marca, serial o fecha…';input.setAttribute('role','combobox');input.setAttribute('aria-expanded','false');input.setAttribute('aria-controls','novAssetSearchResults');
- results.id='novAssetSearchResults';results.hidden=true;status.id='novAssetSearchStatus';status.setAttribute('role','status');input.setAttribute('aria-describedby',status.id);
+ input.id='novAssetSearch';input.type='search';input.autocomplete='off';input.placeholder='Clase, modelo, fabricante, marca, serial, ubicación o responsable…';input.setAttribute('role','combobox');input.setAttribute('aria-expanded','false');input.setAttribute('aria-controls','novAssetSearchResults');
+ results.id='novAssetSearchResults';results.hidden=true;results.tabIndex=0;
+ results.setAttribute('role','region');results.setAttribute('aria-label','Activos para registrar una novedad');
+ status.id='novAssetSearchStatus';status.setAttribute('role','status');input.setAttribute('aria-describedby',status.id);
  select.hidden=true;select.required=false;assetField.insertBefore(input,select);results.className='assetAdminList assetPickerRows novPickerField';
  const filters=document.createElement('div');filters.className='assetPickerFilters novPickerField';filters.append(classField,assetField);
  const meta=document.createElement('div');meta.className='assetPickerMeta novPickerField';meta.hidden=true;
@@ -327,7 +328,10 @@ function installAssetPicker(){
  input.addEventListener('focus',()=>{draw();load().catch(console.error)});
  input.addEventListener('click',()=>{if(results.hidden)draw()});
  input.addEventListener('keydown',event=>{if(event.key==='Escape')close();if(event.key==='ArrowDown'){event.preventDefault();draw();results.querySelector('button')?.focus()}if(event.key==='Enter'&&!select.value){event.preventDefault();const first=results.querySelector('button[data-id]');if(!results.hidden&&first&&!first.nextElementSibling)first.click()}});
- results.addEventListener('pointerdown',event=>event.preventDefault());document.addEventListener('pointerdown',event=>{if(!filters.contains(event.target)&&!meta.contains(event.target)&&!results.contains(event.target))close()});
+ results.addEventListener('pointerdown',event=>{
+  if(event.pointerType==='mouse'&&event.button===0&&event.target.closest('button'))event.preventDefault();
+ });
+ document.addEventListener('pointerdown',event=>{if(!filters.contains(event.target)&&!meta.contains(event.target)&&!results.contains(event.target))close()});
  let draftChanged=false,returnToClass=null;
  function markDraft(event){
   if(form.hasAttribute('data-asset-selected')&&!event.target.closest('.novPickerField,.novSelectedAsset'))draftChanged=true;

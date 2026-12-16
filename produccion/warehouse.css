@@ -28,6 +28,7 @@
 #warehouseForm{display:grid;grid-template-columns:1fr 1fr;gap:14px;padding:16px;border:1px solid #cbd7df;border-radius:12px;background:#f8fafc}
 #warehouseForm label{display:grid;gap:6px;min-width:0}#warehouseForm .wide{grid-column:1/-1}
 #warehouseForm input,#warehouseForm select,#warehouseForm textarea{width:100%;box-sizing:border-box}
+#warehouseForm [data-asset] select{min-width:0;max-width:100%;text-overflow:ellipsis}
 #warehouseForm button{min-height:48px}#warehouseNote{white-space:pre-line;line-height:1.5}
 .warehouseHint{padding:12px;border-left:4px solid #427b94;background:#eef5f8;border-radius:4px}
 #warehousePending p{padding:12px;border:1px solid #d1b06c;background:#fff8e8;border-radius:8px;white-space:normal}
@@ -98,25 +99,39 @@ body:has(#workspace:not([hidden]) #changeProductionModule:not([hidden])){padding
 #warehouseAssetDirectoryIntro h3{margin:0 0 8px;font-size:1rem}
 #warehouseAssetDirectoryIntro p{margin:6px 0;line-height:1.45}
 #warehouseAssetDirectoryIntro [role=status]{font-weight:700}
-#warehouseTable.warehouseAssetDirectory{width:100%;min-width:0;table-layout:fixed;color:#173d59;background:#f8fafc}
-#warehouseTable.warehouseAssetDirectory :is(th,td){vertical-align:top;overflow-wrap:anywhere}
-#warehouseTable.warehouseAssetDirectory th{background:#e6eef3;color:#173d59}
-#warehouseTable.warehouseAssetDirectory td[colspan]{text-align:center;line-height:1.5}
-#warehouseTable.warehouseAssetDirectory td[colspan] button{min-height:44px;white-space:normal}
-#warehousePanel .tableWrap:has(.warehouseAssetDirectory){max-width:100%;overflow-x:auto}
-#warehouseTable.warehouseAssetDirectory{min-width:65rem;table-layout:auto}
-#warehouseTable.warehouseAssetDirectory td:not([colspan]){max-width:21rem}
-#warehouseTable.warehouseAssetDirectory :is(th,td):first-child:not([colspan]){
+#warehouseChooseAsset{min-width:0;text-align:left;background:#fff;color:#173d59;border:1px solid #9aafbd;white-space:normal;overflow-wrap:anywhere}
+#warehouseChooseAsset::after{content:" ▾"}
+#warehouseAssetPicker{width:min(96vw,88rem);max-width:100%;max-height:94vh;max-height:94dvh;box-sizing:border-box;padding:1rem;border:0;border-radius:.8rem;color:#173d59;background:#fff}
+#warehouseAssetPicker[open]{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:.6rem}
+#warehouseAssetPicker::backdrop{background:#071926a3}
+#warehouseAssetPicker>div:not(.tableWrap){display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:.5rem}
+#warehouseAssetPicker h3{font-size:1rem;margin:0}
+#warehouseAssetPicker input{flex:1 1 15rem;min-width:0}
+#warehouseAssetPicker :is(input,select,button:not(.warehouseAssetSelect)){min-height:44px;font-size:1rem}
+#warehouseAssetPicker .tableWrap{margin-top:0;min-width:0;overscroll-behavior:contain}
+#warehousePanel .warehouseAssetDirectory{width:max-content;min-width:100%;table-layout:auto;color:#173d59;background:#fff}
+#warehousePanel .warehouseAssetDirectory :is(th,td):not([colspan]){vertical-align:middle;white-space:nowrap;padding:.4rem .55rem;font-size:.91rem}
+#warehousePanel .warehouseAssetDirectory th{position:sticky;top:0;z-index:1;background:#e6eef3;color:#173d59}
+#warehousePanel .warehouseAssetDirectory td[colspan]{text-align:center;line-height:1.5}
+#warehousePanel .warehouseAssetDirectory td[colspan] button{min-height:44px;white-space:normal}
+#warehousePanel .tableWrap:has(.warehouseAssetDirectory){max-width:100%;max-height:65vh;overflow:auto;overscroll-behavior-x:contain}
+#warehousePanel .warehouseAssetDirectory tbody tr:has(.warehouseAssetSelect):hover{background:#e5f0f7}
+#warehousePanel .warehouseAssetDirectory :is(th,td):first-child:not([colspan]){
  width:1%;white-space:nowrap;text-align:right;color:#526777;font-size:.85em;font-weight:400;font-variant-numeric:tabular-nums
 }
-#warehouseTable .warehouseAssetSelect{
+#warehousePanel .warehouseAssetSelect{
  appearance:none;min-height:0;min-width:0;margin:0;padding:0;border:0;background:transparent;box-shadow:none;
  color:inherit;font:inherit;text-align:inherit;text-transform:none;white-space:normal;cursor:pointer
 }
-#warehouseTable.warehouseAssetDirectory tr:has(.warehouseAssetSelect){cursor:pointer}
-#machineOptions.ytSheet .ytSheetRow>span:nth-child(2){text-align:right;color:#526777;font-size:.9em;font-weight:400;font-variant-numeric:tabular-nums}
-#warehouseTable.warehouseAssetDirectory tr.retiredAsset>td,#warehouseReturnList article.retiredAsset,
+#warehousePanel .warehouseAssetDirectory tr:has(.warehouseAssetSelect){cursor:pointer}
+#machinePicker #machineOptions.ytSheet{grid-template-columns:repeat(var(--machine-columns),max-content);max-width:100%;overflow:auto;overscroll-behavior-x:contain}
+#machinePicker #machineOptions.ytSheet .ytSheetRow>span:nth-child(3){font-family:inherit;min-width:0}
+#machineOptions.ytSheet .ytSheetRow>span:first-child{text-align:right;color:#526777;font-size:.9em;font-weight:400;font-variant-numeric:tabular-nums}
+@media(pointer:coarse){
+ #machinePicker #machineOptions.ytSheet button,#warehousePanel .warehouseAssetDirectory td{min-height:44px;height:44px}
+}
+#warehousePanel .warehouseAssetDirectory tr.retiredAsset>td,#warehouseReturnList article.retiredAsset,
 #machineOptions button.retiredAsset,#machineOptions.ytSheet button.retiredAsset{background:#e1e4e8;color:#313e49}
-#warehouseTable.warehouseAssetDirectory tr.selectedAsset>td{background:#dfedf6;box-shadow:inset 0 -2px #457b98}
-#warehouseTable.warehouseAssetDirectory tr.retiredAsset.selectedAsset>td,#warehouseReturnList article.retiredAsset:focus,
+#warehousePanel .warehouseAssetDirectory tr.selectedAsset>td{background:#dfedf6;box-shadow:inset 0 -2px #457b98}
+#warehousePanel .warehouseAssetDirectory tr.retiredAsset.selectedAsset>td,#warehouseReturnList article.retiredAsset:focus,
 #machineOptions button.retiredAsset[aria-pressed="true"],#machineOptions.ytSheet button.retiredAsset[aria-pressed="true"]{background:#cdd4da;color:#253441;box-shadow:inset 0 -2px #687d8d}

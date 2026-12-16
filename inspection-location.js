@@ -1,8 +1,7 @@
-// La ficha y el historial comparten ubicacion. La revista la desglosa solo al capturar o corregir.
+// La ficha y el historial comparten ubicacion. Novedades la desglosa solo al capturar o corregir.
 function createInspectionLocation(){
  'use strict';
  const clean=value=>String(value??'').trim();
- const fold=value=>clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  function split(value){
   const match=/^socav[oó]n(?:\s*[,·]\s*(.+))?$/i.exec(clean(value));
   if(!match)return null;
@@ -16,61 +15,93 @@ function createInspectionLocation(){
   const cut=/^\d+[a-z]*$/i.test(place)?'Corte '+place:place;
   return ['Socavón',level&&'Nivel '+level,cut].filter(Boolean).join(', ');
  }
- function attach(form,{currentLocation=()=>'',originalLocation=''}={}){
-  const {ubicacion:location,descripcion}=form.elements;
-  const group=document.createElement('div');
-  group.className='novInspectionLocation';
-  group.innerHTML=`
-   <label>Nivel<input name="nivel" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="4" title="Ingresa solo números"></label>
-   <div class="novRoleField">
-    <label><span>Corte o lugar</span><input name="corteLugar" type="text" autocomplete="off" placeholder="Corte 374"></label>
-    <details class="novRoleHelp"><summary class="assetFieldInfo" aria-label="Información sobre corte o lugar"></summary>
-     <p>En este campo ingresa el corte o la ubicación específica. Por ejemplo, Plomo nivel 4 o Corte 380w.</p>
-    </details>
-   </div>`;
-  location.closest('label').after(group);
-  const level=group.querySelector('[name="nivel"]'),place=group.querySelector('[name="corteLugar"]');
-  const help=group.querySelector('details');
-  let source=null,initial=null;
+ function attach(form,{currentLocation=()=>''}={}){
+  const location=form.elements.ubicacion,label=location.closest('label');
+  const field=document.createElement('div'),edit=document.createElement('button');
+  field.className='novLocationField';label.replaceWith(field);field.append(label,edit);
+  edit.type='button';edit.textContent='Editar detalle';edit.setAttribute('aria-haspopup','dialog');
+  const available=()=>!location.disabled&&!location.readOnly;
+  const parts=value=>split(window.SKAssetRules.displayLocation(value));
+  let previous=location.value,dialog=null,applying=false;
   function reset(){
-   source=initial=null;
-   level.value=place.value='';
-   level.disabled=place.disabled=group.hidden=true;
-   help.open=false;
+   if(dialog){dialog.close();dialog.remove();dialog=null;}
+   previous='';edit.hidden=true;
   }
-  function update(event){
-   const explicit=clean(location.value);
-   const raw=explicit||clean(currentLocation());
-   const parts=!location.disabled&&!location.readOnly&&fold(descripcion.value)==='revista fisica'&&split(raw);
-   if(!parts){reset();return;}
-   // Conservar el borrador aunque una sincronización vuelva a cargar las opciones.
-   if(source!==explicit){
-    source=explicit;initial={...parts,raw};
-    level.value=parts.nivel;place.value=parts.corteLugar;
+  function update(){
+   const active=available()&&parts(clean(location.value)||currentLocation());
+   if(!active&&dialog)reset();
+   edit.hidden=!active;
+   if(!dialog)previous=location.value;
+  }
+  function apply(value){
+   applying=true;
+   location.value=value;
+   for(const name of ['input','change'])location.dispatchEvent(new Event(name,{bubbles:true}));
+   applying=false;
+   update();
+  }
+  function open(){
+   if(dialog||!available())return;
+   const raw=clean(location.value);
+   const selected=parts(raw||currentLocation());
+   if(!selected)return;
+   const initial=selected.nivel||selected.corteLugar?selected:parts(previous||currentLocation())||selected;
+   const restore=previous;
+   dialog=document.createElement('dialog');
+   dialog.className='novLocationDialog';
+   dialog.setAttribute('aria-labelledby','novLocationTitle');
+   dialog.innerHTML=`<form>
+    <h3 id="novLocationTitle">Ubicación en socavón</h3>
+    <label>Nivel<input name="nivel" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="4" title="Ingresa solo números" autofocus></label>
+    <div class="novRoleField">
+     <label><span>Corte o lugar</span><input name="corteLugar" type="text" autocomplete="off" placeholder="Corte 374"></label>
+     <details class="novRoleHelp"><summary class="assetFieldInfo" aria-label="Información sobre corte o lugar"></summary>
+      <p>En este campo ingresa el corte o la ubicación específica. Por ejemplo, Plomo nivel 4 o Corte 380w.</p>
+     </details>
+    </div>
+    <p role="alert" hidden></p>
+    <div><button type="button" class="secondary">Cancelar</button><button type="submit">Aceptar</button></div>
+   </form>`;
+   const detail=dialog.querySelector('form'),{nivel,corteLugar}=detail.elements;
+   nivel.value=initial.nivel;corteLugar.value=initial.corteLugar;
+   nivel.addEventListener('beforeinput',e=>{if(e.data&&/\D/.test(e.data))e.preventDefault();});
+   function finish(value){
+    reset();apply(value);
+    location.focus({preventScroll:true});
    }
-   if(explicit&&event?.type!=='input')location.value=source='Socavón';
-   level.disabled=place.disabled=group.hidden=false;
+   detail.querySelector('[type="button"]').onclick=()=>finish(restore);
+   dialog.oncancel=e=>{e.preventDefault();finish(restore);};
+   detail.onsubmit=e=>{
+    e.preventDefault();
+    let value;
+    try{
+     value=format(nivel.value,corteLugar.value);
+     window.SKRecordLimits?.check({ubicacion:value});
+    }catch(error){
+     const message=detail.querySelector('[role="alert"]');
+     message.textContent=error.message;message.hidden=false;return;
+    }
+    finish(value);
+   };
+   document.body.append(dialog);
+   dialog.showModal();
+   nivel.focus();nivel.select();
   }
-  function write(data){
-   if(group.hidden)return;
-   const {nivel,corteLugar}=data;
-   delete data.nivel;delete data.corteLugar;
-   if(nivel===initial.nivel&&corteLugar===initial.corteLugar){
-    // «Sin cambio» no debe sobrescribir una ubicación posterior al sincronizar.
-    if(!source)return;
-    // Al corregir otro dato de una revista histórica, respetar el formato anterior.
-    if(initial.raw===originalLocation){data.ubicacion=originalLocation;return;}
-   }
-   data.ubicacion=format(nivel,corteLugar);
+  function input(event){
+   if(applying||dialog)return;
+   const value=clean(location.value);
+   edit.hidden=!available()||!parts(value||currentLocation());
+   if(/^socav[oó]n$/i.test(value)||(event.type==='change'&&parts(value)))open();
+   else if(event.type==='change')previous=location.value;
   }
-  level.addEventListener('beforeinput',event=>{
-   if(event.data&&/\D/.test(event.data))event.preventDefault();
-  });
-  location.addEventListener('input',update);
-  location.addEventListener('change',update);
+  edit.onclick=open;
+  location.addEventListener('focus',()=>{if(!dialog)previous=location.value;});
+  location.addEventListener('input',input);
+  location.addEventListener('change',input);
   form.addEventListener('reset',reset);
+  form.closest('dialog')?.addEventListener('close',reset);
   update();
-  return {update,reset,write};
+  return {update,reset};
  }
  return {split,format,attach};
 }

@@ -373,6 +373,52 @@ test('revista en socavón conserva el nivel numérico y el corte o nombre del lu
  assert.deepEqual(split(format('4','Plomo, frente norte')),{nivel:'4',corteLugar:'Plomo, frente norte'});
  for(const value of ['-1','2.5','1e3','4a','1 2'])assert.throws(()=>format(value,'374'),/solo números/);
 });
+test('seleccionar Socavón abre una sola ventana, permite cancelar o editar y respeta ubicaciones bloqueadas',()=>{
+ let popup,edit;
+ const input=()=>Object.assign(new EventTarget(),{value:'',focus(){},select(){}});
+ const location=Object.assign(input(),{value:'Taller',closest:()=>({replaceWith(){}})});
+ const form=Object.assign(new EventTarget(),{elements:{ubicacion:location},closest:()=>null});
+ const document={
+  body:{append(node){assert.ok(!popup);popup=node;}},
+  createElement(tag){
+   if(tag==='div')return {append(_label,button){edit=button;}};
+   if(tag==='button')return {setAttribute(){}};
+   assert.equal(tag,'dialog');
+   const cancel={},message={};
+   const detail={elements:{nivel:input(),corteLugar:input()},querySelector:key=>key.includes('alert')?message:cancel};
+   return {setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},remove(){popup=null;},
+    querySelector:()=>detail,detail,cancel,message};
+  }
+ };
+ const ctx=vm.createContext({window:{},document,Event});
+ for(const file of ['asset-record-rules.js','inspection-location.js'])vm.runInContext(read(file),ctx);
+ const controller=ctx.window.SKInspectionLocation.attach(form);
+ const set=value=>{
+  location.value=value;
+  for(const type of ['input','change'])location.dispatchEvent(new Event(type));
+ };
+ const accept=()=>popup.detail.onsubmit({preventDefault(){}});
+ assert.ok(edit.hidden);
+ set('Socavón');
+ assert.equal(popup.open,true);
+ popup.cancel.onclick();
+ assert.equal(location.value,'Taller');
+ assert.ok(!popup&&edit.hidden);
+ set('Socavon');
+ const {nivel,corteLugar}=popup.detail.elements;
+ nivel.value='4e2';accept();
+ assert.match(popup.message.textContent,/solo números/);
+ nivel.value='4';corteLugar.value='374';accept();
+ assert.equal(location.value,'Socavón, Nivel 4, Corte 374');
+ assert.ok(!popup&&!edit.hidden);
+ edit.onclick();
+ assert.equal(popup.detail.elements.nivel.value,'4');
+ assert.equal(popup.detail.elements.corteLugar.value,'Corte 374');
+ popup.detail.elements.nivel.value='8';popup.oncancel({preventDefault(){}});
+ assert.equal(location.value,'Socavón, Nivel 4, Corte 374');
+ location.readOnly=true;controller.update();edit.onclick();
+ assert.ok(!popup&&edit.hidden);
+});
 test('una revista guarda una sola ubicación en la ficha local, el historial y la corrección central',()=>{
  const {split,format}=require('../inspection-location.js');
  const s=service(),row=event('revista','2026-11-18','08:40',{ubicacion:format('4','374')});

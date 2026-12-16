@@ -1,0 +1,11 @@
+/* En las consultas y los selectores solo se marca el nombre de la mina externa. */
+span.assetExternalMine {
+  display:inline-block;
+  background:#fff1cf;
+  color:#653700;
+  border-inline-start:3px solid #b7791f;
+  border-radius:.25rem;
+  padding-inline:.32em;
+  font-weight:600;
+  white-space:nowrap;
+}

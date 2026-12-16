@@ -80,6 +80,16 @@
     const key=value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
     return !key||/^(?:sandrak|sk|sk37)$/.test(key.replace(/[.\s-]/g,''))?'sandra k':key;
   }
+  const isExternalAsset=asset=>ownerMine(asset)!=='sandra k';
+  // Unificar la presentación de ubicaciones antiguas de Plaza sin cambiar el valor del movimiento.
+  function displayLocation(value) {
+    const text=displayValue(value);
+    const parts=/^socav[oó]n(?:\s*[,·–-]\s*|\s+)nivel\s+(\d+)(?:\s*[,·–-]\s*(.+))?$/i.exec(text);
+    if(!parts)return /^socav[oó]n$/i.test(text)?'Socavón':text;
+    const place=displayValue(parts[2]);
+    const cut=/^\d+[a-z]*$/i.test(place)?'Corte '+place:place;
+    return ['Socavón','Nivel '+parts[1],cut].filter(Boolean).join(', ');
+  }
   function isYtClass(value) {
     return /^yt(?:[.\s-]*(?:28|29))?$/i.test(String(value??'').trim());
   }
@@ -190,5 +200,5 @@
     if (isColumn(asset)) return columnLabel(asset);
     return [asset.clase, asset.marcaActual || asset.marcaInterna, searchSerial(asset.serial), classNumberLabel(asset)].filter(Boolean).join(' · ');
   }
-  window.SKAssetRules = {isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
+  window.SKAssetRules = {isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
 })();

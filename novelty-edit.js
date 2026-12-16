@@ -69,7 +69,7 @@
   personField('Bodeguero/a que entrega o recibe','bodegueroId','bodegueroNombre','documentoBodeguero','nombreBodeguero');
   const state=choices('Estado','estado',options(rescuer?'asset.state.autorrescatador':'asset.state.standard'),original.estado);
   const location=field('Ubicación','ubicacion','input','text',original.ubicacion);location.setAttribute('list','novLocationOptions');
-  const inspectionLocation=window.SKInspectionLocation.attach(form,{originalLocation:original.ubicacion});
+  const inspectionLocation=window.SKInspectionLocation.attach(form);
   const color=choices('Color del visor','estadoVisor',options('asset.viewerColor'),original.estadoVisor,'Seleccionar color…');
   const acta=choices('Acta','actaId',[],'','Seleccionar acta registrada…');
   for(const row of documents){
@@ -102,7 +102,7 @@
   }
   type.onchange=update;state.onchange=()=>{manualState=state.value;update()};location.oninput=location.onchange=()=>{manualLocation=location.value};update();
   let saving=false,lastDraft='',operationId='';
-  const cancel=form.querySelector('[type="button"]'),save=form.querySelector('[type="submit"]');
+  const cancel=form.querySelector('.editActions [type="button"]'),save=form.querySelector('.editActions [type="submit"]');
   cancel.onclick=()=>dialog.close();dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()});
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   form.onsubmit=async event=>{
@@ -117,7 +117,6 @@
    Object.assign(values,{estado:state.value,estadoVisor:color.disabled?'':color.value,actaId:acta.disabled?'':acta.value});
    if(values.observaciones===(original.observaciones||original.notes||''))delete values.observaciones;
    try{
-    inspectionLocation.write(values);
     window.SKRecordLimits?.check(values,original);
    }catch(error){feedback.hidden=false;feedback.textContent=error.message;return;}
    const draft=JSON.stringify(values);

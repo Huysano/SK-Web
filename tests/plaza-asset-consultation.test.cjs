@@ -21,6 +21,7 @@ function harness(initial={},sessionUser={id:'operator',documento:'operator',role
  const source=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
  vm.runInContext(source+`\nrender=()=>{};downloadBlob=(blob,name)=>window.capture(blob,name);movementShift=()=>({shiftKeeperId:'keeper'});validateDeliveryRecipient=()=>true;
  window.audit={rows:assetConsultationRows,filtered:filteredAssetConsultation,days:assetRepairDays,excel:exportAssetConsultation,
+  pickerRows:assetPickerRows,pickerHTML:assetPickerHTML,matcher:assetQueryMatcher,cells:assetDirectoryCells,heading:assetDirectoryHeading,
   available:assetAvailableForDelivery,options:availableAssets,saveDelivery:saveDeliveryBatch,summary:loanReturnSummary,sync,reconcile:reconcilePlazaSnapshot,
   set:value=>{data=value;appReady=true;},get:()=>data,post:callback=>{post=callback},mode:value=>{deliveryMode=value},draft:rows=>{deliveryDraft=rows},
   preserve:callback=>{persistLocalChange=callback}};})();`,ctx);
@@ -32,6 +33,41 @@ function asset(id,extra={}){
  return {id,clase:'Pulidora',numeroClase:id,serial:'SER-'+id,nuevaMarca:'MAR-'+id,estado:'Operativo/a',ubicacion:'Bodega de Superficie',mina:'Sandra K',...extra};
 }
 function seed(){return {personal:[],inventoryCriteria:[{id:'pulidora',name:'Pulidora',isFixedAsset:true,allowLoan:true}],inventoryStock:[],assets:[],novelties:[],blendingIncomes:[],blendingDeliveries:[]};}
+
+test('consulta y selectores comparten columnas, orden, ubicación y búsqueda sin el número de clase',async()=>{
+ const data=seed();
+ data.assets=[
+  asset('external',{clase:'Compresor',mina:'Providencia',ubicacion:'Socavón · Nivel 4 · 374',numeroClase:'884422'}),
+  asset('local',{modelo:'XP',fabricante:'<Fab>',numeroClase:'212',numeroMarcaActual:'0038'})
+ ];
+ const before=clone(data),h=harness(data),query=h.api.matcher('');
+ const rows=h.api.pickerRows(data.assets,query);
+ assert.deepEqual(Array.from(rows,row=>row.original.id),['local','external']);
+ assert.deepEqual(Array.from(h.api.rows(),row=>row.original.id),['local','external']);
+ const columns=['#','Clase','Modelo','Fabricante','Marca','N.º de marca','Serial','Mina propietaria','Ubicación','Estado','Responsable','Área'];
+ for(const tag of ['span','th'])assert.deepEqual([...h.api.heading(tag).matchAll(/>([^<]+)</g)].map(match=>match[1]),columns);
+ const html=h.api.pickerHTML(rows,query,asset=>({attributes:'data-asset="'+asset.id+'"',message:asset.id==='external'?'Solo consulta':''}));
+ for(const markup of [html,rows.map(row=>h.api.cells(row,query,'query')).join('')]){
+  assert.equal((markup.match(/class="assetExternalMine"/g)||[]).length,1);
+  assert.match(markup,/<span class="assetExternalMine">Providencia<\/span>/);
+  assert.match(markup,/>Socavón, Nivel 4, Corte 374</);
+  assert.match(markup,/>884422</);
+  assert.match(markup,/>0038</);
+  assert.doesNotMatch(markup,/>EXTERNO|TRANSITORIO|<Fab>/i);
+ }
+ assert.match(html,/Solo consulta/);
+ for(const [text,expected] of [['884422',[]],['socavon nivel 4 corte 374',['external']],['0038',['local']]]){
+  h.node('#plazaAssetSearch').value=text;
+  assert.deepEqual(Array.from(h.api.filtered().rows,row=>row.original.id),expected);
+  assert.deepEqual(Array.from(h.api.pickerRows(data.assets,h.api.matcher(text)),row=>row.original.id),expected);
+ }
+ h.node('#plazaAssetSearch').value='';h.api.excel();
+ const xml=await h.downloads[0].blob.text();
+ assert.match(xml,/MINA PROPIETARIA/);
+ assert.equal((xml.match(/>UBICACIÓN</g)||[]).length,1);
+ assert.match(xml,/>Socavón, Nivel 4, Corte 374</);
+ assert.deepEqual(data,before);
+});
 
 test('la consulta incluye todos los estados y clases, con ubicación, mina y responsable, sin cambiar existencias o colas',()=>{
  const data=seed();data.personal=[{id:'person',nombre:'Responsable ficticio',documento:'123',area:'Producción'}];

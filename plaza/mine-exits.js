@@ -46,7 +46,7 @@
           else if (normalize(current.ubicacion)==='bodega de superficie') reasons.push('El estado del activo impide esta salida.');
           else if (!hadEntry) reasons.push('No puedes darle salida porque no tiene un ingreso. Debes darle ingreso primero a Plaza Blending.');
           else reasons.push('El activo está fuera de Plaza Blending.' +
-            (current.ubicacion ? ' Ubicación registrada: ' + current.ubicacion + '.' : '') +
+            (current.ubicacion ? ' Ubicación registrada: ' + window.SKAssetRules.displayLocation(current.ubicacion) + '.' : '') +
             ' Debes darle ingreso primero a Plaza Blending.');
         }
         if (!owner(asset)) reasons.push('El activo no tiene mina propietaria. Comunícate con el administrador.');
@@ -56,15 +56,13 @@
       showNotice('Salida no disponible', message);
     }
     function draw() {
-      const query = window.SKAssetSearch.query(fields.assetSearch.value), data = api.getData();
-      const hits = query.rows((data.assets || []).filter(eligible), asset => [api.assetLabel(asset), api.assetSelectionLabel(asset)]);
-      results.innerHTML = hits.map(({asset, lines, detail}) => {
+      const query = api.assetQueryMatcher(fields.assetSearch.value), data = api.getData();
+      const hits = api.assetPickerRows((data.assets || []).filter(eligible), query);
+      results.innerHTML = api.assetPickerHTML(hits,query,asset => {
         const ok = available(asset),retired=window.SKAssetHistory.isRetired(asset);
         const message = retired&&!ok ? 'Dado de baja · Ver motivo' : ok ? (window.SKAssetHistory.damaged(asset) ? 'Disponible para salida · ' + asset.estado : 'Disponible para entrega') : window.SKAssetHistory.isLost(asset) ? 'Extravío · Salida bloqueada' : 'Salida bloqueada · Ver motivo';
-        return '<button type="button" class="' + (retired?'retiredPreview':'') + '" data-asset="' + api.esc(asset.id) + '"' + (ok ? '' : ' aria-haspopup="dialog"') + '><strong>' +
-          query.html(lines[0]) + '</strong><span>' + query.html(lines[1]) + '</span>' + (detail ? '<small>' + query.html(detail) + '</small>' : '') +
-          '<small>' + api.esc(message) + '</small></button>';
-      }).join('') || '<p>Sin coincidencias.</p>';
+        return {attributes:'data-asset="' + api.esc(asset.id) + '"' + (ok ? '' : ' aria-haspopup="dialog"'),message};
+      }) || '<p>Sin coincidencias.</p>';
       results.hidden = false;
     }
     function clearAsset() {

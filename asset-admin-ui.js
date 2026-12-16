@@ -273,7 +273,7 @@ function showLatestSummary(asset){
  if(!asset)return;
  const fields=[['Fecha',[asset.fechaNovedad?.split('-').reverse().join('/'),asset.horaNovedad].filter(Boolean).join(' · ')],
   ['Novedad',asset.descripcionNovedad],['Responsable',asset.nombreResponsable],['Bodeguero/a',asset.nombreBodeguero],
-  ['Estado',asset.estado],['Ubicación',asset.ubicacion],['Disponible para operación',window.SKAssetHistory.operationStatus(asset)]];
+  ['Estado',asset.estado],['Ubicación',window.SKAssetRules.displayLocation(asset.ubicacion)],['Disponible para operación',window.SKAssetHistory.operationStatus(asset)]];
  const details=panel.querySelector('dl');details.replaceChildren();
  for(const [label,value] of fields){
   if(!value)continue;

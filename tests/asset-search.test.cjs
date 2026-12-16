@@ -182,3 +182,32 @@ test('Consultas resalta solo la mina de externos y conserva búsqueda, estados y
   assert.doesNotMatch(body.innerHTML,/<small>/);
  }
 });
+
+test('Consultas, Activos fijos y Novedades presentan y buscan la misma ubicación sin reescribirla',()=>{
+ const {ownership,nodes}=app(),{window,document,body}=assetQueryFixture();
+ const raw='Socavón · Nivel 4 · 374';
+ const rows=[
+  Object.freeze({id:'ext',clase:'Taladro',numeroClase:'777',minaOrigen:'Providencia',ubicacion:raw,nombreResponsable:'Ana Ruiz'}),
+  Object.freeze({id:'sk',clase:'Taladro',mina:'Sandra K',ubicacion:'Bodega'})
+ ];
+ for(const term of ['','Corte 374 Nivel 4','Ana Ruiz','externo','777']){
+  nodes['#assetSearch'].value=term;
+  ownership.render(rows);
+  const novelty={};
+  ownership.renderPickerRows(novelty,null,rows,term,'Taladro');
+  document.getElementById('assetQuerySearch').value=term;
+  window.drawFixture(rows,[{key:'label',dir:1}]);
+  const expected=term==='777'?[]:term?['ext']:['sk','ext'];
+  for(const html of [nodes['#assetAdminList'].innerHTML,novelty.innerHTML,body.innerHTML]){
+   assert.deepEqual([...html.matchAll(/data-(?:query-asset-)?id="([^"]+)"/g)].map(m=>m[1]),expected,term);
+   if(!expected.length)continue;
+   const text=html.replaceAll(/<\/?mark>/g,'');
+   assert.match(text,/Ubicación<\/span><span class="assetListValue">Socavón, Nivel 4, Corte 374<\/span>/);
+   assert.equal((text.match(/assetExternalMine/g)||[]).length,1);
+   assert.match(text,/assetExternalMine">Providencia<\/span>/);
+   assert.doesNotMatch(text,/TRANSITORIO|assetRowExternal/);
+   assert.match(text,/Ana Ruiz/);
+  }
+ }
+ assert.equal(rows[0].ubicacion,raw);
+});
