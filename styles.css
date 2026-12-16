@@ -474,6 +474,26 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
   text-align:left;background:white;color:#173d59;border:1px solid #ccd8e0;padding:.36rem .6rem;
   font-weight:400!important;text-transform:none!important;letter-spacing:normal;
 }
+@media (max-width:999px) {
+  #novClassOptions:not([hidden]) {
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:.375rem;
+    max-height:min(16rem,45vh);
+  }
+  #novClassOptions button {
+    min-width:0;
+    min-height:2.875rem;
+    padding:.4rem .55rem;
+    font-size:1rem;
+    line-height:1.25;
+    white-space:normal;
+    overflow-wrap:anywhere;
+  }
+  #novClassOptions button:only-child {grid-column:1/-1}
+}
+@media (max-width:349px) {
+  #novClassOptions:not([hidden]) {grid-template-columns:1fr}
+}
 .assetPickerMeta:not([hidden]) {
   min-height:1.8rem;display:flex;align-items:center;justify-content:space-between;gap:.3rem .6rem;flex-wrap:wrap;
   color:#526977;
