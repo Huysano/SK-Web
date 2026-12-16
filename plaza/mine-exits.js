@@ -2,7 +2,7 @@
 (() => {
   const normalize = value => String(value || '').trim().normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
   function owner(asset) {
-    const mine = String(asset?.mina || '').trim();
+    const mine = asset ? window.SKAssetRules.custody(asset).owner : '';
     return ['sin registrar', 'sin asignar'].includes(normalize(mine)) ? '' : mine;
   }
   const mineKey = value => normalize(value).replace(/[.\s-]/g, '');
@@ -46,7 +46,7 @@
           else if (normalize(current.ubicacion)==='bodega de superficie') reasons.push('El estado del activo impide esta salida.');
           else if (!hadEntry) reasons.push('No puedes darle salida porque no tiene un ingreso. Debes darle ingreso primero a Plaza Blending.');
           else reasons.push('El activo está fuera de Plaza Blending.' +
-            (current.ubicacion ? ' Ubicación registrada: ' + window.SKAssetRules.displayLocation(current.ubicacion) + '.' : '') +
+            (current.ubicacion ? ' Ubicación registrada: ' + window.SKAssetRules.custody(current).location + '.' : '') +
             ' Debes darle ingreso primero a Plaza Blending.');
         }
         if (!owner(asset)) reasons.push('El activo no tiene mina propietaria. Comunícate con el administrador.');
@@ -194,17 +194,17 @@
         const shift = api.movementShift(), next = structuredClone(data), target = next.assets.find(row => row.id === selectedId);
         const criterion = (data.inventoryCriteria || []).find(row => !row.deleted && api.isFixedItem(row) && normalize(api.itemName(row)) === normalize(asset.clase));
         const id = api.uuid(), times = api.movementTimes(form), user = api.getUser(), destination = mine === 'Segovia' ? mine : 'Mina ' + mine;
-        const row = {id, syncEventId:id, exitKind:'mine', destinationMine:mine, deliveryType:operation, destination,
+        const row = {id, syncEventId:id, exitKind:'mine', destinationMine:mine, minaActual:mine, areaActual:'', deliveryType:operation, destination,
           ownerMineBefore:owner(asset), recipientId:responsible.id, ...api.recipientSnapshot(responsible.id), recipientCompany:responsible.empresa || '',
           itemId:asset.criteriaId || criterion?.id || asset.id, itemName:asset.clase, assetId:asset.id, assetLabel:api.assetLabel(asset),
           quantity:1, unit:'Unidad', notes:fields.notes.value.trim(), ...shift, operatorId:user.id,
           operatorName:user.nombre, operatorDocument:user.documento, ...times, syncState:'pending'};
-        if (operation === 'TRASLADO' && mine !== 'Segovia') {
-          if (!String(target.minaOrigen || '').trim() && row.ownerMineBefore) target.minaOrigen = row.ownerMineBefore;
-          target.mina = mine;
-          target.activoExterno = true;
+        target.minaActual = mine;
+        target.areaActual = '';
+        if (operation === 'SALIDA A REPARACIÓN') {
+          target.estado = 'En reparación';
+          target.disponibleEntrega = 'No';
         }
-        if (operation === 'SALIDA A REPARACIÓN') target.estado = 'En reparación';
         target.ingresoTemporal = false; target.ubicacion = destination; target.asignadaId = ''; target.areaAsignada = '';
         target.updatedAt = times.recordedAt; target.syncState = 'pending';
         (next.blendingDeliveries ||= []).push(row);

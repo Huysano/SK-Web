@@ -37,6 +37,11 @@ function setAssetMode(editing){
   if(readOnly){if(!Object.prototype.hasOwnProperty.call(control.dataset,'assetPermissionDisabled'))control.dataset.assetPermissionDisabled=String(control.disabled);control.disabled=true;}
   else if(Object.prototype.hasOwnProperty.call(control.dataset,'assetPermissionDisabled')){control.disabled=control.dataset.assetPermissionDisabled==='true';delete control.dataset.assetPermissionDisabled;}
  }
+ if(form){
+  const saved=editing&&displayedAsset?window.SKAssetRules?.custody?.(displayedAsset)||{}:{};
+  if(form.elements.areaInicial)form.elements.areaInicial.disabled=readOnly||!!saved.initial;
+  if(form.elements.mina)form.elements.mina.disabled=readOnly||!!saved.owner;
+ }
  const remove=document.querySelector('#assetDeleteBtn');if(remove){remove.hidden=!editing||readOnly;remove.disabled=assetSaving;}
  const saveButton=document.querySelector('#assetSaveBtn');
  if(saveButton){
@@ -176,7 +181,7 @@ function arrivalDetails(asset,income,person){
  if(!income||asset.descripcionNovedad||asset.fechaNovedad)return {};
  const timestamp=income.createdAt||asset.createdAt;if(!timestamp||!Number.isFinite(Date.parse(timestamp)))return {};
  const parts=Object.fromEntries(new Intl.DateTimeFormat('en-US',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date(timestamp)).map(part=>[part.type,part.value]));
- return {mina:asset.mina||(income.incomeType==='REPARACIÓN'?income.originMine:'Sandra K')||'Sandra K',fechaNovedad:`${parts.year}-${parts.month}-${parts.day}`,horaNovedad:`${parts.hour}:${parts.minute}`,descripcionNovedad:'Llegada a mina',documentoResponsable:income.broughtByDocument||person?.documento||'',nombreResponsable:income.broughtByName||person?.nombre||'',documentoBodeguero:income.shiftKeeperDocument||income.documentoBodeguero||'',nombreBodeguero:income.shiftKeeperName||income.bodegueroNombre||income.nombreBodeguero||''};
+ return {mina:asset.mina||asset.minaOrigen||income.originMine||'Sandra K',fechaNovedad:`${parts.year}-${parts.month}-${parts.day}`,horaNovedad:`${parts.hour}:${parts.minute}`,descripcionNovedad:'Llegada a mina',documentoResponsable:income.broughtByDocument||person?.documento||'',nombreResponsable:income.broughtByName||person?.nombre||'',documentoBodeguero:income.shiftKeeperDocument||income.documentoBodeguero||'',nombreBodeguero:income.shiftKeeperName||income.bodegueroNombre||income.nombreBodeguero||''};
 }
 function updateClassOnlyOptions(type){if(type==='motosierras')type='motosierra';const form=document.querySelector('#assetForm');if(!form)return;['modelo','fabricante','estado'].forEach(name=>{const select=form.elements[name];if(!select||select.tagName!=='SELECT')return;if(!select._classCatalog)select._classCatalog=[...select.options].map(o=>({value:o.value,text:o.textContent,classOnly:o.dataset.classOnly||'',classExclude:o.dataset.classExclude||''}));const current=select.value,allowed=select._classCatalog.filter(o=>!o.value||(o.classOnly?norm(o.classOnly)===type:o.classExclude?norm(o.classExclude)!==type:true));select.replaceChildren(...allowed.map(item=>{const o=document.createElement('option');o.value=item.value;o.textContent=item.text;if(item.classOnly)o.dataset.classOnly=item.classOnly;if(item.classExclude)o.dataset.classExclude=item.classExclude;return o}));if(allowed.some(o=>o.value===current))select.value=current;else select.value=''})}
 function requiresSerial(type,criterion){return type==='autorrescatador'||!!criterion?.usesSerial}
@@ -236,7 +241,13 @@ const numberOf=a=>txt(window.SKAssetFields?.numero(a)||a.numeroClase||a.numeroYT
 }
 window.SKAssetListLabel=cleanLabel;
 function installAssetList(){window.assetLabel=window.SKAssetOwnership.label;window.renderAssetList=window.SKAssetOwnership.render}
-function fillAssignedArea(value){const form=document.querySelector('#assetForm'),control=form?.elements.areaAsignada;if(!control)return;const current=value??control.value,areas=window.SKAssetRules.assignmentAreas(window.SKFormOptions?.values?.('personal.area'));control.replaceChildren(new Option('Seleccionar área…',''),...areas.map(area=>new Option(area,area)));if(current&&!areas.includes(current))control.add(new Option(current,current));control.value=current}
+function fillAssignedArea(value){
+ const control=document.querySelector('#assetForm')?.elements.areaInicial;if(!control)return;
+ const current=value??control.value,areas=window.SKAssetRules.custodyAreas();
+ control.replaceChildren(new Option('Seleccionar área…',''),...areas.map(area=>new Option(area,area)));
+ if(current&&!areas.includes(current))control.add(new Option(current,current));
+ control.value=current;
+}
 function resetAssetEditor(event){
  const form=event.currentTarget;
  displayedAsset=null;
@@ -246,7 +257,8 @@ function resetAssetEditor(event){
  delete form.dataset.assetLoading;
  delete form.dataset.historyEditRevision;
  delete form.dataset.autoMarkPolicy;
- delete form.dataset.assignedAreaBefore;
+ if(form.elements.areaInicial)form.elements.areaInicial.disabled=false;
+ if(form.elements.mina)form.elements.mina.disabled=false;
  form.elements.id.value='';
  form.elements.modelo.value='';
  form.elements.clase.setCustomValidity('');
@@ -273,7 +285,7 @@ function showLatestSummary(asset){
  if(!asset)return;
  const fields=[['Fecha',[asset.fechaNovedad?.split('-').reverse().join('/'),asset.horaNovedad].filter(Boolean).join(' · ')],
   ['Novedad',asset.descripcionNovedad],['Responsable',asset.nombreResponsable],['Bodeguero/a',asset.nombreBodeguero],
-  ['Estado',asset.estado],['Ubicación',window.SKAssetRules.displayLocation(asset.ubicacion)],['Disponible para operación',window.SKAssetHistory.operationStatus(asset)]];
+  ['Estado',asset.estado],['Ubicación',window.SKAssetRules.custody(asset).location],['Disponible para operación',window.SKAssetHistory.operationStatus(asset)]];
  const details=panel.querySelector('dl');details.replaceChildren();
  for(const [label,value] of fields){
   if(!value)continue;
@@ -300,7 +312,8 @@ async function hydrateEdit(){
  if(f.elements.hasPreviousMark)f.elements.hasPreviousMark.checked=!!txt(a.marcaPrevia);
  // Las excepciones guardadas antes se presentan como texto al editar la ficha.
  if(f.elements.serial&&!txt(a.serial))f.elements.serial.value=({none:'No trae',unreadable:'No visible'})[a.serialStatus]||'';
- fillAssignedArea(a.areaAsignada||'');f.dataset.assignedAreaBefore=a.areaAsignada||'';
+ const custody=window.SKAssetRules.custody(stored);
+ fillAssignedArea(custody.initial);restoreAssetValue(f.elements.mina,custody.owner||a.mina);
  window.SKAssetPeople.restore(a,projection.assigned,data.personal);
  window.SKAssetAccessories?.load(f,a);updateAssetFields();
  for(const name of ['modelo','fabricante','ubicacion','estado'])restoreAssetValue(f.elements[name],a[name]);
@@ -343,7 +356,13 @@ async function saveAsset(e){
   x.serial=txt(x.serial);
   const yt=window.SKAssetRules.isYtClass(x.clase);
   const prior=editing?rows.find(row=>row.id===x.id&&!row.deleted):null;
-  if(prior)window.SKAdminAuth.requireAssetOperation?.(prior);
+  if(prior){
+   window.SKAdminAuth.requireAssetOperation?.(prior);
+   const saved=window.SKAssetRules.custody(prior);
+   if(saved.owner)x.mina=saved.owner;
+   if(saved.initial)x.areaInicial=saved.initial;
+  }
+  if(!x.areaInicial)delete x.areaInicial;
   if(editing&&yt){
    x.numeroYT=txt(x.numeroYT);
    if(prior&&numberOf(prior)!==x.numeroYT)x.classNumberPolicy='manual-v1';
@@ -395,14 +414,13 @@ async function saveAsset(e){
   if(editing){
    const old=prior;if(!old)return alert('No se encontró el activo.');
    const savedAt=now();
-   if(txt(x.areaAsignada)!==txt(f.dataset.assignedAreaBefore??old.areaAsignada))x.areaAsignadaRevision={value:txt(x.areaAsignada),at:savedAt};
    const updated={...old,...x,assetDetailsOnly:true,updatedAt:savedAt,syncState:'pending'};
    await put('assets',updated);
    if(numberOf(old)!==numberOf(updated))renumbered={old,updated};
    alert('Activo actualizado.');
   }else{
    delete x.id;const record=window.SKAssetMarking.prepare({...x,...mark(),ubicacion:x.ubicacion||'Bodega de Superficie'});
-   if(record.areaAsignada)record.areaAsignadaRevision={value:record.areaAsignada,at:record.createdAt};
+   Object.assign(record,{minaActual:'Sandra K',areaActual:'Plaza Blending'});
    await put('assets',record);
    if(!(await all('assets')).find(a=>a.id===record.id))return alert('No fue posible confirmar el registro local del activo. Intenta nuevamente.');
    createdAsset=record;

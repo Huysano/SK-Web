@@ -11,7 +11,7 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  const fields={tipoEquipo:{value:'YT'},assetId:{value:''}};
  const retired={id:'retired',clase:'YT',modelo:'28',numeroClase:'19',estado:'Dado/a de baja',ubicacion:'Desechado/a'};
  const working={id:'working',clase:'YT',modelo:'29',numeroClase:'2',numeroMarcaActual:'50',serial:'00001234',marcaActual:'II',mina:'SK 3.7',estado:'Averiado/a'};
- const external={id:'external',clase:'YT',modelo:'29',numeroClase:'1',mina:'Providencia',serial:'No registra',marcaActual:'...',ubicacion:'Socavón · Nivel 4 · 374'};
+ const external={id:'external',clase:'YT',modelo:'29',numeroClase:'1',mina:'Providencia',areaInicial:'Selectivos',minaActual:'Sandra K',areaActual:'Obras Civiles',serial:'No registra',marcaActual:'...',ubicacion:'Socavón · Nivel 4 · 374'};
  const state={assets:[external,retired,working,{...retired,id:'deleted',deleted:true}]};
  const c=vm.createContext({window:{},session:{user:{role:'admin'}},state,fields,machineSearch:input,machineOptions:results,machinePicker:results,selectedMachineLabel:'',
   byId:()=>({}),norm:value=>String(value??'').toLowerCase(),
@@ -27,16 +27,18 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  const rows=search('');
  assert.match(results.rows[0].innerHTML,/data-sort-key="number"[^>]*Número de clase[^>]*># <span aria-hidden="true">↕/);
  assert.match(results.rows[0].innerHTML,/data-sort-key="clase"[^>]*>Clase /);
- assert.equal(results.style['--machine-columns'],9);
+ assert.match(results.rows[0].innerHTML,/>Mina propietaria .*?>Asignada a .*?>Ubicación /);
+ assert.equal(results.style['--machine-columns'],10);
  assert.deepEqual(rows.map(cells),[
-  ['2','YT','29','II','50','00001234','SK 3.7','','Averiado/a'],
-  ['19','YT','28','','','','','Desechado/a','Dado/a de baja'],
-  ['1','YT','29','','','','Providencia','Socavón, Nivel 4, Corte 374','']
+  ['2','YT','29','II','50','00001234','SK 3.7','','','Averiado/a'],
+  ['19','YT','28','','','','','','Desechado/a','Dado/a de baja'],
+  ['1','YT','29','','','','Providencia','Selectivos','Sandra K · Obras Civiles · Socavón, Nivel 4, Corte 374','']
  ]);
  assert.doesNotMatch(rows[0].innerHTML,/assetExternalMine/);
  assert.match(rows[2].innerHTML,/<span class="assetExternalMine">Providencia<\/span>/);
  assert.equal(search('19').length,0);
  assert.equal(search('externa nivel 4 corte 374').length,1);
+ assert.equal(search('providencia selectivos sandra obras').length,1);
  const order=vm.runInContext('machineOrder',c);
  order.change('model');order.change('number');
  assert.deepEqual(search('').map(row=>cells(row)[0]),['19','2','1']);
@@ -71,10 +73,11 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  assert.equal(search('764').length,0);
  assert.equal(search('LEGACY').length,0);
  const [column]=search('78 plomo');
- assert.deepEqual(cells(column),['764','Columna','29','XX','78','Sandra K','Socavón, Nivel 9, Plomo']);
+ assert.deepEqual(cells(column),['764','Columna','29','XX','78','Sandra K','','Socavón, Nivel 9, Plomo']);
  state.assets.at(-1).nombreResponsable='Laura Ortiz';
  state.assets.at(-1).areaAsignada='Mecánica';
- assert.deepEqual(cells(search('ortiz mecanica')[0]).slice(-2),['Laura Ortiz','Mecánica']);
+ assert.equal(search('ortiz mecanica').length,0);
+ assert.deepEqual(cells(search('ortiz')[0]).slice(-3),['','Socavón, Nivel 9, Plomo','Laura Ortiz']);
  column.onclick();
  assert.equal(c.selectedMachine().id,'col');
 });

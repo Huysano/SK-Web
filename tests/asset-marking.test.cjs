@@ -25,7 +25,7 @@ test('excluye autorrescatadores, YT y columnas, pero no otros activos',()=>{
  assert.equal(s.cloud().assetMarkRegistry.length,1);assert.equal(s.cloud().assets[3].nuevaMarca,'AAA');
 });
 test('no remarca activos existentes y salta marcas anteriores incluso dadas de baja',()=>{
- const old={id:'old',clase:'Taladro',marcaInterna:'AAA',estado:'Dado de baja',updatedAt:date},s=service({assets:[old]});
+ const old={id:'old',clase:'Taladro',serial:'No registra',marcaInterna:'AAA',estado:'Dado de baja',updatedAt:date},s=service({assets:[old]});
  s.admin({assets:[{...old,syncState:'pending',markingPolicy:'letters-v1',markStatus:'pending'},asset('new')]});
  assert.equal(s.cloud().assets[0].marcaInterna,'AAA');assert.equal(s.cloud().assets[0].markingPolicy,undefined);assert.equal(s.cloud().assets[1].nuevaMarca,'AAB');
 });
@@ -79,6 +79,10 @@ test('eliminar conserva historial y marca; los cambios de un equipo atrasado no 
  s.admin({assets:[asset('2','Taladro',{serial:old.serial,updatedAt:'2026-10-04T00:00:00Z'})]});assert.equal(s.cloud().assets.length,2);
 });
 test('sin serial no genera falsos duplicados y las bajas siguen reservando su serial',()=>{
- const s=service();s.admin({assets:[asset('1','YT',{serial:''}),asset('2','Columna',{serial:'No aplica'}),asset('3','Taladro',{serial:'no aplica'})]});
+ const s=service();
+ for(const [type,serial] of [['YT',''],['Taladro','no aplica']]){
+  assert.throws(()=>s.admin({assets:[asset('1',type,{serial})]}),/SERIAL real o «No registra»/);
+ }
+ s.admin({assets:[asset('1','YT',{serial:'No registra'}),asset('2','Columna',{serial:'No aplica'}),asset('3','Taladro',{serial:'No registra'})]});
  s.admin({assets:[asset('4','Pulidora',{estado:'Dado de baja'})]});assert.throws(()=>s.admin({assets:[asset('5','Taladro',{serial:'SERIAL-4'})]}),/serial.*ya existe/);
 });

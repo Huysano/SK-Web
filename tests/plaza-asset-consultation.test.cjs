@@ -44,7 +44,7 @@ test('consulta y selectores comparten columnas, orden, ubicación y búsqueda si
  const rows=h.api.pickerRows(data.assets,query);
  assert.deepEqual(Array.from(rows,row=>row.original.id),['local','external']);
  assert.deepEqual(Array.from(h.api.rows(),row=>row.original.id),['local','external']);
- const columns=['#','Clase','Modelo','Fabricante','Marca','N.º de marca','Serial','Mina propietaria','Ubicación','Estado','Responsable','Área'];
+ const columns=['#','Clase','Modelo','Fabricante','Marca','N.º de marca','Serial','Mina propietaria','Asignada a','Ubicación','Estado','Responsable'];
  const order=h.api.order(h.node('#incomeAssetResults'));
  for(const tag of ['span','th']){
   const heading=h.api.heading(tag,order);
@@ -68,7 +68,7 @@ test('consulta y selectores comparten columnas, orden, ubicación y búsqueda si
  }
  h.node('#plazaAssetSearch').value='';h.api.excel();
  const xml=await h.downloads[0].blob.text();
- assert.match(xml,/MINA PROPIETARIA/);
+ assert.match(xml,/MINA PROPIETARIA/);assert.match(xml,/ASIGNADA A/);assert.doesNotMatch(xml,/MINA DE ORIGEN/);
  assert.equal((xml.match(/>UBICACIÓN</g)||[]).length,1);
  assert.match(xml,/>Socavón, Nivel 4, Corte 374</);
  assert.deepEqual(data,before);
@@ -115,8 +115,8 @@ test('la consulta incluye todos los estados y clases, con ubicación, mina y res
  const before=clone(data),h=harness(data),rows=h.api.rows();
  assert.equal(rows.length,9);assert.equal(rows.some(row=>row.asset.id==='deleted'),false);
  const byId=new Map(rows.map(row=>[row.asset.id,row.values]));
- assert.equal(byId.get('other').location,'Bodega Obras Civiles');assert.equal(byId.get('retired').state,'Dado/a de baja');
- assert.equal(byId.get('assigned').area,'Producción');assert.equal(byId.get('assigned').responsible,'Responsable ficticio · 123');
+ assert.equal(byId.get('other').location,'Sandra K · Obras Civiles');assert.equal(byId.get('retired').state,'Dado/a de baja');
+ assert.equal(byId.get('assigned').area,'');assert.equal(byId.get('assigned').location,'Sandra K');assert.equal(byId.get('assigned').responsible,'Responsable ficticio · 123');
  assert.equal(byId.get('unknown').location,'');assert.equal(byId.get('unknown').owner,'Carla');
  assert.equal(h.api.available(data.assets[0]),true);
  for(const id of ['retired','lost','repair','other','assigned'])assert.equal(h.api.available(data.assets.find(row=>row.id===id)),false,id);
@@ -140,10 +140,10 @@ test('proyecta la ubicación de un movimiento válido, etiqueta pendientes y no 
  const data=seed();data.assets=[asset('one')];
  data.blendingIncomes=[{id:'income',assetId:'one',createdAt:'2026-12-01T12:00:00Z',syncState:'synced'}];
  data.blendingDeliveries=[{id:'pending',assetId:'one',exitKind:'warehouse',destination:'Bodega DESMIN',createdAt:'2026-12-02T12:00:00Z',syncState:'pending'}];
- const h=harness(data);let row=h.api.rows()[0];assert.equal(row.values.location,'Bodega DESMIN');assert.equal(row.values.status,'PENDIENTE DE SINCRONIZACIÓN');
+ const h=harness(data);let row=h.api.rows()[0];assert.equal(row.values.location,'Sandra K · DESMIN');assert.equal(row.values.status,'PENDIENTE DE SINCRONIZACIÓN');
  for(const flags of [{syncError:'Rechazado'},{syncRejected:true},{status:'rejected'},{bridgePending:true},{_historyConfirmed:false}]){
   data.blendingDeliveries.push({id:'bad',assetId:'one',destination:'Destino inválido',createdAt:'2026-12-03T12:00:00Z',syncState:'pending',...flags});
-  row=h.api.rows()[0];assert.equal(row.values.location,'Bodega DESMIN');assert.notEqual(row.values.status,'');data.blendingDeliveries.pop();
+  row=h.api.rows()[0];assert.equal(row.values.location,'Sandra K · DESMIN');assert.notEqual(row.values.status,'');data.blendingDeliveries.pop();
  }
 });
 
@@ -152,7 +152,7 @@ test('búsqueda global y exportación usan el mismo filtro, incluidos ubicación
  const h=harness(data);h.node('#plazaAssetSearch').value='obras ANTIGUA-99';
  assert.deepEqual(Array.from(h.api.filtered().rows,row=>row.asset.id),['one']);
  h.api.excel();assert.equal(h.downloads.length,1);const xml=await h.downloads[0].blob.text();
- assert.match(xml,/Clase fuera del catálogo/);assert.match(xml,/Bodega Obras Civiles/);assert.doesNotMatch(xml,/Bodega DESMIN/);
+ assert.match(xml,/Clase fuera del catálogo/);assert.match(xml,/Sandra K · Obras Civiles/);assert.doesNotMatch(xml,/DESMIN/);
  assert.equal((xml.match(/<Row[ >]/g)||[]).length,2);assert.match(xml,/ss:Type="String"/);
  h.node('#plazaAssetSearch').value='sin coincidencias';h.api.excel();assert.equal(h.downloads.length,1);
 });
@@ -163,12 +163,12 @@ test('la ubicación central de una receptora prevalece sobre el traslado antiguo
   desminMovementRevision:3,updatedAt:'2026-12-12T15:00:00Z',fechaNovedad:'2026-12-01',horaNovedad:'10:00'})];
  data.blendingDeliveries=[{id:'old-transfer',assetId:'one',exitKind:'warehouse',destination:'Bodega DESMIN',createdAt:incident,recipientId:'old',recipientName:'Responsable anterior',recipientDocument:'100'}];
  const before=clone(data),h=harness(data);let row=h.api.rows()[0];
- assert.equal(row.values.location,'DESMIN · Nivel 5');assert.equal(row.values.responsible,'');assert.equal(row.values.area,'');assert.deepEqual(data,before);
+ assert.equal(row.values.location,'Sandra K · DESMIN · Nivel 5');assert.equal(row.values.responsible,'');assert.equal(row.values.area,'');assert.deepEqual(data,before);
  Object.assign(data.assets[0],{warehouseLastMovement:{id:'actual',warehouseId:'desmin',kind:'delivery',at:'2026-12-12T15:00:00Z',location:'DESMIN · Nivel 5'},
   asignadaId:'new',nombreResponsable:'Responsable actual',documentoResponsable:'200',areaAsignada:'Área actual'});
- row=h.api.rows()[0];assert.equal(row.values.location,'DESMIN · Nivel 5');assert.equal(row.values.responsible,'Responsable actual · 200');assert.equal(row.values.area,'Área actual');
+ row=h.api.rows()[0];assert.equal(row.values.location,'Sandra K · DESMIN · Nivel 5');assert.equal(row.values.responsible,'Responsable actual · 200');assert.equal(row.values.area,'');
  data.blendingIncomes.push({id:'later',assetId:'one',createdAt:receivedAt,broughtByName:'Trae ahora',receivedState:'Operativo/a',syncState:'pending'});
- row=h.api.rows()[0];assert.equal(row.values.location,'Bodega de Superficie');assert.equal(row.values.responsible,'Trae ahora');assert.equal(row.values.status,'PENDIENTE DE SINCRONIZACIÓN');
+ row=h.api.rows()[0];assert.equal(row.values.location,'Sandra K · Plaza Blending');assert.equal(row.values.responsible,'Trae ahora');assert.equal(row.values.status,'PENDIENTE DE SINCRONIZACIÓN');
 });
 
 test('un ingreso antiguo o rechazado no ofrece para salida un activo ya entregado por una receptora',()=>{
@@ -201,7 +201,7 @@ test('un incidente bloquea selector y entrega hasta ingreso pendiente válido po
  const data=seed();const row=asset('one',{requiresWarehouseIncome:true,warehouseIncomeRequiredAt:incident});data.assets=[row];
  const h=harness(data);assert.equal(h.api.available(row),false);assert.equal(h.api.options(data.inventoryCriteria[0]).length,0);
  const income={id:'receipt',assetId:row.id,itemId:'pulidora',quantity:1,createdAt:receivedAt,receivedState:'Operativo/a',syncState:'pending'};
- for(const extra of [{createdAt:incident},{createdAt:'invalid'},{receivedState:'Averiado/a'},{receivedState:'En reparación'},{incomeType:'REPARACIÓN'},
+ for(const extra of [{createdAt:incident},{createdAt:'invalid'},{receivedState:'Averiado/a'},{receivedState:'En reparación'},{incomeType:'REPARACIÓN'},{paraReparacion:true},
   {syncError:'Error'},{syncRejected:true},{bridgePending:true},{status:'rejected'},{_historyConfirmed:false},{reversed:true},{deleted:true},{reversalOf:'old'}]){
   data.blendingIncomes=[{...income,...extra}];assert.equal(h.api.available(row),false,JSON.stringify(extra));
  }
@@ -263,4 +263,120 @@ test('un ingreso confirmado cierra el préstamo real y el resumen indica recepci
   {syncError:'Error'},{syncRejected:true},{_historyConfirmed:false},{bridgePending:true},{reversed:true},{reversedAt:receivedAt},{reversalOf:'another'}]){
   data.blendingIncomes=[{...income,...extra}];assert.equal(h.front.returned(data,loan),undefined,JSON.stringify(extra));assert.notEqual(h.front.loanState(data,loan),'DEVUELTO');
  }
+});
+
+test('una YT de Providencia conserva sus datos de alta al consultar el traslado a otra área de Sandra K',async()=>{
+ const data=seed();
+ data.personal=[{id:'person',nombre:'Receptor',area:'Área del funcionario'}];
+ data.assets=[asset('yt',{clase:'YT',mina:'Providencia',minaOrigen:'Providencia',areaInicial:'Selectivos',
+   minaActual:'Sandra K',areaActual:'Plaza Blending'})];
+ data.blendingDeliveries=[{id:'deliver',assetId:'yt',createdAt:receivedAt,exitKind:'warehouse',
+  destination:'Bodega Obras Civiles',destinationWarehouseId:'obras',recipientId:'person',areaActual:'Obras Civiles'}];
+ const h=harness(data),before=clone(data),query=h.api.matcher('Providencia Selectivos Obras Civiles');
+ const [picker]=h.api.pickerRows(data.assets,query),[row]=h.api.rows();
+ assert.deepEqual(picker.values,row.values);
+ assert.equal(row.values.owner,'Providencia');
+ assert.equal(row.values.area,'Selectivos');
+ assert.equal(row.values.location,'Sandra K · Obras Civiles');
+ h.api.excel();
+ const xml=await h.downloads[0].blob.text();
+ assert.match(xml,/>Providencia<.*>Selectivos<.*>Sandra K · Obras Civiles</);
+ assert.doesNotMatch(xml,/Área del funcionario|MINA DE ORIGEN/);
+ assert.deepEqual(data,before);
+});
+
+test('la devolución de un préstamo vuelve a Plaza con la mina y el área inicial intactas',()=>{
+ const data=seed();
+ data.personal=[{id:'person',nombre:'Receptor',area:'Administrativa'}];
+ data.assets=[asset('loaned',{mina:'Providencia',areaInicial:'Selectivos',ubicacion:'Operación',areaActual:'DESMIN'})];
+ data.blendingDeliveries=[{id:'loan',itemId:'pulidora',assetId:'loaned',createdAt:incident,quantity:1,recipientId:'person',
+  destination:'Operación',deliveryType:'PRÉSTAMO',areaActual:'DESMIN'}];
+ const h=harness(data);
+ const row=h.front.createReturn(data,'loan',{returnedById:'person',returnedAt:receivedAt},{},new Date(receivedAt));
+ assert.equal(row.minaActual,'Sandra K');assert.equal(row.areaActual,'Plaza Blending');
+ data.blendingDeliveries.push(row);
+ const {values}=h.api.rows()[0];
+ assert.equal(values.location,'Sandra K · Plaza Blending');
+ assert.equal(values.owner,'Providencia');assert.equal(values.area,'Selectivos');
+});
+
+test('el ingreso normal y el de reparación de activos mantienen dueño y área inicial aun en altas externas',()=>{
+ const data=seed(),h=harness(data);
+ data.capabilities={externalIncomeV1:true};
+ data.assets=[asset('sk',{clase:'YT',numeroClase:'11'}),asset('prov',{mina:'Providencia',clase:'YT',numeroClase:'3'})];
+ h.ctx.window.SKPlaza={getData:()=>data};
+ vm.runInContext(read('plaza/asset-not-found.js').replace(/\}\)\(\);\s*$/, 'window.auditIncome={incomeContext,prepareNewAsset,receiveAtPlaza};})();'),h.ctx);
+ const {incomeContext,prepareNewAsset,receiveAtPlaza}=h.ctx.window.auditIncome;
+ assert.equal(incomeContext('','Providencia',false),null);
+ assert.match(h.alerts.pop(),/reparación/);
+ const context=incomeContext('TRASLADO','Providencia',true),candidate={clase:'YT'};
+ assert.equal(context.paraReparacion,false);assert.equal(context.originMine,'Providencia');assert.equal(context.incomeType,'TRASLADO');
+ assert.equal(prepareNewAsset(candidate,'Providencia','Selectivos',context),true);
+ assert.equal(candidate.numeroClase,'4');
+ receiveAtPlaza(candidate,{...context,receivedState:'Operativo/a'});
+ assert.equal(candidate.mina,'Providencia');assert.equal(candidate.minaOrigen,'Providencia');assert.equal(candidate.activoExterno,true);
+ assert.equal(candidate.areaInicial,'Selectivos');assert.equal(candidate.areaActual,'Plaza Blending');
+ assert.equal(candidate.minaActual,'Sandra K');assert.equal(candidate.ubicacion,'Bodega de Superficie');
+ const original={clase:'Motosierra',mina:'Providencia',minaOrigen:'El Silencio',areaInicial:'Producción'};
+ const repair=incomeContext('REPARACIÓN','',false);
+ assert.equal(repair.paraReparacion,true);assert.equal(repair.receivedState,'En reparación');
+ assert.equal(repair.incomeType,undefined);assert.equal(repair.originMine,undefined);
+ receiveAtPlaza(original,repair);
+ assert.equal(original.estado,'En reparación');assert.equal(original.disponibleEntrega,'No');
+ receiveAtPlaza(original,{...incomeContext('TRASLADO','',false),receivedState:'Operativo/a'});
+ assert.equal(original.disponibleEntrega,'Sí');assert.equal(original.estado,'Operativo/a');
+ assert.equal(original.mina,'Providencia');assert.equal(original.minaOrigen,'El Silencio');assert.equal(original.areaInicial,'Producción');
+});
+
+test('la conciliación de una ficha pendiente rescata solo la asignación documentada al darla de alta',()=>{
+ const previous=seed(),incoming=seed();
+ previous.assets=[asset('legacy',{syncState:'pending',areaActual:'DESMIN',ubicacion:'Bodega DESMIN'})];
+ previous.blendingDeliveries=[{id:'move',assetId:'legacy',syncState:'pending'}];
+ const sent={assets:clone(previous.assets),blendingIncomes:[],blendingDeliveries:clone(previous.blendingDeliveries)};
+ incoming.assets=[asset('legacy',{createdAt:incident,areaAsignada:'Producción',
+   areaAsignadaRevision:{at:incident,value:'Selectivos'}})];
+ const h=harness(previous);
+ const reconcile=()=>h.api.reconcile({ok:true,data:incoming},sent,previous).assets[0];
+ const local=reconcile();
+ assert.equal(local.areaInicial,'Selectivos');assert.equal(local.areaActual,'DESMIN');
+ assert.equal(local.syncState,'pending');assert.equal(previous.assets[0].areaInicial,undefined);
+ incoming.assets[0].areaAsignadaRevision.at=receivedAt;
+ assert.equal(reconcile().areaInicial,undefined);
+});
+
+test('el servidor previo solo recibe movimientos compatibles y al actualizarse recibe lo pendiente con su ficha',async()=>{
+ const data=seed(),requests=[];
+ data.capabilities={assetCustodyV1:true};
+ data.assets=['transferred','repair','loan','exit','normal'].map(id=>asset(id,{syncState:'pending'}));
+ const pending=(id,extra)=>({id:'move-'+id,assetId:id,syncState:'pending',...extra});
+ data.blendingIncomes=[pending('transferred',{incomeType:'TRASLADO'}),pending('repair',{paraReparacion:true}),
+   pending('normal',{paraReparacion:false}),pending('prior',{receivedState:'Operativo/a'}),
+   {id:'stock',itemId:'consumible',quantity:1,syncState:'pending'}];
+ data.blendingDeliveries=[pending('loan',{areaActual:'Selectivos',deliveryType:'PRÉSTAMO'}),
+   pending('exit',{exitKind:'mine',destinationMine:'Providencia',deliveryType:'TRASLADO'}),
+   {id:'linked',assetId:'repair',syncState:'pending'}];
+ const h=harness(data);
+ let upgraded=false;
+ const capabilities={mineReturnOwnerV2:true,inventoryLoansV1:true};
+ h.api.post(async request=>{
+  requests.push(clone(request));
+  if(!request.data.assets)return {ok:true,capabilities:{...capabilities,assetCustodyV1:upgraded}};
+  const confirmed=seed();
+  for(const name of ['assets','blendingIncomes','blendingDeliveries'])confirmed[name]=request.data[name].map(row=>({...row,syncState:'synced'}));
+  return {ok:true,data:confirmed,capabilities:{...capabilities,assetCustodyV1:upgraded}};
+ });
+ assert.equal(await h.api.sync(true),false);
+ assert.deepEqual(requests[0].data,{});
+ assert.deepEqual(requests[1].data.assets,[]);
+ assert.deepEqual(requests[1].data.blendingIncomes.map(row=>row.id),['move-prior','stock']);
+ assert.deepEqual(requests[1].data.blendingDeliveries,[]);
+ assert.equal(h.api.get().assets.filter(row=>row.syncState==='pending').length,5);
+ assert.match(h.node('#syncStatus').textContent,/sin cambiar la propiedad/);
+ upgraded=true;
+ assert.equal(await h.api.sync(true),true);
+ assert.deepEqual(requests[2].data,{});
+ assert.equal(requests[3].data.assets.length,5);
+ assert.deepEqual(requests[3].data.blendingIncomes.map(row=>row.id),['move-transferred','move-repair','move-normal']);
+ assert.deepEqual(requests[3].data.blendingDeliveries.map(row=>row.id),['move-loan','move-exit','linked']);
+ assert.equal(h.api.get().assets.some(row=>row.syncState==='pending'),false);
 });

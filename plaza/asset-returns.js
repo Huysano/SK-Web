@@ -55,6 +55,7 @@
     const id = `loan-return-${loan.id}`;
     return {id, syncEventId:id, movementType:'DEVOLUCIÓN', loanId:loan.id,
       assetId:loan.assetId || '', assetLabel:loan.assetLabel || '', itemId:loan.itemId, itemName:loan.itemName || '',
+      ...(loan.assetId ? {minaActual:'Sandra K', areaActual:'Plaza Blending'} : {}),
       recipientId:loan.recipientId, quantity, unit:loan.unit || 'Unidad', destination:'Bodega de Superficie',
       returnedById:person.id, returnedByName:person.nombre || '', returnedByDocument:person.documento || '',
       returnedAt:date.toISOString(), notes:String(fields.notes || '').trim(),
@@ -126,7 +127,8 @@
       next.blendingDeliveries.push(row);
       if (row.assetId) {
         const asset = next.assets.find(asset => asset.id === row.assetId);
-        asset.ubicacion = 'Bodega de Superficie'; asset.updatedAt = row.updatedAt; asset.syncState = 'pending';
+        asset.ubicacion = 'Bodega de Superficie'; asset.minaActual = row.minaActual; asset.areaActual = row.areaActual;
+        asset.updatedAt = row.updatedAt; asset.syncState = 'pending';
       } else {
         const stocks = next.inventoryStock || (next.inventoryStock = []);
         let stock = stocks.find(entry => entry.itemId === row.itemId);

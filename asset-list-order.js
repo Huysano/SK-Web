@@ -11,7 +11,7 @@ const knownMine=value=>value&&!['mina','segovia','asegovia','sinregistrar','sina
 function isAwayFromOrigin(asset){
  const original=mineName(asset?.minaOrigen);
  const origin=knownMine(original)?original:mineName(asset?.mina);
- const location=norm(asset?.ubicacion),destination=mineName(location);
+ const location=norm(asset?.minaActual||asset?.ubicacion),destination=mineName(location);
  if(!knownMine(origin)||!knownMine(destination)||origin===destination)return false;
  if(/^mina\s+/.test(location))return true;
  const mines=window.SKFormOptions?.values?.('asset.owner')||['Sandra K','Providencia','El Silencio','Carla','Alianza'];
@@ -93,7 +93,7 @@ function bindClassFilter(classField,classSearch,classOptions,classes,onChange){
 let rowsForPicker=[];
 let selectedId='';
 const classFilter=()=>document.querySelector('#assetClassFilter');
-const assetColumns={number:'#',label:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',markNumber:'N.º de marca',serial:'Serial',arrival:'Fecha de ingreso',mine:'Mina propietaria',location:'Ubicación',state:'Estado',responsible:'Responsable'};
+const assetColumns={number:'#',label:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',markNumber:'N.º de marca',serial:'Serial',arrival:'Fecha de ingreso',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable'};
 function searchablePickerText({number,...values}){return Object.values(values).join(' ')}
 function fillPickerClasses(options,rows){
  const selected=options.value;
@@ -124,9 +124,10 @@ function pickerValues(asset){
  const markNumber=equipment&&(canonical?.numeroMarcaActual||asset.numeroMarcaActual||asset.marcaAnterior);
  const model=[asset.modelo,column&&asset.largo&&asset.largo+' ft'].filter(Boolean).join(' · ');
  const serial=column&&!external?'':(rules?.searchSerial(asset.serial)??clean(asset.serial));
+ const custody=rules.custody(asset);
  const loss=window.SKAssetHistory?.isLost?.(asset)?window.SKAssetHistory.lossFields():null;
  return {label:asset.clase,model,manufacturer:asset.fabricante||asset.marcaComercial,mark,markNumber:markNumber||'',
-  number:classNumber,serial,mine:clean(asset.mina)||clean(asset.minaOrigen),location:loss?loss.ubicacion:rules.displayLocation(asset.ubicacion),
+  number:classNumber,serial,mine:custody.owner,initial:custody.initial||'Sin registro',location:loss?loss.ubicacion:custody.location,
   responsible:clean(asset.nombreResponsable)||(clean(asset.documentoResponsable)?'Doc. '+clean(asset.documentoResponsable):''),
   state:loss?loss.estado+' · Entrega bloqueada':asset.estado,arrival:arrivalDate(asset)};
 }

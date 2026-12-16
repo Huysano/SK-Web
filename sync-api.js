@@ -146,6 +146,13 @@
     }
     throw lastError;
   }
+  let custodyApi='';
+  async function requireCustodyServer(){
+    if(custodyApi&&custodyApi===config().apiUrl)return;
+    const probe=await send({schema:6});
+    if(probe?.capabilities?.assetCustodyV1!==true)throw new Error('Actualiza Code.gs para sincronizar la asignación y ubicación del activo. Los registros pendientes se conservan en este equipo.');
+    custodyApi=config().apiUrl;
+  }
   async function readCentralActas({allowMissing=false}={}){
     if(!configured()||!navigator.onLine||!window.SKAdminAuth?.ready?.())
       throw new Error('Conéctate e inicia sesión para verificar el acta en la base central.');
@@ -218,6 +225,7 @@
       if(!local||local.deleted||local.reversed||local.syncState==='pending')
         throw new Error('Sincroniza la novedad antes de editarla.');
       let result;
+      if(request.values?.minaActual||request.values?.areaActual||local.minaActual||local.areaActual)await requireCustodyServer();
       try{result=await window.SKAdminAuth.request('adminEditNovelty',request)}
       catch(error){
         if(error.message==='Solicitud no válida')throw new Error('Para editar, actualiza Code.gs y publica la nueva versión de Apps Script.');
@@ -359,6 +367,8 @@
       forceFull=forceFull||noveltyWait||!silent||Boolean(snapshot.personal?.length)||(snapshot.assets||[]).some(row=>
         row.markRequest==='existing-v1'&&row.markStatus==='pending'||
         row.classNumberPolicy==='auto-v1'&&window.SKAssetRules?.isYtClass?.(row.clase));
+      if((snapshot.assets||[]).some(row=>row.areaInicial||row.minaActual||row.areaActual)||
+         (snapshot.novelties||[]).some(row=>row.minaActual||row.areaActual))await requireCustodyServer();
       let result,recoveredActas=[];
       try{
         try{result=await send(snapshot,forceFull||dated.length>0||changed.length>0,versions);}
@@ -395,6 +405,7 @@
         throw new Error('La base central aún no confirmó la reversión o eliminación. Se conserva pendiente en este dispositivo.');
       confirmPersonal(snapshot,result);
       confirmAssetMarkRequests(snapshot,result);
+      custodyApi=result.capabilities?.assetCustodyV1===true?config().apiUrl:'';
       collaboratorRevisionApi=result.capabilities?.collaboratorRevisionsV1===true?config().apiUrl:'';
       const serverUpdatedAt=result.updatedAt||result.data?.updatedAt||'';
       if(result.notModified){

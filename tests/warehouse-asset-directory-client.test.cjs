@@ -13,7 +13,7 @@ const catalog={criteria:[criterion],assets:[current,repair,loss],assetDirectory:
  {...current,serial:'S-10',mina:'Sandra K'},
  {...repair,serial:'R-20',repairStartedAt:'2026-12-11T04:30:00.000Z'},
  {...loss,serial:'L-30'},
- {id:'retired',clase:'Clase inactiva',numeroClase:'8',estado:'Dado de baja',serial:'RET-99',marcaActual:'ABC',mina:'Mina externa',ubicacion:'Taller externo',areaAsignada:'Área 4',nombreResponsable:'Ana Pérez',documentoResponsable:'123'},
+ {id:'retired',clase:'Clase inactiva',numeroClase:'8',estado:'Dado de baja',serial:'RET-99',marcaActual:'ABC',mina:'Mina externa',ubicacion:'Taller externo',areaInicial:'Selectivos',areaAsignada:'Área 4',nombreResponsable:'Ana Pérez',documentoResponsable:'123'},
  {id:'unknown',clase:'Sin criterio',serial:'OUT-10'},
  {id:'deleted',deleted:true,clase:'Eliminado'}
 ]};
@@ -26,7 +26,7 @@ test('global directory includes retired, outside and inactive classes without op
  assert.equal(retiredEntry[0],'8');assert.equal(retiredEntry[5],'RET-99');assert.doesNotMatch(retiredEntry[1],/8/);
  assert.equal(c.assetDirectoryRows(catalog,'8').rows.length,0);
  assert.equal(c.assetDirectoryRows({assets:catalog.assets},'').ready,false);
- assert.equal(c.assetDirectoryRows(catalog,'out-10').rows[0][7],'Sin ubicación registrada');
+ assert.equal(c.assetDirectoryRows(catalog,'out-10').rows[0][8],'Sin ubicación registrada');
  assert.deepEqual(ids(baseline),['ready']);
 });
 test('la consulta y el selector ordenan por separado sin perder el grupo externo ni modificar los datos',()=>{
@@ -72,29 +72,35 @@ test('warehouse operations require principal access for retired assets and stock
 test('search combines identifiers, mine, location and responsible fields',()=>{
  assert.equal(c.assetDirectoryRows(catalog,'ana ret-99 externa').rows.length,1);
  assert.equal(c.assetDirectoryRows(catalog,'ret-99').rows[0][6],'Mina externa');
- assert.equal(c.assetDirectoryRows(catalog,'123 area 4').rows.length,1);
+ assert.equal(c.assetDirectoryRows(catalog,'123 selectivos').rows.length,1);
+ assert.equal(c.assetDirectoryRows(catalog,'123 area 4').rows.length,0);
 });
 test('repair age uses actual repairStartedAt and Bogota calendar dates',()=>{
- const repairs=c.assetDirectoryRows(catalog,'','repair');assert.equal(repairs.rows.length,1);assert.match(repairs.rows[0][8],/4 días en reparación/);
- assert.match(c.assetDirectoryRows({assetDirectory:[{...repair,repairStartedAt:''}]},'','repair').rows[0][8],/Fecha de reparación no registrada/);
+ const repairs=c.assetDirectoryRows(catalog,'','repair');assert.equal(repairs.rows.length,1);assert.match(repairs.rows[0][9],/4 días en reparación/);
+ assert.match(c.assetDirectoryRows({assetDirectory:[{...repair,repairStartedAt:''}]},'','repair').rows[0][9],/Fecha de reparación no registrada/);
  const returnedState={...repair,estado:'Operativo/a',repairStartedAt:'2026-12-11T04:30:00.000Z'};
  assert.equal(c.assetDirectoryRows({assetDirectory:[returnedState]},'','repair').rows.length,1);
 });
 test('consulta y selector usan mina y ubicación del directorio sin habilitar ni mutar activos',()=>{
  const local={...current,numeroClase:'680',mina:'Sandra K',ubicacion:'Socavón · Nivel 4',serial:'8',nombreResponsable:'Laura',areaAsignada:'Producción'};
- const other={...current,id:'other',numeroClase:'1',mina:'El Silencio',ubicacion:'Socavon – Nivel 4 · 374',serial:'PH-100',modelo:'B6',fabricante:'Acero',marcaActual:'M1'};
+ const other={...current,id:'other',numeroClase:'1',mina:'El Silencio',areaInicial:'Selectivos',minaActual:'Sandra K',areaActual:'Obras Civiles',ubicacion:'Socavon – Nivel 4 · 374',serial:'PH-100',modelo:'B6',fabricante:'Acero',marcaActual:'M1'};
  const data={assetDirectory:[other,local,{...other,id:'unknown',numeroClase:'52',mina:'Providencia'}]};
  const before=structuredClone(data);
  const directory=c.assetDirectoryRows(data,'');
  assert.deepEqual(Array.from(directory.rows,entry=>entry[6]),['Sandra K','El Silencio','Providencia']);
- assert.deepEqual(Array.from(directory.rows[1].slice(0,8)),['1','Taladro','B6','Acero','M1','PH-100','El Silencio','Socavón, Nivel 4, Corte 374']);
+ assert.deepEqual(Array.from(vm.runInContext('directoryHeaders.slice(6)',c)),['MINA PROPIETARIA','ASIGNADA A','UBICACIÓN','ESTADO','RESPONSABLE']);
+ assert.equal(directory.rows[0][7],'Sin área registrada');
+ assert.deepEqual(Array.from(directory.rows[1].slice(0,8)),['1','Taladro','B6','Acero','M1','PH-100','El Silencio','Selectivos']);
+ assert.equal(directory.rows[1][8],'Sandra K · Obras Civiles · Socavón, Nivel 4, Corte 374');
+ assert.equal(c.assetDirectoryRows(data,'providencia selectivos sandra obras').rows.length,1);
+ assert.equal(c.assetDirectoryRows(data,'produccion').rows.length,0);
  assert.equal(c.assetDirectoryRows(data,'680').rows.length,0);
  assert.equal(c.assetDirectoryRows(data,'8').rows[0][5],'8');
  assert.equal(c.assetDirectoryRows(data,'externos nivel 4 corte 374').rows.length,2);
  const options=c.warehouseAssetOptions([{id:other.id,clase:other.clase},{id:local.id,clase:local.clase}],data);
  assert.deepEqual(Array.from(options,row=>row[0]),[local.id,other.id]);
- assert.match(options[0][1],/Sandra K · Socavón, Nivel 4 · Operativo\/a · Laura · Producción/);
- assert.match(options[1][1],/El Silencio · Socavón, Nivel 4, Corte 374/);
+ assert.match(options[0][1],/Sandra K · Socavón, Nivel 4 · Operativo\/a · Laura$/);
+ assert.match(options[1][1],/El Silencio · Asignada a Selectivos · Sandra K · Obras Civiles · Socavón, Nivel 4, Corte 374/);
  assert.deepEqual(data,before);
 });
 test('la ventana de registro solo consulta las opciones vigentes de la operación y el rol',()=>{
@@ -155,6 +161,36 @@ test('server income reason takes precedence and recognized legacy states remain 
  assert.equal(c.assetIncomeReason({estado:'Extraviado/a'}),'loss');
  assert.equal(c.assetIncomeReason({estado:'En reparación'}),'repair');
  assert.equal(c.assetIncomeReason({estado:'Operativo/a'}),'');
+});
+test('el alta en bodega solo incluye el área inicial elegida y exige un servidor que la conserve',()=>{
+ const f=Object.fromEntries(['newSerial','newMine','newModel','newBrand','newMark','newNumber','newLength','newInitialArea'].map(key=>[key,{value:''}]));
+ f.newMine.value='Providencia';f.newSerial.value='T-23';
+ const ctx=vm.createContext({window:c.window,f,snapshot:{},crypto:{randomUUID:()=>'new'},flagged:()=>false});
+ vm.runInContext(source.slice(source.indexOf(' function newWarehouseAsset('),source.indexOf(' function deliveryTime(')),ctx);
+ const prepare=()=>ctx.prepareWarehouseMovement({kind:'income',fechaISO:c.today(),quantity:1,newAsset:ctx.newWarehouseAsset()},criterion,c.today()).newAsset;
+ assert.equal(prepare().areaInicial,undefined);
+ f.newInitialArea.value='Selectivos';
+ assert.throws(prepare,/Sincroniza la bodega/);
+ ctx.snapshot.capabilities={assetCustodyV1:true};
+ const created=prepare();
+ assert.equal(created.areaInicial,'Selectivos');assert.equal(created.minaOrigen,'Providencia');
+ f.newInitialArea.value='Área del funcionario';assert.throws(prepare,/área de asignación inicial válida/);
+});
+test('la recepción por reparación o desde otra mina se remite a Plaza sin habilitar el ingreso local',()=>{
+ const f={itemId:{value:criterion.id},assetMode:{value:'registered'},assetId:{value:'repair'}},submit={},incomeRoute={},receivedStateField={dataset:{}};
+ const ctx=vm.createContext({f,item:id=>id===criterion.id?criterion:null,submit,incomeRoute,receivedStateField,receivedStateInputs:[],assetPicker:{refresh(){}},
+  eligibleAssets:()=>[repair,{id:'external',warehouseIncomeReason:'external'},loss],assetIncomeReason:c.assetIncomeReason,
+  view:'income',find:()=>submit,updateSaveButton(){submit.disabled=false}});
+ vm.runInContext(source.slice(source.indexOf(' function fieldsForAssetReceipt('),source.indexOf(' const itemPicker=')),ctx);
+ for(const id of ['repair','external','lost']){
+  f.assetId.value=id;ctx.fieldsForAssetReceipt();
+  assert.equal(submit.disabled,id!=='lost');
+  assert.equal(incomeRoute.hidden,id==='lost');
+  assert.equal(receivedStateField.disabled,id!=='lost');
+ }
+ f.assetMode.value='new';ctx.fieldsForAssetReceipt();
+ assert.equal(submit.disabled,false);assert.equal(incomeRoute.hidden,false);assert.match(incomeRoute.textContent,/para reparación.*Plaza Blending/);
+ f.itemId.value='consumible';ctx.fieldsForAssetReceipt();assert.equal(incomeRoute.hidden,true);
 });
 test('damaged local loan return restores physical stock for Plaza without making it available',()=>{
  for(const estado of ['Averiado/a','En reparación']){

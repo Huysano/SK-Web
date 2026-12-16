@@ -47,18 +47,19 @@
    <small id="${id}Info" hidden></small>
   </div>`;
  }
- panel.innerHTML='<div class="warehouseHeading"><h2>BODEGA DE PRODUCCIÓN</h2><button type="button" id="warehouseInfoToggle" aria-label="Información de la bodega" aria-expanded="false" aria-controls="warehouseNote">i</button></div><p id="warehouseNote" class="warehouseHint" hidden></p><div class="warehouseActions" role="group" aria-label="Tareas de bodega"></div><p id="warehouseStatus" role="status" aria-live="polite"></p><div id="warehousePending"></div><div id="warehouseReturnPicker" hidden><label>BUSCAR PRÉSTAMO<input id="warehouseReturnSearch" type="search" placeholder="Elemento, marca, serial, nombre o documento" autocomplete="off"></label><div id="warehouseReturnList"></div></div><form id="warehouseForm" hidden>'+personField('keeper','BODEGUERO/A DE TURNO')+'<strong data-return-summary class="wide" hidden></strong><label class="wide" id="warehouseItemField"><span data-item-caption>SELECCIONE ELEMENTO A ENTREGAR</span><select name="itemId" required></select></label><label data-asset-mode class="wide" hidden>ACTIVO<select name="assetMode"><option value="registered">Registrado</option><option value="new">Registrar activo nuevo</option></select></label><div data-new-asset class="wide" hidden><label>SERIAL<input name="newSerial" maxlength="160"></label><label>MODELO<input name="newModel" maxlength="100"></label><label>MARCA COMERCIAL<input name="newBrand" maxlength="100"></label><label>MARCA O NÚMERO ANTERIOR<input name="newMark" maxlength="100"></label><label>NÚMERO DE CLASE (YT / COLUMNA)<input name="newNumber" maxlength="30"></label><label>MINA DE ORIGEN<input name="newMine" value="Sandra K" maxlength="100"></label><label>LONGITUD<input name="newLength" maxlength="40" placeholder="Cuando aplique"></label></div><label data-asset class="wide" hidden>ACTIVO REGISTRADO<select name="assetId"></select></label><label data-source-loan class="wide" hidden>PRÉSTAMO DE PLAZA A DEVOLVER<select name="sourceLoanId"></select></label><label>FECHA<input name="fechaISO" type="text" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" required></label><label>CANTIDAD<input name="quantity" type="number" min="0.001" step="any" required></label>'+personField('person','QUIÉN RECIBE')+'<label data-destination class="wide">DÓNDE ESTARÁ EL ELEMENTO<input name="destination" maxlength="160" placeholder="Área, nivel o lugar"></label><label data-income class="wide" hidden>MOTIVO DEL INGRESO<select name="incomeType"><option value="ENTRADA">Entrada externa</option><option value="REPARACIÓN">Reparación</option></select></label><label class="wide">OBSERVACIONES<textarea name="notes" rows="2" maxlength="1000"></textarea></label><button class="wide" type="submit">GUARDAR</button><button type="button" class="wide" data-cancel-return hidden>CANCELAR</button></form><div id="warehouseFilters"><input type="search" id="warehouseSearch" placeholder="Buscar en la consulta"><select id="warehouseLoanFilter" aria-label="Estado de préstamos" hidden><option value="pending">PENDIENTES</option><option value="returned">DEVUELTOS</option><option value="all">TODOS</option></select></div><div id="warehouseExports"><button type="button" data-excel>EXPORTAR EXCEL</button><button type="button" data-pdf>EXPORTAR PDF</button></div><div class="tableWrap"><table id="warehouseTable"><thead></thead><tbody></tbody></table></div>';
+ panel.innerHTML='<div class="warehouseHeading"><h2>BODEGA DE PRODUCCIÓN</h2><button type="button" id="warehouseInfoToggle" aria-label="Información de la bodega" aria-expanded="false" aria-controls="warehouseNote">i</button></div><p id="warehouseNote" class="warehouseHint" hidden></p><div class="warehouseActions" role="group" aria-label="Tareas de bodega"></div><p id="warehouseStatus" role="status" aria-live="polite"></p><div id="warehousePending"></div><div id="warehouseReturnPicker" hidden><label>BUSCAR PRÉSTAMO<input id="warehouseReturnSearch" type="search" placeholder="Elemento, marca, serial, nombre o documento" autocomplete="off"></label><div id="warehouseReturnList"></div></div><form id="warehouseForm" hidden>'+personField('keeper','BODEGUERO/A DE TURNO')+'<strong data-return-summary class="wide" hidden></strong><label class="wide" id="warehouseItemField"><span data-item-caption>SELECCIONE ELEMENTO A ENTREGAR</span><select name="itemId" required></select></label><label data-asset-mode class="wide" hidden>ACTIVO<select name="assetMode"><option value="registered">Registrado</option><option value="new">Registrar activo nuevo</option></select></label><div data-new-asset class="wide" hidden><label>SERIAL<input name="newSerial" maxlength="160"></label><label>MODELO<input name="newModel" maxlength="100"></label><label>MARCA COMERCIAL<input name="newBrand" maxlength="100"></label><label>MARCA O NÚMERO ANTERIOR<input name="newMark" maxlength="100"></label><label>NÚMERO DE CLASE (YT / COLUMNA)<input name="newNumber" maxlength="30"></label><label>MINA PROPIETARIA<input name="newMine" value="Sandra K" maxlength="100"></label><label>ASIGNADA A<select name="newInitialArea"></select></label><label>LONGITUD<input name="newLength" maxlength="40" placeholder="Cuando aplique"></label></div><label data-asset class="wide" hidden>ACTIVO REGISTRADO<select name="assetId"></select></label><label data-source-loan class="wide" hidden>PRÉSTAMO DE PLAZA A DEVOLVER<select name="sourceLoanId"></select></label><label>FECHA<input name="fechaISO" type="text" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" required></label><label>CANTIDAD<input name="quantity" type="number" min="0.001" step="any" required></label>'+personField('person','QUIÉN RECIBE')+'<label data-destination class="wide">DÓNDE ESTARÁ EL ELEMENTO<input name="destination" maxlength="160" placeholder="Área, nivel o lugar"></label><label data-income class="wide" hidden>MOTIVO DEL INGRESO<select name="incomeType"><option value="ENTRADA">Entrada externa</option><option value="REPARACIÓN">Reparación</option></select></label><label class="wide">OBSERVACIONES<textarea name="notes" rows="2" maxlength="1000"></textarea></label><button class="wide" type="submit">GUARDAR</button><button type="button" class="wide" data-cancel-return hidden>CANCELAR</button></form><div id="warehouseFilters"><input type="search" id="warehouseSearch" placeholder="Buscar en la consulta"><select id="warehouseLoanFilter" aria-label="Estado de préstamos" hidden><option value="pending">PENDIENTES</option><option value="returned">DEVUELTOS</option><option value="all">TODOS</option></select></div><div id="warehouseExports"><button type="button" data-excel>EXPORTAR EXCEL</button><button type="button" data-pdf>EXPORTAR PDF</button></div><div class="tableWrap"><table id="warehouseTable"><thead></thead><tbody></tbody></table></div>';
  if(satellite){
   panel.querySelector('h2').textContent=headingText;
   panel.querySelector('[name=newNumber]').parentNode.firstChild.textContent='NÚMERO DE CLASE (SI APLICA)';
   toolbar.after(navigation,panel);
  }else toolbar.after(navigation,home,panel);
  const find=s=>panel.querySelector(s),form=find('form'),f=form.elements,feedback=find('#warehouseStatus');
+ selectOptions(f.newInitialArea,window.SKAssetRules.custodyAreas().map(area=>[area,area]),'Sin área registrada');
  const receivedStateField=el('fieldset');receivedStateField.dataset.receivedState='';receivedStateField.className='wide';receivedStateField.hidden=true;receivedStateField.disabled=true;
  receivedStateField.innerHTML='<legend>ESTADO EN QUE LLEGA</legend><div class="warehouseReceivedStateOptions"><label><input type="radio" name="receivedState" value="Operativo/a"><span>Operativo</span></label><label><input type="radio" name="receivedState" value="Averiado/a"><span>Averiado</span></label></div><small>Solo el estado Operativo permite entregar o prestar el activo.</small>';
  const receivedStateInputs=Array.from(receivedStateField.querySelectorAll('input'));
  find('[data-income]').after(receivedStateField);
- const incomeRoute=el('p','Este equipo debe recibirse en Plaza Blending. Después registra allí su traslado a esta bodega.');incomeRoute.id='warehouseIncomeRoute';incomeRoute.className='wide warehouseHint';incomeRoute.hidden=true;
+ const incomeRoute=el('p');incomeRoute.id='warehouseIncomeRoute';incomeRoute.className='wide warehouseHint';incomeRoute.hidden=true;
  receivedStateField.after(incomeRoute);
  f.incomeType.querySelector('[value="REPARACIÓN"]')?.remove();
  let historyService;
@@ -212,7 +213,7 @@
   return [asset?.estado,asset?.ubicacion].some(value=>/dad[oa](?:\/[oa])? de baja|retirad[oa]|desechad[oa]/.test(assetClass(value)));
  }
  const directoryColumns=Object.entries({number:'#',clase:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',
-  serial:'Serial',mine:'Mina propietaria',location:'Ubicación',state:'Estado',responsible:'Responsable',area:'Área'});
+  serial:'Serial',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable'});
  const directoryHeaders=directoryColumns.map(([,title])=>title.toLocaleUpperCase('es'));
  const assetOrder=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
  function compareWarehouseAssets(a,b){
@@ -232,11 +233,11 @@
  }
  function warehouseAssetOptions(assets,catalog){
   return eligibleAssetDetails(assets,catalog).sort(compareWarehouseAssets).map(row=>{
-   const number=warehouseClassNumber(row);
+   const number=warehouseClassNumber(row),custody=window.SKAssetRules.custody(row);
    const label=[number&&'# '+number,row.clase,row.modelo,row.fabricante||row.marcaComercial,
     row.marcaActual||row.marcaInterna||row.marcaAnterior,window.SKAssetRules.searchSerial(row.serial),
-    row.mina||row.minaOrigen,window.SKAssetRules.displayLocation(row.ubicacion),warehouseAssetRetired(row)?'Dado de baja':row.estado,
-    row.nombreResponsable,row.areaAsignada];
+    custody.owner,custody.initial&&'Asignada a '+custody.initial,custody.location,
+    warehouseAssetRetired(row)?'Dado de baja':row.estado,row.nombreResponsable];
    return [row.id,label.filter(Boolean).join(' · ')];
   });
  }
@@ -367,7 +368,10 @@
   receivedStateField.dataset.assetId=key;receivedStateField.hidden=!required;
   receivedStateField.disabled=!required;for(const input of receivedStateInputs)input.required=required;
   const plazaRoute=['repair','external'].includes(reason);
-  incomeRoute.hidden=!plazaRoute;updateSaveButton();if(plazaRoute)find('[type=submit]').disabled=true;
+  incomeRoute.hidden=view!=='income'||required||!item(f.itemId.value)?.isFixedAsset;
+  incomeRoute.textContent=plazaRoute?'Este equipo debe recibirse en Plaza Blending. Después registra allí su traslado a esta bodega.':
+   'Si es para reparación, registra el ingreso en Plaza Blending.';
+  updateSaveButton();if(plazaRoute)find('[type=submit]').disabled=true;
  }
  const itemPicker=window.SKSparePicker.mount(form,{
   title:'SELECCIONE ELEMENTO A ENTREGAR',showAllItems:true,showPartCode:false,
@@ -643,10 +647,11 @@
     const days=day?Math.round((asOfDate-Date.parse(day+'T00:00:00Z'))/86400000):-1;
     state+=' · '+(days>=0?days+(days===1?' día':' días')+' en reparación · Desde '+day.split('-').reverse().join('/'):'Fecha de reparación no registrada');
    }
+   const custody=window.SKAssetRules.custody(asset);
    const cells=[warehouseClassNumber(asset),text(asset.clase)||'Sin clase registrada',text(asset.modelo),text(asset.fabricante||asset.marcaComercial),
     marks.map(mark=>mark.label+mark.value).join(' · ')||'Sin marca registrada',text(asset.serial)||'Sin serial registrado',
-    text(asset.mina||asset.minaOrigen),window.SKAssetRules.displayLocation(asset.ubicacion)||'Sin ubicación registrada',
-    state,responsible||'Sin responsable registrado',text(asset.areaAsignada)||'Sin área registrada'];
+    text(custody.owner),text(custody.initial)||'Sin área registrada',text(custody.location)||'Sin ubicación registrada',
+    state,responsible||'Sin responsable registrado'];
    const searchable=norm([...cells.slice(1),external?'externo externa externos externas transitorio':''].join(' '));
    if(!terms.every(term=>searchable.includes(term)))return [];
    assetsByRow.set(cells,asset);
@@ -1004,6 +1009,12 @@
    finally{busy=false;activeSync=null;if(session===active)paintWarehouse();}
   })();return activeSync;
  }
+ function newWarehouseAsset(){
+  const asset={id:crypto.randomUUID(),serial:f.newSerial.value,modelo:f.newModel.value,marcaComercial:f.newBrand.value,
+   marcaAnterior:f.newMark.value,numeroClase:f.newNumber.value,minaOrigen:f.newMine.value,longitud:f.newLength.value};
+  if(f.newInitialArea.value)asset.areaInicial=f.newInitialArea.value;
+  return asset;
+ }
  function prepareWarehouseMovement(request,criterion,currentDate,sourceLoan){
   if(!criterion||criterion.deleted||criterion.active===false)throw new Error('Selecciona un elemento disponible del catálogo.');
   const fixed=criterion.isFixedAsset===true,spare=flagged(criterion.isYtSpare),quantity=Number(request.quantity);
@@ -1026,6 +1037,10 @@
    const asset={...request.newAsset};
    for(const field of ['serial','modelo','marcaComercial','marcaAnterior','numeroClase','minaOrigen','longitud'])asset[field]=String(asset[field]||'').trim();
    asset.minaOrigen=asset.minaOrigen||'Sandra K';
+   if(asset.areaInicial){
+    if(!window.SKAssetRules.custodyAreas().includes(asset.areaInicial))throw new Error('Selecciona un área de asignación inicial válida.');
+    if(snapshot.capabilities?.assetCustodyV1!==true)throw new Error('Sincroniza la bodega con el servidor actualizado antes de guardar el área inicial.');
+   }
    for(const [flag,field,label] of [['usesLength','longitud','el largo'],['usesModel','modelo','el modelo'],['usesManufacturer','marcaComercial','el fabricante']])
     if(flagged(criterion[flag])&&!asset[field])throw new Error('Completa '+label+' del activo.');
    if(!window.SKAssetRules.hasIdentity({...asset,clase:criterion.name},criterion))throw new Error('Ingresa el SERIAL real o «No registra».');
@@ -1085,7 +1100,7 @@
    const sourceLoan=view==='transfer_out'?sourceLoanForItem():null;
    const createdAt=automaticTime||new Date().toISOString(),operationTime=deliveryTime(date,createdAt);
    if(recovery&&!incomeAfterIncident(receivedAsset,{createdAt}))throw new Error('Revisa la hora del equipo: el ingreso debe registrarse después de la novedad del activo.');
-   const row=prepareWarehouseMovement({id:crypto.randomUUID(),kind:view,recordedBy:actor.document,recordedByName:actor.name,shiftKeeperId:keeper.id,shiftKeeperDocument:keeper.documento,shiftKeeperName:keeper.nombre,itemId:selected.id,quantity,fechaISO:date,assetId,personId:f.personId.value,destination:f.destination.value,loanId:loan?.id||incomeLoan?.id||'',sourceLoanId:view==='transfer_out'?f.sourceLoanId.value:'',incomeType:view==='income'?f.incomeType.value:'',...(view==='income'&&selected.isFixedAsset&&!creating?{assetAvailabilityVersion:1}:{}),...(receivedState?{receivedState}:{}),notes:f.notes.value.trim(),createdAt,...operationTime,...(creating?{newAsset:{id:crypto.randomUUID(),serial:f.newSerial.value,modelo:f.newModel.value,marcaComercial:f.newBrand.value,marcaAnterior:f.newMark.value,numeroClase:f.newNumber.value,minaOrigen:f.newMine.value,longitud:f.newLength.value}}:{})},selected,today(),sourceLoan);
+   const row=prepareWarehouseMovement({id:crypto.randomUUID(),kind:view,recordedBy:actor.document,recordedByName:actor.name,shiftKeeperId:keeper.id,shiftKeeperDocument:keeper.documento,shiftKeeperName:keeper.nombre,itemId:selected.id,quantity,fechaISO:date,assetId,personId:f.personId.value,destination:f.destination.value,loanId:loan?.id||incomeLoan?.id||'',sourceLoanId:view==='transfer_out'?f.sourceLoanId.value:'',incomeType:view==='income'?f.incomeType.value:'',...(view==='income'&&selected.isFixedAsset&&!creating?{assetAvailabilityVersion:1}:{}),...(receivedState?{receivedState}:{}),notes:f.notes.value.trim(),createdAt,...operationTime,...(creating?{newAsset:newWarehouseAsset()}:{})},selected,today(),sourceLoan);
    if(view==='transfer_out'&&!confirm('¿Enviar '+quantity+' '+selected.name+' a Plaza Blending? Al sincronizar se descontará en '+name+' y se registrará el ingreso en Plaza.'))return;
    savingMovement=true;form.inert=true;find('[type=submit]').disabled=true;
    await store.queue(active.user.document,row,()=>sessionPolicy.requireActive(active.token));
@@ -1102,7 +1117,7 @@
  find('[data-pdf]').onclick=()=>{
   const target=window.open('','_blank');if(!target){tell('Permite la ventana de impresión para guardar el PDF.');return;}
   target.document.title=headingText;const style=target.document.createElement('style');style.textContent='@page{size:A4 landscape;margin:12mm}body{font:12px sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px}thead{display:table-header-group}';target.document.head.append(style);
-  if(view==='assetDirectory')style.textContent+='table{font-size:9px;table-layout:fixed}th,td{padding:3px;overflow-wrap:anywhere}th:first-child{width:4%}th:nth-child(8),th:nth-child(10){width:14%}';
+  if(view==='assetDirectory')style.textContent+='table{font-size:9px;table-layout:fixed}th,td{padding:3px;overflow-wrap:anywhere}th:first-child{width:4%}th:nth-child(9),th:nth-child(11){width:14%}';
   const heading=target.document.createElement('h1');heading.textContent=(view==='assetDirectory'?'ACTIVOS FIJOS · ':view==='openingHistory'?'SALDOS DE APERTURA · ':'')+headingText;const table=target.document.createElement('table');
   exportRows.forEach((values,index)=>{const tr=(index?table.tBodies[0]||table.createTBody():table.createTHead()).insertRow();values.forEach((value,column)=>{
    const cell=index?tr.insertCell():target.document.createElement('th');

@@ -124,10 +124,12 @@ async function update(){
   selectedAsset=visible||null;
   const summaryState=document.getElementById('novSelectedState');
   if(summaryState)summaryState.textContent=selectionState(visible);
-  const assigned=form.elements.areaAsignada,currentArea=changed?'':assigned.value;
-  const areas=window.SKAssetRules.assignmentAreas(window.SKFormOptions?.values?.('personal.area'));
-  if(currentArea&&!areas.includes(currentArea))areas.push(currentArea);
-  fill(assigned,areas,currentArea,visible?.areaAsignada?'Sin cambio · '+visible.areaAsignada:'Sin cambio');
+  const custody=window.SKAssetRules.custody(visible||{});
+  const mines=window.SKFormOptions?.values('asset.owner')||['Sandra K','Providencia','El Silencio','Carla','Alianza'];
+  for(const [name,values,before] of [['minaActual',mines,custody.mine],['areaActual',window.SKAssetRules.custodyAreas(),custody.area]]){
+    const control=form.elements[name];
+    fill(control,values,changed?'':control.value,before?'Sin cambio · '+before:'Sin cambio');
+  }
   const catalog=window.SKFormOptions?.values('novelty.description')||['Revista física','Encontrada abandonada','Dada de baja mediante acta'];
   const descriptions=catalog.filter(value=>!isVisorChange(value));
   if(!descriptions.some(value=>window.SKAssetHistory.isLossNotice(noveltyText(value))))descriptions.push('Extravío');
@@ -164,6 +166,9 @@ async function save(event){
     if(window.SKAssetHistory.isLossNotice(data.descripcion))Object.assign(data,window.SKAssetHistory.lossFields());
     if(window.SKAssetHistory.isRetirementNotice(data.descripcion))data.estado=isRescuer(asset)?'Dado de baja':'Dado/a de baja';
     if(isRetiredState(data.estado))data.ubicacion='Desechado/a';
+    const warehouse=window.SKAssetHistory.warehouseArea(data.ubicacion);
+    if(warehouse&&(data.areaActual&&data.areaActual!==warehouse||data.minaActual&&data.minaActual!=='Sandra K'))
+      throw new Error('La ubicación seleccionada corresponde a Sandra K · '+warehouse+'. Revisa la mina y el área actuales.');
     const visor=isVisorChange(data.descripcion);
     if(visor&&!isRescuer(asset))throw new Error('El cambio de color del visor solo está disponible para autorrescatadores.');
     if(visor&&!colors().includes(data.estadoVisor))throw new Error('Selecciona el color del visor.');
@@ -289,6 +294,9 @@ function installAssetPicker(){
  #noveltyForm[data-asset-selected] > .novPickerField,
  #noveltyForm > .novSelectedAsset[hidden]{display:none!important}
  #noveltyForm :is([name="estado"],[name="ubicacion"],#novOperationStatus):disabled{background:#eef2f5;color:#536879;opacity:1;-webkit-text-fill-color:#536879}
+ #noveltyForm .novCustody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:.65rem}
+ #noveltyForm .novCustody :is(label,select){min-width:0;width:100%}
+ @media(max-width:470px){#noveltyForm .novCustody{grid-template-columns:1fr}}
  #noveltyForm .novSelectedAsset{padding:.65rem .8rem;border-radius:8px;background:#e3eff7;color:#173d59}
 `;document.head.append(style);
  let rows=[],version=0,inspection=null;

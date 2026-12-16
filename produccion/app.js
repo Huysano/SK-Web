@@ -550,17 +550,16 @@ function machineCells(row){
  const family=/^(YT|Columnas?)[.\s-]*(\d+)?$/i.exec(pickerValue(row.clase));
  const clase=family?family[1]:pickerValue(row.clase);
  const model=(pickerValue(row.modelo)||family?.[2]||'').replace(/^(?:yt|columnas?)[.\s-]*(?=\d)/i,'');
- const column=rules.isColumn(clase);
+ const column=rules.isColumn(clase),custody=rules.custody(row);
  return {
   clase,model:[model,column&&row.largo&&row.largo+' ft'].filter(Boolean).join(' · '),
   manufacturer:pickerValue(row.fabricante||row.marcaComercial),
   mark:pickerValue(identity.marcaActual)||pickerValue(row.marcaInterna)||pickerValue(row.nuevaMarca),
   markNumber:pickerValue(identity.numeroMarcaActual||row.marcaNumero),
   serial:column?'':pickerValue(rules.searchSerial(row.serial)),
-  mine:pickerValue(row.mina||row.minaOrigen),location:rules.displayLocation(row.ubicacion),
+  mine:pickerValue(custody.owner),initial:pickerValue(custody.initial),location:custody.location,
   state:consumptionRetirement(row)||pickerValue(row.estado),
-  responsible:pickerValue(row.nombreResponsable)||(pickerValue(row.documentoResponsable)?'Doc. '+pickerValue(row.documentoResponsable):''),
-  area:pickerValue(row.areaAsignada)
+  responsible:pickerValue(row.nombreResponsable)||(pickerValue(row.documentoResponsable)?'Doc. '+pickerValue(row.documentoResponsable):'')
  };
 }
 function machinePickerLabel(row){
@@ -584,8 +583,8 @@ function filterMachines(){
   return {asset,external,detail,values:{number:rules.classNumberValue(asset),...values}};
  });
  const columns=Object.entries({number:'#',clase:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',
-  markNumber:'N.º de marca',serial:'Serial',mine:'Mina propietaria',location:'Ubicación',state:'Estado',responsible:'Responsable',area:'Área'})
-  .filter(([key])=>key==='number'||key==='clase'||rows.some(row=>row.values[key]));
+  markNumber:'N.º de marca',serial:'Serial',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable'})
+  .filter(([key])=>['number','clase','mine','initial','location'].includes(key)||rows.some(row=>row.values[key]));
  const hits=rows.filter(row=>row.detail!==null);
  machineOptions.classList.toggle('ytSheet',hits.length>0);
  machineOptions.style.setProperty('--machine-columns',columns.length);

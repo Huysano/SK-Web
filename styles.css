@@ -580,7 +580,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 @supports not (grid-template-columns:subgrid){
   .assetPickerGrid {display:block}
   .assetPickerGrid :is(.assetListHeader,button.assetRow) {
-    grid-template-columns:4rem 12rem 10rem 12rem 8rem 8rem 10rem 10rem 12rem 20rem 12rem 17rem;
+    grid-template-columns:4rem 12rem 10rem 12rem 8rem 8rem 10rem 10rem 12rem 12rem 24rem 12rem 17rem;
     width:100%;white-space:normal
   }
 }

@@ -90,6 +90,28 @@
     const cut=/^\d+[a-z]*$/i.test(place)?'Corte '+place:place;
     return ['Socavón','Nivel '+parts[1],cut].filter(Boolean).join(', ');
   }
+  const custodyAreas=()=>['Plaza Blending','Producción','DESMIN','Obras Civiles','Selectivos'];
+  function custody(asset={}) {
+    const owner=firstValue(asset.mina,asset.minaOrigen);
+    const knownArea=value=>custodyAreas().find(name=>serialKey(name)===serialKey(value))||'';
+    const recordedAtCreation=asset.createdAt&&asset.areaAsignadaRevision?.at===asset.createdAt;
+    const original=displayValue(asset.areaAsignadaRevision?.value??asset.areaAsignada).replace(/^Bodega Plaza Blending$/i,'Plaza Blending');
+    const initial=displayValue(asset.areaInicial)||(recordedAtCreation?knownArea(original):'');
+    const detail=displayLocation(asset.ubicacion);
+    const label=detail.split(/\s*·\s*/)[0];
+    const warehouse=knownArea(label.replace(/^(?:Inventario de |Bodega (?:de )?)/i,'').replace(/\s*-\s*N\.?\s*4$/i,''))
+      ||(/^Bodega de Superficie$/i.test(label)?'Plaza Blending':'');
+    const destination=/^(?:Mina (.+)|(?:A )?(Segovia))$/i.exec(label);
+    // Sin una ubicación documentada, la propiedad no permite deducir dónde está.
+    const mine=displayValue(asset.minaActual)||destination?.[1]||destination?.[2]||(warehouse?'Sandra K':'');
+    const personal=/^Inventario de /i.test(label);
+    const area=displayValue(asset.areaActual)||(!personal?warehouse:'');
+    const suffix=detail.slice(label.length).replace(/^\s*·\s*/,'');
+    const extra=warehouse||destination||personal||area&&/^Operaci[oó]n$/i.test(detail)?(/^(?:nivel|corte|socav[oó]n)\b/i.test(suffix)?displayLocation(suffix):''):detail;
+    const parts=[mine,area,extra].filter(Boolean);
+    const location=/^(extraviad[oa]|desechad[oa]|dado de baja)/i.test(detail)?detail:parts.filter((part,i)=>parts.findIndex(x=>serialKey(x)===serialKey(part))===i).join(' · ');
+    return {owner,initial,mine,area,location};
+  }
   function isYtClass(value) {
     return /^yt(?:[.\s-]*(?:28|29))?$/i.test(String(value??'').trim());
   }
@@ -200,5 +222,5 @@
     if (isColumn(asset)) return columnLabel(asset);
     return [asset.clase, asset.marcaActual || asset.marcaInterna, searchSerial(asset.serial), classNumberLabel(asset)].filter(Boolean).join(' · ');
   }
-  window.SKAssetRules = {isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
+  window.SKAssetRules = {custody,custodyAreas,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
 })();

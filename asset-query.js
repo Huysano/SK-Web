@@ -21,7 +21,7 @@
  }
  // Anchos de Excel (caracteres) y del PDF horizontal (puntos).
  const widths={label:[22,55],model:[18,49],manufacturer:[20,66],mark:[12,44],markNumber:[13,35],number:[8,26],
-  serial:[19,58],mine:[20,53],location:[30,63],state:[22,64],responsible:[32,82],arrival:[17,65],acta:[45,42],
+  serial:[19,58],mine:[20,53],initial:[18,50],location:[38,85],state:[22,64],responsible:[32,82],arrival:[17,65],acta:[45,42],
   noveltyStamp:[25,65],noveltyTitle:[38,86]};
  const noveltyColumns=[
   {key:'noveltyStamp',title:'Fecha y hora',fullTitle:'Fecha y hora de última novedad'},
@@ -262,18 +262,17 @@
     singleMark?(previousMark?field('MARCA ANTERIOR',previousMark):''):field('No. de marca actual',canonical.numeroMarcaActual)+field('Nueva marca',a.nuevaMarca)+field('Marca anterior',a.marcaPrevia),
     column||text(a.largo)?field('Largo (ft)',a.largo):'',
     selfRescuer||text(a.estadoVisor)?field('Color del visor',a.estadoVisor):'',
-    field('¿Marcada físicamente?',a.marcada),field('Mina propietaria',clean(a.mina)||a.minaOrigen),field('Mina de origen',a.minaOrigen),
+    field('¿Marcada físicamente?',a.marcada),field('Mina propietaria',clean(a.mina)||a.minaOrigen),field('Asignada a',window.SKAssetRules.custody(a).initial||'Sin registro'),
     field('Fecha de ingreso',date(a.fechaIngreso)||'Sin registro')
    ].join(''))}
    ${group('Última novedad / estado actual',[
-    field('Traslado permanente',projection.transferLabel),field('Ubicación',window.SKAssetRules.displayLocation(a.ubicacion),true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
+    field('Ubicación',window.SKAssetRules.custody(a).location,true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
     field('Fecha de novedad',date(latest?.date)),field('Hora de novedad',latest?.time),
     field('Descripción de la novedad',latest?.title,true),
     field('Responsable',a.nombreResponsable),field('Documento responsable',a.documentoResponsable),
     field('Bodeguero/a',a.nombreBodeguero),field('Documento bodeguero/a',a.documentoBodeguero)
    ].join(''))}
    ${group('Asignación',[
-    field('Área asignada',a.areaAsignada||assigned.area,true),
     field('Funcionario asignado',assigned.name||(a.asignadaId?'Colaborador no encontrado':'Sin asignar')),
     field('Documento',assigned.document),field('Área del funcionario',assigned.area),field('Cargo',assigned.cargo)
    ].join(''))}
@@ -339,23 +338,10 @@
 
   function describe(projection) {
     const asset=projection.asset;
-    const mineKey = value => clean(value).toLowerCase().replace(/[.\s-]/g,'');
-    const transfers = projection.events.filter(entry => entry.kind==='mineExit' && !entry.reversed &&
-      entry.raw.deliveryType==='TRASLADO' && clean(entry.raw.destinationMine) && entry.raw.destinationMine!=='Segovia');
-    const firstTransfer = transfers[transfers.length-1];
-    const latestTransfer = transfers[0];
-    const origin = clean(asset.minaOrigen) || clean(firstTransfer?.raw.ownerMineBefore);
-    const current = clean(asset.mina);
-    const transferLabel = origin && current && mineKey(origin)!==mineKey(current) &&
-      (latestTransfer ? mineKey(latestTransfer.raw.destinationMine)===mineKey(current) :
-        mineKey(asset.ubicacion)===mineKey('Mina '+current))
-      ? 'Trasladado a Mina ' + current : '';
-    if (origin && !clean(asset.minaOrigen)) projection.asset={...asset,minaOrigen:origin};
-    projection.transferLabel=transferLabel;
+    const origin = clean(asset.minaOrigen);
     const {clase,label}=classModel(asset);
     const values=window.SKAssetOwnership.pickerValues(asset);
     if(window.SKAssetHistory.isRetired(asset)&&!window.SKAssetHistory.isRetiredState(asset.estado))values.state='Dado de baja';
-    values.location=[clean(values.location),transferLabel].filter(Boolean).join(' · ');
     const latest=window.SKAssetHistoryUI.latestNovelty(projection);
     projection.noveltySummary=latest;
     values.noveltyTitle=latest?.title||'';
