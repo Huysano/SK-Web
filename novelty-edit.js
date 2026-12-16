@@ -69,6 +69,7 @@
   personField('Bodeguero/a que entrega o recibe','bodegueroId','bodegueroNombre','documentoBodeguero','nombreBodeguero');
   const state=choices('Estado','estado',options(rescuer?'asset.state.autorrescatador':'asset.state.standard'),original.estado);
   const location=field('Ubicación','ubicacion','input','text',original.ubicacion);location.setAttribute('list','novLocationOptions');
+  const inspectionLocation=window.SKInspectionLocation.attach(form,{originalLocation:original.ubicacion});
   const color=choices('Color del visor','estadoVisor',options('asset.viewerColor'),original.estadoVisor,'Seleccionar color…');
   const acta=choices('Acta','actaId',[],'','Seleccionar acta registrada…');
   for(const row of documents){
@@ -96,8 +97,10 @@
    }else state.value=manualState;
    location.readOnly=loss||window.SKAssetHistory.isRetiredState(state.value);
    location.value=loss?'Extraviado':location.readOnly?'Desechado/a':manualLocation;
+   inspectionLocation.update();
+   if(!location.readOnly)manualLocation=location.value;
   }
-  type.onchange=update;state.onchange=()=>{manualState=state.value;update()};location.oninput=()=>{manualLocation=location.value};update();
+  type.onchange=update;state.onchange=()=>{manualState=state.value;update()};location.oninput=location.onchange=()=>{manualLocation=location.value};update();
   let saving=false,lastDraft='',operationId='';
   const cancel=form.querySelector('[type="button"]'),save=form.querySelector('[type="submit"]');
   cancel.onclick=()=>dialog.close();dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()});
@@ -113,7 +116,10 @@
    }
    Object.assign(values,{estado:state.value,estadoVisor:color.disabled?'':color.value,actaId:acta.disabled?'':acta.value});
    if(values.observaciones===(original.observaciones||original.notes||''))delete values.observaciones;
-   try{window.SKRecordLimits?.check(values,original)}catch(error){feedback.hidden=false;feedback.textContent=error.message;return;}
+   try{
+    inspectionLocation.write(values);
+    window.SKRecordLimits?.check(values,original);
+   }catch(error){feedback.hidden=false;feedback.textContent=error.message;return;}
    const draft=JSON.stringify(values);
    if(draft!==lastDraft){operationId=uuid();lastDraft=draft;}
    saving=true;form.inert=true;cancel.disabled=save.disabled=true;feedback.hidden=false;feedback.textContent='Guardando corrección…';

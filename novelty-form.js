@@ -84,6 +84,7 @@ function updateRetiredLocation(){
  if(availability)availability.disabled=locked;
  if(locked){if(!location.readOnly)location.dataset.beforeRetirement=location.value;location.value=loss?'Extraviado':'Desechado/a';location.readOnly=true;}
  else{if(location.readOnly&&location.dataset.beforeRetirement!==undefined)location.value=location.dataset.beforeRetirement;delete location.dataset.beforeRetirement;location.readOnly=false;}
+ inspectionLocation.update();
 }
 
 let selectedAsset=null,generation=0,saving=false;
@@ -140,7 +141,7 @@ async function update(){
   fill(form.elements.estado,states,current,visible?.estado?'Sin cambio · '+visible.estado:'Sin cambio');
   const locations=document.querySelector('#novLocationOptions');
   if(locations){const values=window.SKFormOptions?.values('asset.location')||['Bodega de Superficie','Bodega de Producción-N. 4','Socavón','Extraviado'];const choices=[...new Set([...values,'Desechado/a',asset?.ubicacion].filter(Boolean))];locations.replaceChildren(...choices.map(value=>new Option(value,value)));}
-  if(changed){delete form.elements.estado.dataset.beforeActa;form.elements.ubicacion.readOnly=false;delete form.elements.ubicacion.dataset.beforeRetirement;form.elements.ubicacion.value='';}
+  if(changed){delete form.elements.estado.dataset.beforeActa;form.elements.ubicacion.readOnly=false;delete form.elements.ubicacion.dataset.beforeRetirement;form.elements.ubicacion.value='';inspectionLocation.reset();}
   form.elements.ubicacion.placeholder=visible?.ubicacion?'Sin cambio · '+visible.ubicacion:'Sin cambio';
   updateFields();
   window.SKAssetHistoryUI?.select('novelty',assetId).catch(console.error);
@@ -150,7 +151,9 @@ async function save(event){
   const form=event.target;if(!window.SKAdminAuth?.canView?.('novelties'))return;
   saving=true;const button=form.querySelector('button[type="submit"],button:not([type])');if(button)button.disabled=true;
   try{
-    const data=fd(form);data.descripcion=noveltyText(data.descripcion);if(!data.descripcion)throw new Error('Selecciona la novedad.');const asset=data.assetId&&await idbResult(db.transaction('assets').objectStore('assets').get(data.assetId));
+    const data=fd(form);
+    if('nivel' in data)inspectionLocation.write(data);
+    data.descripcion=noveltyText(data.descripcion);if(!data.descripcion)throw new Error('Selecciona la novedad.');const asset=data.assetId&&await idbResult(db.transaction('assets').objectStore('assets').get(data.assetId));
     if(!asset||asset.deleted)throw new Error('Selecciona un activo.');
     const needsActa=requiresActa(data.descripcion);
     if(needsActa&&!data.actaId)throw new Error('Selecciona un acta de Registro de documentos.');
@@ -380,6 +383,7 @@ function installNoveltyMenu(){
 installNoveltyMenu();
 
 const noveltyForm=document.querySelector('#noveltyForm');if(noveltyForm){noveltyForm.elements.ubicacion.closest('label').before(noveltyForm.elements.estado.closest('label'));noveltyForm.elements.estado.addEventListener('change',updateRetiredLocation);noveltyForm.addEventListener('reset',()=>{delete noveltyForm.elements.estado.dataset.beforeActa;noveltyForm.elements.estado.disabled=false;noveltyForm.elements.ubicacion.readOnly=false;noveltyForm.elements.ubicacion.disabled=false;const availability=noveltyForm.elements.namedItem('novOperationStatus');if(availability)availability.disabled=false;delete noveltyForm.elements.ubicacion.dataset.beforeRetirement;});}
+const inspectionLocation=noveltyForm&&window.SKInspectionLocation.attach(noveltyForm,{currentLocation:()=>selectedAsset?.ubicacion});
 mountActaField();window.SKNoveltyForm={update,updateFields,save,renderSaveStatus,actaHTML,refreshActas,selectAsset};window.addEventListener('skweb-synced',update);
 window.addEventListener('skweb-documents-changed',refreshActas);
 window.addEventListener('focus',()=>{if(document.querySelector('#novelties.active'))void refreshActas()});

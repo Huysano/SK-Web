@@ -399,6 +399,12 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 #noveltyEditDialog .editFields label:has(textarea){grid-column:1/-1}
 #noveltyEditDialog .editFields label[hidden]{display:none}
 .novRoleField{position:relative;min-width:0}
+.novInspectionLocation:not([hidden]){
+  display:grid;grid-template-columns:minmax(4.4rem,1fr) minmax(0,3fr);
+  align-items:start;gap:.65rem;min-width:0
+}
+.novInspectionLocation label{min-width:0}
+.novInspectionLocation label>span{padding-right:2rem}
 .novResponsibleControl{margin-top:6px}
 .novResponsibleControl input{width:100%}
 .novRoleHelp>summary{

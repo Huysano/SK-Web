@@ -360,6 +360,33 @@ test('un auxiliar recupera la confirmación perdida de la eliminación y luego e
 function correction(row,values,id='edit-1'){
  return {id:row.id,assetId:row.assetId,baseRevision:row.updatedAt||row.createdAt||'',operationId:id,values};
 }
+test('revista en socavón conserva el nivel numérico y el corte o nombre del lugar en una ubicación',()=>{
+ const {split,format}=require('../inspection-location.js');
+ assert.equal(split('Bodega de Producción-N. 4'),null);
+ assert.deepEqual(split('Socavón · Nivel 8'),{nivel:'8',corteLugar:''});
+ assert.deepEqual(split(' SOCAVON '),{nivel:'',corteLugar:''});
+ assert.equal(format('',''),'Socavón');
+ assert.equal(format('4',''),'Socavón, Nivel 4');
+ assert.equal(format('','Plomo nivel 4'),'Socavón, Plomo nivel 4');
+ assert.equal(format('4','380w'),'Socavón, Nivel 4, Corte 380w');
+ assert.equal(format('4','Corte 380w'),'Socavón, Nivel 4, Corte 380w');
+ assert.deepEqual(split(format('4','Plomo, frente norte')),{nivel:'4',corteLugar:'Plomo, frente norte'});
+ for(const value of ['-1','2.5','1e3','4a','1 2'])assert.throws(()=>format(value,'374'),/solo números/);
+});
+test('una revista guarda una sola ubicación en la ficha local, el historial y la corrección central',()=>{
+ const {split,format}=require('../inspection-location.js');
+ const s=service(),row=event('revista','2026-11-18','08:40',{ubicacion:format('4','374')});
+ assert.equal(history.project(yt,{novelties:[row]}).asset.ubicacion,'Socavón, Nivel 4, Corte 374');
+ s.sync([row],'assistant');
+ const saved=s.get().novelties[0];
+ assert.equal(s.get().assets[0].ubicacion,row.ubicacion);
+ assert.deepEqual(split(saved.ubicacion),{nivel:'4',corteLugar:'Corte 374'});
+ const edited=s.edit(correction(saved,{ubicacion:format('5','Corte 380w')}));
+ assert.equal(edited.asset.ubicacion,'Socavón, Nivel 5, Corte 380w');
+ assert.equal(history.timeline(s.get(),yt.id)[0].location,edited.asset.ubicacion);
+ s.sync([cancel(edited.novelty)]);
+ assert.equal(s.get().assets[0].ubicacion,yt.ubicacion);
+});
 test('editar conserva el ID, la autoría y la fecha de captura; valida rol, revisión y reintentos',()=>{
  const s=service();
  s.sync([event('original','2026-11-16','12:00',{estado:'Averiado/a',registeredBy:'user-1',registeredByName:'Luis'})]);
