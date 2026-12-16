@@ -120,7 +120,7 @@ test('Registros y Novedades muestran el consecutivo primero, sin usarlo ni resal
  }
 });
 
-test('Consultas muestra el consecutivo primero y distingue números de marca y clase',()=>{
+function assetQueryFixture(){
  const body={},nodes=new Map();
  const document={addEventListener(){},getElementById(id){
   if(!nodes.has(id))nodes.set(id,{value:'',replaceChildren(){}});
@@ -131,7 +131,12 @@ test('Consultas muestra el consecutivo primero y distingue números de marca y c
  const window={addEventListener(){},SKAssetHistory:require('../asset-history.js')};
  const ctx=vm.createContext({window,document,Option:class{}});
  for(const file of ['asset-record-rules.js','asset-field-compat.js','asset-search.js','asset-list-order.js','asset-history-ui.js'])vm.runInContext(read(file),ctx);
- vm.runInContext(read('asset-query.js').replace(/ mount\(\);\n\}\)\(\);/,' window.drawFixture=fixtures=>{rows=fixtures.map(asset=>describe({asset,events:[]}));draw()};\n})();'),ctx);
+ vm.runInContext(read('asset-query.js').replace(/ mount\(\);\n\}\)\(\);/,' window.drawFixture=(fixtures,order=[])=>{rows=fixtures.map(asset=>describe({asset,events:[]}));sortCriteria.splice(0,sortCriteria.length,...order);draw()};\n})();'),ctx);
+ return {body,document,table,window};
+}
+
+test('Consultas muestra el consecutivo primero y distingue números de marca y clase',()=>{
+ const {body,document,table,window}=assetQueryFixture();
  const fixtures=[
   {id:'class-only',clase:'YT',modelo:'28',numeroClase:'5A',numeroYT:'7B',orden:'9C',numeroMarcaActual:'4',marcaActual:'IV',serial:'25051234',mina:'Sandra K'},
   {id:'physical',clase:'YT',modelo:'29',numeroClase:'5A',marcaActual:'VIII',numeroMarcaActual:'5A',serial:'24680000',mina:'Sandra K',descripcionNovedad:'Revista',fechaNovedad:'2026-12-14',horaNovedad:'13:50'}
@@ -149,4 +154,31 @@ test('Consultas muestra el consecutivo primero y distingue números de marca y c
  }
  assert.match(table.tHead.innerHTML,/<th[^>]+scope="colgroup"[^>]+colspan="2"[^>]*>Última novedad<\/th>/);
  assert.match(table.tHead.innerHTML,/aria-label="Número de clase"[^>]*><button[^>]+># /);
+});
+
+test('Consultas resalta solo la mina de externos y conserva búsqueda, estados y orden por grupo',()=>{
+ const {body,document,window}=assetQueryFixture();
+ const fixtures=[
+  {id:'yt',clase:'YT',mina:'Providencia',estado:'Dado de baja'},
+  {id:'local',clase:'Taladro',mina:'Sandra K'},
+  {id:'resc',clase:'Autorrescatador',mina:'El Silencio',estado:'Extraviado'}
+ ];
+ const ids=()=>[...body.innerHTML.matchAll(/data-query-asset-id="([^"]+)"/g)].map(m=>m[1]);
+ for(const dir of [1,-1]){
+  window.drawFixture(fixtures,[{key:'label',dir}]);
+  assert.deepEqual(ids(),dir===1?['local','resc','yt']:['local','yt','resc']);
+  assert.doesNotMatch(body.innerHTML,/assetRowExternal|TRANSITORIO|<small>/);
+  assert.equal((body.innerHTML.match(/assetExternalMine/g)||[]).length,2);
+  for(const mine of ['El Silencio','Providencia']){
+   assert.ok(body.innerHTML.includes('Mina propietaria</span><span class="assetListValue assetExternalMine">'+mine+'</span>'));
+  }
+  assert.match(body.innerHTML,/assetRowRetired" data-query-asset-id="yt"/);
+  assert.match(body.innerHTML,/assetRowLost" data-query-asset-id="resc"/);
+ }
+ for(const term of ['externo','transitorio']){
+  document.getElementById('assetQuerySearch').value=term;
+  window.drawFixture(fixtures);
+  assert.deepEqual(ids(),['yt','resc']);
+  assert.doesNotMatch(body.innerHTML,/<small>/);
+ }
 });
