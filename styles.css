@@ -481,6 +481,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
     max-height:min(16rem,45vh);
   }
   #novClassOptions button {
+    grid-column:auto;
     min-width:0;
     min-height:2.875rem;
     padding:.4rem .55rem;
