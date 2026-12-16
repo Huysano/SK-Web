@@ -135,7 +135,7 @@ function mount(){
      ${Object.entries(warehouses).map(([id,{name,logo}])=>`<button type="button" data-warehouse="${id}"><img src="${logo}" alt=""><span>${name}</span></button>`).join('')}
     </div>
    </div>
-   <label><span id="warehouseInventorySearchLabel">Seleccione el elemento a contar</span><input id="warehouseInventorySearch" type="search" placeholder="Buscar elemento" autocomplete="off"></label>
+   <label><span id="warehouseInventorySearchLabel">Filtrar elemento a inventariar</span><input id="warehouseInventorySearch" type="search" placeholder="Buscar elemento" autocomplete="off"></label>
   </div>
   <div class="warehouseInventoryActions">
    <button type="button" id="warehouseInventoryRefresh">Actualizar saldos</button>
@@ -147,8 +147,12 @@ function mount(){
    <button type="button" id="warehouseInventoryBack" hidden>Volver al conteo</button>
   </div>
   <dialog id="warehouseInventoryClearInfoDialog" aria-labelledby="warehouseInventoryClearTitle" aria-describedby="warehouseInventoryClearText">
-   <h3 id="warehouseInventoryClearTitle">¿Qué hace «Limpiar conteo»?</h3>
-   <p id="warehouseInventoryClearText">Si confirmas, se borran las cantidades físicas que ingresaste en el conteo actual de <strong id="warehouseInventoryClearName"></strong> en este equipo, incluso las que estén ocultas por un filtro. También se quitan sus diferencias calculadas. Los saldos del sistema y los inventarios ya guardados se conservan.</p>
+   <h3 id="warehouseInventoryClearTitle">¿Qué hace cada botón?</h3>
+   <div id="warehouseInventoryClearText">
+    <p><strong>Limpiar conteo</strong> sirve para empezar de nuevo. Si confirmas, borra todo lo que digitaste en este equipo para el conteo actual de la bodega <span id="warehouseInventoryClearName"></span>. Los saldos y los inventarios guardados se conservan.</p>
+    <p><strong>Actualizar saldos</strong> trae los saldos más recientes y recalcula las diferencias. Conservas las cantidades que digitaste y puedes seguir contando.</p>
+    <p><strong>Guardar inventario</strong> termina el conteo. Cada elemento que contaste queda con la cantidad física que digitaste. Los que dejaste en blanco conservan su saldo.</p>
+   </div>
    <button type="button" autofocus>Entendido</button>
   </dialog>
   <p id="warehouseInventoryStamp" class="warehouseInventoryStamp"></p>
@@ -254,7 +258,7 @@ function renderRows(){
  const groups=window.SKSpareGroups,inside=Boolean(spareGroup&&!report);
  $('.warehouseInventoryFolderPath').hidden=!inside;
  $('#warehouseInventoryFolderName').textContent=inside?groups.groupName(spareGroup):'';
- $('#warehouseInventorySearchLabel').textContent=report?'Buscar elemento':inside?'Buscar repuesto':'Seleccione el elemento a contar';
+ $('#warehouseInventorySearchLabel').textContent=report?'Filtrar elementos del inventario':inside?'Filtrar repuesto a inventariar':'Filtrar elemento a inventariar';
  const search=$('#warehouseInventorySearch');
  search.placeholder=inside?'Ítem, código o nombre':'Buscar elemento';
  $('#warehouseInventoryRows').innerHTML=catalogEntries(search.value.trim()).map(({type,label,item:row})=>{
