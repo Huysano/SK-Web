@@ -69,13 +69,14 @@ function createInspectionLocation(){
    dialog=document.createElement('dialog');
    dialog.className='novLocationDialog';
    dialog.setAttribute('aria-labelledby','novLocationTitle');
+   const example='370, plomo, guía, bodega Producción';
    dialog.innerHTML=`<form>
     <h3 id="novLocationTitle">Ubicación en socavón</h3>
     <label>Nivel<input name="nivel" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="off" placeholder="4" title="Ingresa solo números" autofocus></label>
     <div class="novRoleField">
-     <label><span>Corte o lugar</span><input name="corteLugar" type="text" lang="es-CO" spellcheck="true" autocorrect="off" autocomplete="off" placeholder="370, Plomo, guía"></label>
+     <label><span>Corte o lugar</span><input name="corteLugar" type="text" lang="es-CO" spellcheck="true" autocorrect="off" autocomplete="off" placeholder="${example}"></label>
      <details class="novRoleHelp"><summary class="assetFieldInfo" aria-label="Información sobre corte o lugar"></summary>
-      <p>Ingresa el corte o la ubicación específica. Por ejemplo, 370, Plomo, guía.</p>
+      <p>Ingresa el corte o la ubicación específica. Por ejemplo, ${example}.</p>
      </details>
     </div>
     <p role="alert" hidden></p>
