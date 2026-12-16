@@ -162,7 +162,7 @@
 }
 .plazaAssetTableWrap td,.plazaAssetChoice>span{padding:.37rem .55rem}
 .plazaAssetTableWrap td.plazaAssetObservations,.plazaAssetChoices .plazaAssetChoice>span.plazaAssetObservations{
-  max-width:clamp(15rem,45vw,30rem);white-space:pre-line;overflow-wrap:anywhere
+  white-space:nowrap
 }
 .plazaAssetTableWrap th{padding:0}
 .plazaAssetTableWrap th button.assetSortHeading,.plazaAssetLabels button.assetSortHeading{padding:.37rem .55rem}
@@ -192,7 +192,7 @@
 @supports not (grid-template-columns:subgrid){
   .plazaAssetChoices{display:block}
   .plazaAssetLabels,:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice{
-    grid-template-columns:4rem 11rem 10rem 10rem 8rem 7rem 10rem 10rem 11rem 20rem 11rem 17rem 23rem
+    grid-template-columns:4rem 11rem 10rem 10rem 8rem 7rem 10rem 10rem 11rem 20rem 11rem 17rem max-content
   }
   .plazaAssetChoices :is(.plazaAssetLabels,.plazaAssetChoice)>span{white-space:normal;overflow-wrap:anywhere}
 }

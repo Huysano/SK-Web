@@ -397,8 +397,11 @@
    const grip='<span class="assetColumnGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="assetQueryList" aria-label="Ancho de '+(fullTitle||title)+'" aria-valuemin="'+minColumnWidth+'" data-width-key="'+key+'" title="Arrastra o usa las flechas para ajustar el ancho"></span>';
    return '<th scope="col"'+rowspan+aria+(key==='number'?' class="assetClassNumber" aria-label="Número de clase"':'')+'>'+order.heading(key)+grip+'</th>';
   }
-  const assetHeaders=shownColumns.slice(0,-noveltyColumns.length).map(col=>header(col,' rowspan="2"')).join('');
-  head.innerHTML='<tr>'+assetHeaders+'<th class="assetQueryNoveltyGroup" scope="colgroup" colspan="2">Última novedad</th></tr>'+
+  const assetHeaders=shownColumns.map(col=>{
+   if(col===noveltyColumns[0])return '<th class="assetQueryNoveltyGroup" scope="colgroup" colspan="'+noveltyColumns.length+'">Última novedad</th>';
+   return noveltyColumns.includes(col)?'':header(col,' rowspan="2"');
+  }).join('');
+  head.innerHTML='<tr>'+assetHeaders+'</tr>'+
    '<tr>'+noveltyColumns.map(col=>header(col)).join('')+'</tr>';
  }
 
@@ -408,9 +411,10 @@
   const table=find('assetQueryList').querySelector('table');
   const body=table.tBodies[0];
   const nodes=reorder?new Map(visible.map((row,index)=>[row,body.children[index]])):null;
-  shownColumns=Object.entries(window.SKAssetOwnership.assetColumns).map(([key,title])=>key==='number'?{key,title,fullTitle:'Número de clase'}:{key,title});
+  const {observations,...fields}=window.SKAssetOwnership.assetColumns;
+  shownColumns=Object.entries(fields).map(([key,title])=>key==='number'?{key,title,fullTitle:'Número de clase'}:{key,title});
   if(filtered.some(row=>window.SKAssetHistory.isRetired(row.asset)))shownColumns.push({key:'acta',title:'Enlace'});
-  shownColumns.push(...noveltyColumns);
+  shownColumns.push(...noveltyColumns,{key:'observations',title:observations});
   applyColumnWidths(table);
   order.columns(shownColumns.map(col=>[col.key,col.title,col.fullTitle]));
   visible=order.order(filtered,row=>({...row.values,arrival:window.SKDateCalendar?.isoDate?.(row.asset.fechaIngreso)??row.asset.fechaIngreso,noveltyStamp:row.noveltySortStamp}),row=>row.external);

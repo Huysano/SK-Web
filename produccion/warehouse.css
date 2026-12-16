@@ -131,8 +131,7 @@ body:has(#workspace:not([hidden]) #changeProductionModule:not([hidden])){padding
 #machinePicker #machineOptions.ytSheet{grid-template-columns:repeat(var(--machine-columns),max-content);max-width:100%;overflow:auto;overscroll-behavior-x:contain}
 #machinePicker #machineOptions .assetSortHeading{min-height:0}
 #machinePicker #machineOptions.ytSheet .ytSheetRow>span:nth-child(3){font-family:inherit;min-width:0}
-#warehousePanel .warehouseAssetDirectory td:last-child:not([colspan]),
-#machinePicker #machineOptions.ytSheet button.ytSheetRow>span:last-child{max-width:min(25rem,75vw);white-space:pre-wrap;overflow-wrap:anywhere}
+#machinePicker #machineOptions.ytSheet button.ytSheetRow>span:last-child{white-space:nowrap}
 #machineOptions.ytSheet .ytSheetRow>span:first-child{text-align:right;color:#526777;font-size:.9em;font-weight:400;font-variant-numeric:tabular-nums}
 @media(pointer:coarse){
  #machinePicker #machineOptions.ytSheet button.ytSheetRow{min-height:44px;height:auto}

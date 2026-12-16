@@ -584,7 +584,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 @supports not (grid-template-columns:subgrid){
   .assetPickerGrid {display:block}
   .assetPickerGrid :is(.assetListHeader,button.assetRow) {
-    grid-template-columns:4rem 12rem 10rem 12rem 8rem 8rem 10rem 10rem 12rem 12rem 24rem 12rem 17rem 26rem;
+    grid-template-columns:4rem 12rem 10rem 12rem 8rem 8rem 10rem 10rem 12rem 12rem 24rem 12rem 17rem max-content;
     width:100%;white-space:normal
   }
 }
@@ -603,7 +603,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 #assetQueryList .assetListFields {align-items:center}
 #assetQueryList :is(th,td) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.2rem .55rem}
 #assetQueryList .assetNotes,.assetPickerGrid .assetNotes {
-  max-width:clamp(18rem,36vw,34rem);white-space:pre-wrap;overflow-wrap:anywhere;text-align:left
+  white-space:nowrap;text-align:left
 }
 #assetQueryList th {position:relative;padding:.34rem .85rem .34rem .55rem}
 #assetQueryList th button {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

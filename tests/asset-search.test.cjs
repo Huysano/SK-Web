@@ -157,6 +157,20 @@ test('Consultas muestra el consecutivo primero y distingue números de marca y c
  assert.match(table.tHead.innerHTML,/aria-label="Número de clase"[^>]*><button[^>]+># /);
 });
 
+test('Observaciones cierra la tabla después de Última novedad, con y sin enlace de baja',()=>{
+ const {body,table,window}=assetQueryFixture();
+ for(const estado of ['Operativo/a','Dado de baja']){
+  const observaciones='Revisar guía\n'+'Detalle '.repeat(35)+'fin';
+  window.drawFixture([{id:'a',clase:'YT',estado,observaciones}],[{key:'observations',dir:1}]);
+  const [top,group]=table.tHead.innerHTML.split('</tr><tr>');
+  assert.equal(top.includes('data-sort-key="acta"'),estado==='Dado de baja');
+  assert.match(top,/Última novedad<\/th><th scope="col" rowspan="2"[^>]*>.*data-sort-key="observations".*<\/th>$/);
+  assert.deepEqual([...group.matchAll(/data-sort-key="([^"]+)"/g)].map(m=>m[1]),['noveltyStamp','noveltyTitle']);
+  assert.match(body.innerHTML,/class="assetQueryNoveltyTitle">Sin novedades<\/td><td class="assetListField assetNotes">/);
+  assert.ok(body.innerHTML.endsWith(observaciones+'</span></td></tr>'));
+ }
+});
+
 test('Consultas resalta solo la mina de externos y conserva búsqueda, estados y orden por grupo',()=>{
  const {body,document,window}=assetQueryFixture();
  const fixtures=[
