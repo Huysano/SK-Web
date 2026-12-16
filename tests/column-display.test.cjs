@@ -11,13 +11,13 @@ function frontend(file,exports){
 const ctx=context(),rules=ctx.window.SKAssetRules;
 const column=Object.freeze({id:'col-1',clase:'Columna',numeroMarcaActual:'54',numeroClase:'7',marcaActual:'ABC',serial:'LEGACY-SERIAL',largo:'6'});
 test('columna usa número de marca y marca actual sin serial ni mutaciones',()=>{
- assert.equal(rules.label(column),'Columna · N.º de marca: 54 · Marca actual: ABC · 6 ft');
+ assert.equal(rules.label(column),'Columna · N.º de marca: 54 · Marca actual: ABC · 6 ft · # 7');
  assert.equal(column.serial,'LEGACY-SERIAL');
  for(const source of [
   {clase:'Columnas',numeroClase:'46',marcaActual:'XLVI'},
   {clase:'Columna',numeroMarcaActual:'No aplica',numeroYT:'46',marcaInterna:'XLVI'},
   {clase:'Columna de 6 ft',orden:'46',nuevaMarca:'XLVI'}
- ])assert.match(rules.columnLabel(source),/N.º de clase: 46 · Marca actual: XLVI/);
+ ])assert.match(rules.columnLabel(source),/Marca actual: XLVI · # 46/);
  assert.match(rules.columnLabel({clase:'Columna',marcaAnterior:'21',marcaInterna:'XXI'}),/N.º de marca: 21 · Marca actual: XXI/);
  assert.equal(rules.isColumn('Rotomartillo'),false);
 });

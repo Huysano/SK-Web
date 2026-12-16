@@ -24,6 +24,7 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  }
  const cells=row=>Array.from(row.innerHTML.matchAll(/<span>(.*?)<\/span>/g),m=>m[1].replaceAll(/<\/?mark>/g,''));
  const rows=search('');
+ assert.match(results.rows[0].innerHTML, /title="Número de clase"[^>]*>#<\/span>/);
  assert.deepEqual(rows.map(cells),[
   ['YT29','2','00001234','II',''],['YT28','19','','','Dado/a de baja'],['YT29','1','','','']
  ]);
@@ -37,7 +38,7 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
   assert.equal(results.hidden,false);
  }
  search('50')[0].onclick();
- assert.equal(input.value,'YT29 · 2 · 00001234 · II');
+ assert.equal(input.value,'YT29 · 00001234 · II · # 2');
  assert.equal(c.selectedMachine().id,'working');
  working.estado='Dado/a de baja';
  assert.equal(c.selectedMachine(),undefined);

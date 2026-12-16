@@ -220,7 +220,6 @@ const numberOf=a=>txt(window.SKAssetFields?.numero(a)||a.numeroClase||a.numeroYT
  const parts=[txt(a.clase)];
  if(yt||column){
   if(yt&&['28','29'].includes(txt(a.modelo)))parts.push('Modelo '+txt(a.modelo));
-  if(yt&&numberOf(a))parts.push('N.º de clase: '+numberOf(a));
   if(column&&present(a.largo))parts.push(txt(a.largo)+' ft');
   const current=txt(window.SKAssetFields?.marca(a)||a.marcaActual||a.marcaInterna),number=txt(a.numeroMarcaActual||a.marcaAnterior);
   if(present(current))parts.push('MARCA: '+current);
@@ -232,6 +231,7 @@ const numberOf=a=>txt(window.SKAssetFields?.numero(a)||a.numeroClase||a.numeroYT
   const previous=txt(a.marcaPrevia||(!a.markingPolicy?a.marcaActual||a.marcaInterna:'')||a.marcaAnterior);
   if(!marks.length&&present(previous))marks.push(previous);if(marks.length)parts.push('Marca: '+marks.join(' / '));
  }
+ parts.push(window.SKAssetRules.classNumberLabel?.(a));
  return parts.filter(Boolean).join(' · ');
 }
 window.SKAssetListLabel=cleanLabel;
@@ -406,7 +406,7 @@ async function saveAsset(e){
    await put('assets',record);
    if(!(await all('assets')).find(a=>a.id===record.id))return alert('No fue posible confirmar el registro local del activo. Intenta nuevamente.');
    createdAsset=record;
-   if(!window.SKAssetMarking.saved([record]))alert(`Activo registrado: ${x.clase} ${x.numeroClase}`);
+   if(!window.SKAssetMarking.saved([record]))alert(['Activo registrado: '+x.clase,window.SKAssetRules.classNumberLabel?.(x)].filter(Boolean).join(' · '));
   }
   f.reset();await refresh();
   if(renumbered){

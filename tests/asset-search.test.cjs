@@ -41,7 +41,7 @@ test('documentos técnicos y serial oculto de columna no aparecen como coinciden
  const {query}=app();
  for(const term of ['oculto','pending','a123'])assert.equal(query(term).rows([asset],describe).length,0);
  const [row]=query('52 columna').rows([asset],describe);
- assert.equal(row.detail,'N.º de clase: 52');
+ assert.equal(row.detail,'# 52');
 });
 test('tocar una clase mantiene la opción hasta el clic y permite confirmar con Enter',()=>{
  const node=()=>({addEventListener(name,fn){this['on'+name]=fn}});
@@ -107,11 +107,11 @@ test('Registros y Novedades muestran el consecutivo primero, sin usarlo ni resal
   const novelty={};
   ownership.renderPickerRows(novelty,null,rows,term,'YT');
   const html=nodes['#assetAdminList'].innerHTML;
-  assert.equal(novelty.innerHTML,html);
+  assert.equal(novelty.innerHTML,html.replaceAll(' aria-pressed="false"',''));
   if(term==='7B'||term==='9C')assert.equal(html,'');
   else {
-   assert.match(html,/assetListHeader" aria-hidden="true"><span>N.º de clase<\/span><span>Clase<\/span>/);
-   assert.match(html,/N.º de clase<\/span><span class="assetListValue">5A<\/span>/);
+   assert.match(html,/assetListHeader" aria-hidden="true"><span class="assetClassNumber" title="Número de clase">#<\/span><span>Clase<\/span>/);
+   assert.match(html,/<abbr title="Número de clase">#<\/abbr><\/span><span class="assetListValue">5A<\/span>/);
    if(term==='5A'){
     assert.doesNotMatch(html,/data-id="class-only"/);
     assert.match(html,/N.º de marca<\/span><span class="assetListValue"><mark>5A<\/mark>/);
@@ -140,9 +140,13 @@ test('Consultas muestra el consecutivo primero y distingue números de marca y c
   document.getElementById('assetQuerySearch').value=term;
   window.drawFixture(fixtures);
   assert.deepEqual([...body.innerHTML.matchAll(/data-query-asset-id="([^"]+)"/g)].map(m=>m[1]),expected?[expected]:[]);
-  if(expected)assert.match(body.innerHTML,/<td class="assetListField"><span class="assetListCaption">N.º de clase<\/span><span class="assetListValue">5A<\/span>/);
+  if(expected){
+   assert.match(body.innerHTML,/<td class="assetListField assetClassNumber"><span class="assetListCaption">#<\/span><span class="assetListValue">5A<\/span>/);
+   assert.match(body.innerHTML,/<button type="button" class="assetQueryLink" aria-pressed="false" aria-label="Seleccionar /);
+  }
   if(expected==='physical')assert.match(body.innerHTML,/14\/12\/2026 13:50/);
   if(expected==='class-only')assert.match(body.innerHTML,/Sin novedades/);
  }
  assert.match(table.tHead.innerHTML,/<th[^>]+scope="colgroup"[^>]+colspan="2"[^>]*>Última novedad<\/th>/);
+ assert.match(table.tHead.innerHTML,/aria-label="Número de clase"[^>]*><button[^>]+># /);
 });

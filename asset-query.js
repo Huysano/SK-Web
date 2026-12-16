@@ -5,6 +5,7 @@
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
  const date=value=>/^\d{4}-\d{2}-\d{2}$/.test(text(value))?value.split('-').reverse().join('/'):value;
  let rows=[],filtered=[],visible=[],data={},selectedId='',version=0;
+ let detailOpen=false;
  let refreshFrame=0;
  let revision=0,changedNumberId='';
  function numberChanged({old,updated}){
@@ -19,7 +20,7 @@
   changedNumberId=updated.id;
  }
  // Anchos de Excel (caracteres) y del PDF horizontal (puntos).
- const widths={label:[22,55],model:[18,49],manufacturer:[20,66],mark:[12,44],markNumber:[13,35],number:[13,36],
+ const widths={label:[22,55],model:[18,49],manufacturer:[20,66],mark:[12,44],markNumber:[13,35],number:[8,26],
   serial:[19,58],mine:[20,53],location:[30,63],state:[22,64],responsible:[32,82],arrival:[17,65],acta:[45,42],
   noveltyStamp:[25,65],noveltyTitle:[38,86]};
  const noveltyColumns=[
@@ -117,6 +118,7 @@
       <div class="assetQueryExports"><button type="button" id="assetQueryExcel" disabled>Descargar Excel</button><button type="button" id="assetQueryPdf" disabled>Descargar PDF</button></div>
      </div>
      <div class="assetPickerMeta"><small id="assetQueryCount" role="status"></small>
+      <button type="button" id="assetQueryOpenDetail" aria-controls="assetQueryDetail" disabled>Ver ficha</button>
       <button type="button" id="assetQueryAutoWidth" aria-controls="assetQueryList" title="Ajustar cada columna a su encabezado y al dato más ancho de los resultados" disabled>Autoajustar columnas</button>
      </div>
     </div>
@@ -159,16 +161,35 @@
   });
   find('assetQueryExcel').addEventListener('click',()=>exportResults('xlsx'));
   find('assetQueryPdf').addEventListener('click',()=>exportResults('pdf'));
-  find('assetQueryList').addEventListener('click',event=>{
+  const list=find('assetQueryList');
+  const openDetail=find('assetQueryOpenDetail');
+  let listLeft=0,listTop=0;
+  list.addEventListener('click',event=>{
    if(event.target.closest('a[href]'))return;
    const row=event.target.closest('tr[data-query-asset-id]');if(!row)return;
-   selectedId=row.dataset.queryAssetId;showSelection();
+   const previous=list.querySelector('.assetRowSelected');
+   selectedId=selectedId===row.dataset.queryAssetId?'':row.dataset.queryAssetId;
+   if(previous){
+    previous.classList.remove('assetRowSelected');
+    previous.querySelector('button.assetQueryLink').setAttribute('aria-pressed','false');
+   }
+   if(selectedId){
+    row.classList.add('assetRowSelected');
+    row.querySelector('button.assetQueryLink').setAttribute('aria-pressed','true');
+   }
+   openDetail.disabled=!selectedId;
+  });
+  openDetail.addEventListener('click',()=>{
+   if(!selectedId)return;
+   listLeft=list.scrollLeft;listTop=list.scrollTop;
+   detailOpen=true;showSelection();
    find('assetQueryTitle')?.focus();
   });
   find('assetQueryDetail').addEventListener('click',event=>{
    if(!event.target.closest('[data-back-to-assets]'))return;
-   const id=selectedId;selectedId='';showSelection();
-   find('assetQueryList').querySelector('tr[data-query-asset-id="'+CSS.escape(id)+'"] button')?.focus({preventScroll:true});
+   detailOpen=false;showSelection();
+   openDetail.focus({preventScroll:true});
+   list.scrollTo(listLeft,listTop);
   });
   const style=document.createElement('style');style.textContent=`
    #assetQuery .sectionHead{gap:12px;flex-wrap:wrap}
@@ -204,7 +225,7 @@
   if(!visible.length||!window.SKAdminAuth?.canView?.('assetQuery'))return;
   const name=find('assetQueryClass').value||'Todas las clases';
   const filename='Activos - '+name.replace(/[\\/:*?"<>|]/g,'-');
-  const headers=shownColumns.map(col=>col.fullTitle||col.title);
+  const headers=shownColumns.map(col=>col.key==='number'?col.title:col.fullTitle||col.title);
   const values=visible.map(row=>shownColumns.map(col=>clean(row.values[col.key])||(col.key==='noveltyTitle'?'Sin novedades':'')));
   if(format==='xlsx'){
    window.SKDownloadTableExcel([headers,...values],filename+'.xlsx',false,'Activos',shownColumns.map(col=>widths[col.key][0]));
@@ -235,12 +256,12 @@
   const stateText=retired&&!window.SKAssetHistory.isRetiredState(a.estado)?'Dado de baja':clean(a.estado)||'Sin registrar';
   const state=lost&&!retired?lockIcon+esc(window.SKAssetOwnership.pickerValues(a).state):'Estado · '+esc(stateText);
   host.innerHTML=`<article class="assetQueryCard${retired?' isRetired':lost?' isLost':''}" aria-labelledby="assetQueryTitle">
-   <button type="button" data-back-to-assets>Cambiar activo</button>
+   <button type="button" data-back-to-assets>Volver a la lista</button>
    <h3 id="assetQueryTitle" tabindex="-1"><span>${esc(window.SKAssetOwnership.label(a))}</span><span class="assetQueryState${retired?' isRetired':''}">${state}</span></h3>
    ${group('Información principal',[
     field('Clase',identity.clase),field('Modelo',a.modelo||(identity.equipment?identity.label.slice(identity.clase.length+1):'')),
     column&&window.SKAssetOwnership.isSK(a)?'':field('Serial',a.serial||window.SKAssetRules?.serialStatusLabel(a)),
-    field('Fabricante',a.fabricante||a.marcaComercial),field('Número de clase',canonical.numeroClase||a.orden),
+    field('Fabricante',a.fabricante||a.marcaComercial),
     field('Marca actual',(singleMark?a.nuevaMarca:canonical.marcaActual)||(a.marcaInternaNoRegistra?'No registra':'')),
     singleMark?(previousMark?field('MARCA ANTERIOR',previousMark):''):field('No. de marca actual',canonical.numeroMarcaActual)+field('Nueva marca',a.nuevaMarca)+field('Marca anterior',a.marcaPrevia),
     column||text(a.largo)?field('Largo (ft)',a.largo):'',
@@ -260,7 +281,7 @@
     field('Funcionario asignado',assigned.name||(a.asignadaId?'Colaborador no encontrado':'Sin asignar')),
     field('Documento',assigned.document),field('Área del funcionario',assigned.area),field('Cargo',assigned.cargo)
    ].join(''))}
-   ${group('Información adicional',field('Observaciones',a.observaciones,true))}
+   ${group('Información adicional',field('Número de clase (#)',canonical.numeroClase||a.orden)+field('Observaciones',a.observaciones,true))}
    ${a.hasAccessories!=null||(Array.isArray(a.accessories)&&a.accessories.length)?group('Accesorios',field('¿Trae accesorios?',a.hasAccessories===false?'No':a.hasAccessories===true||a.accessories?.length?'Sí':'Sin especificar')+((Array.isArray(a.accessories)?a.accessories:[]).map((row,index)=>field('Accesorio '+(index+1),typeof row==='string'?row:row.description,true)).join(''))):''}
    <section class="assetHistory" id="assetQueryHistory" aria-label="Historial del activo"></section>
    ${identity.equipment?'<details id="assetProductionMovements"><summary>Movimientos y repuestos de Producción</summary><div></div></details>':''}
@@ -369,11 +390,12 @@
 
  function showSelection(){
   const row=selectedId&&visible.find(row=>row.asset.id===selectedId);
-  if(!row)selectedId='';
-  find('assetQueryPicker').hidden=!!row;
-  find('assetQueryOrder').hidden=!!row||!visible.length;
-  find('assetQueryDetail').hidden=!row;
-  drawDetail(row ? row.projection : null);
+  if(!row){selectedId='';detailOpen=false}
+  find('assetQueryOpenDetail').disabled=!row;
+  find('assetQueryPicker').hidden=detailOpen;
+  find('assetQueryOrder').hidden=detailOpen||!visible.length;
+  find('assetQueryDetail').hidden=!detailOpen;
+  drawDetail(detailOpen?row.projection:null);
  }
 
  function visibleCriteria(){
@@ -421,8 +443,8 @@
    const aria=index===0?' aria-sort="'+(entry.dir===1?'ascending':'descending')+'"':'';
    const mark=entry?(entry.dir===1?'↑':'↓')+'<sup>'+(index+1)+'</sup>':'↕';
    const hint=entry?'Prioridad '+(index+1)+'. '+toggleHint(entry):'Ordenar por '+(fullTitle||title)+' en orden ascendente';
-   const grip='<span class="assetColumnGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="assetQueryList" aria-label="Ancho de '+title+'" aria-valuemin="'+minColumnWidth+'" data-width-key="'+key+'" title="Arrastra o usa las flechas para ajustar el ancho"></span>';
-   return '<th scope="col"'+rowspan+aria+'>'+button(key,'toggle',hint,title+' <span aria-hidden="true">'+mark+'</span>')+grip+'</th>';
+   const grip='<span class="assetColumnGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="assetQueryList" aria-label="Ancho de '+(fullTitle||title)+'" aria-valuemin="'+minColumnWidth+'" data-width-key="'+key+'" title="Arrastra o usa las flechas para ajustar el ancho"></span>';
+   return '<th scope="col"'+rowspan+aria+(key==='number'?' class="assetClassNumber" aria-label="Número de clase"':'')+'>'+button(key,'toggle',hint,title+' <span aria-hidden="true">'+mark+'</span>')+grip+'</th>';
   }
   const assetHeaders=shownColumns.slice(0,-noveltyColumns.length).map(col=>header(col,' rowspan="2"')).join('');
   head.innerHTML='<tr>'+assetHeaders+'<th class="assetQueryNoveltyGroup" scope="colgroup" colspan="2">Última novedad</th></tr>'+
@@ -441,7 +463,7 @@
   const table=find('assetQueryList').querySelector('table');
   const body=table.tBodies[0];
   const nodes=reorder?new Map(visible.map((row,index)=>[row,body.children[index]])):null;
-  shownColumns=Object.entries(window.SKAssetOwnership.assetColumns).map(([key,title])=>({key,title}));
+  shownColumns=Object.entries(window.SKAssetOwnership.assetColumns).map(([key,title])=>key==='number'?{key,title,fullTitle:'Número de clase'}:{key,title});
   shownColumns.push({key:'responsible',title:'Responsable'});
   if(filtered.some(row=>window.SKAssetHistory.isRetired(row.asset)))shownColumns.push({key:'acta',title:'Enlace'});
   shownColumns.push(...noveltyColumns);
@@ -473,8 +495,9 @@
    const appearance=window.SKAssetOwnership.externalAppearance(asset);
    const retired=window.SKAssetHistory.isRetired(asset);
    const lost=!retired&&window.SKAssetHistory.isLost(asset);
-   const title='Abrir ficha de '+[appearance.hint||values.label,values.number,values.serial,values.mark,lost&&values.state].filter(Boolean).join(' · ');
-   const link='<button type="button" class="assetQueryLink" aria-controls="assetQueryDetail" aria-label="'+esc(title)+'">'+(lost?lockIcon:'')+highlight(values.label||'Sin clase')+'</button>';
+   const selected=asset.id===selectedId;
+   const title='Seleccionar '+[values.label,values.mark,values.serial,values.number,appearance.hint,lost&&values.state].filter(Boolean).join(' · ');
+   const link='<button type="button" class="assetQueryLink" aria-pressed="'+selected+'" aria-label="'+esc(title)+'">'+(lost?lockIcon:'')+highlight(values.label||'Sin clase')+'</button>';
    const detail=[appearance.note,query.extra(asset,window.SKAssetOwnership.searchablePickerText(values))].filter(Boolean).join(' · ');
    const cells=shownColumns.map(col=>{
     if(col.key==='noveltyStamp')return '<td class="assetQueryNoveltyDate">'+highlight(values.noveltyStamp||'—')+'</td>';
@@ -487,10 +510,10 @@
      :retired?'Sin enlace':'—';
     const away=col.key==='location'&&window.SKAssetOwnership.isAwayFromOrigin(projection?.asset||asset);
     const valueClass=col.key==='state'?'assetListValue assetStateValue':away?'assetListValue assetLocationAway':'assetListValue';
-    return '<td class="assetListField"><span class="assetListCaption">'+col.title+'</span><span class="'+valueClass+'"'+(away?' title="Ubicado en otra mina"':'')+'>'+value+'</span>'+(col.key==='label'&&detail?'<small>'+highlight(detail)+'</small>':'')+'</td>';
+    return '<td class="assetListField'+(col.key==='number'?' assetClassNumber':'')+'"><span class="assetListCaption">'+col.title+'</span><span class="'+valueClass+'"'+(away?' title="Ubicado en otra mina"':'')+'>'+value+'</span>'+(col.key==='label'&&detail?'<small>'+highlight(detail)+'</small>':'')+'</td>';
    });
    const hint=appearance.hint?' title="'+appearance.hint+'"':'';
-   return '<tr class="assetListFields assetRow'+appearance.classes+(retired?' assetRowRetired':lost?' assetRowLost':'')+'"'+hint+' data-query-asset-id="'+esc(asset.id)+'">'+cells.join('')+'</tr>';
+   return '<tr class="assetListFields assetRow'+appearance.classes+(retired?' assetRowRetired':lost?' assetRowLost':'')+(selected?' assetRowSelected':'')+'"'+hint+' data-query-asset-id="'+esc(asset.id)+'">'+cells.join('')+'</tr>';
   }).join('');
   find('assetQueryCount').textContent=visible.length===1?'1 activo encontrado':visible.length+' activos encontrados';
   find('assetQueryAutoWidth').disabled=find('assetQueryExcel').disabled=find('assetQueryPdf').disabled=!visible.length;

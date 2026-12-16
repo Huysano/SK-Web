@@ -39,7 +39,7 @@ function show(assets,confirmed,conflict=false){
     const card=document.createElement('article');card.className='assetMarkCard';const name=clean(asset.clase)||'activo',description=document.createElement('p');
     description.textContent=confirmed?`Ponle esta marca ${/^(motosierra|pulidora|columna|sierra|pistola)\b/i.test(name)?'a la':'al'} ${name.toLocaleLowerCase('es')}${/^[A-Z]-[A-Z]{2}$/.test(asset.nuevaMarca||'')?', incluyendo el guion':''}:`:name;card.append(description);
     if(confirmed){const code=document.createElement('strong');code.className='assetMarkCode';code.textContent=asset.nuevaMarca;card.append(code)}
-    const detail=document.createElement('small');detail.textContent=[(asset.numeroClase||asset.numeroYT)&&`N.º de clase: ${asset.numeroClase||asset.numeroYT}`,!window.SKAssetRules?.isColumn(asset)&&asset.serial&&`Serial: ${asset.serial}`,asset.minaOrigen&&`Mina de origen: ${asset.minaOrigen}`,!confirmed&&(conflict?'Marca repetida: '+asset.nuevaMarca:'Marca pendiente de sincronización')].filter(Boolean).join(' · ');card.append(detail);cards.append(card);
+    const detail=document.createElement('small');detail.textContent=[!window.SKAssetRules?.isColumn(asset)&&asset.serial&&`Serial: ${asset.serial}`,asset.minaOrigen&&`Mina de origen: ${asset.minaOrigen}`,!confirmed&&(conflict?'Marca repetida: '+asset.nuevaMarca:'Marca pendiente de sincronización'),window.SKAssetRules?.classNumberLabel?.(asset)].filter(Boolean).join(' · ');card.append(detail);cards.append(card);
   }
   const confirmation=document.querySelector('#recordConfirmation');if(confirmation){confirmation.hidden=true;confirmation.classList.remove('visible')}
   if(!view.open){returnFocus=document.activeElement;view.showModal()}
@@ -180,7 +180,7 @@ async function releaseLegacyMark(id){
     if(form.elements.id.value!==id||form.dataset.historyEditRevision)return false;
     window.SKAdminAuth.requireAssetOperation?.(asset);
     if(!asset||asset.deleted||asset.syncState!=='synced'||asset.nuevaMarca!==displayed||!displayed)throw new Error('La ficha cambió. Vuelve a abrirla y revisa la marca.');
-    const identity=[asset.clase,asset.numeroClase&&'N.º '+asset.numeroClase,asset.fabricante,asset.serial&&'Serial '+asset.serial].filter(Boolean).join(' · ');
+    const identity=[asset.clase,asset.fabricante,asset.serial&&'Serial '+asset.serial,window.SKAssetRules?.classNumberLabel?.(asset)].filter(Boolean).join(' · ');
     if(!confirm('¿Liberar '+displayed+' de '+identity+'?\n\nConfirma que el equipo no lleva físicamente '+displayed+'. El activo conservará su ficha y su historial. La marca podrá asignarse a otro equipo de la misma mina.'))return false;
     const result=await window.SKAdminAuth.request('adminReleaseLegacyMark',{assetId:id,expectedMark:displayed});
     if(result?.asset?.id!==id||result.asset.markRelease?.code!==displayed||!result.asset.legacyUnmarked||result.asset.nuevaMarca)throw new Error('La base central no confirmó la liberación. Sincroniza para consultar la ficha.');

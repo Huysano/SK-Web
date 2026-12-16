@@ -37,7 +37,7 @@ function recentManufacturerControl(control,clase){
 const assetLabel=asset=>{
  const heading=window.SKAssetRules?.equipmentHeading?.(asset)||asset.clase;
  if(window.SKAssetRules.isColumn(asset))return window.SKAssetRules.columnLabel(asset,heading);
- return [heading,assetNumber(asset)&&`N.º ${assetNumber(asset)}`,asset?.marcaActual||asset?.marcaInterna||asset?.marcaAnterior,window.SKAssetRules.searchSerial(asset?.serial)&&`Serial ${asset.serial}`,asset?.minaOrigen&&`Origen: ${asset.minaOrigen}`].filter(Boolean).join(' · ');
+ return [heading,assetNumber(asset)&&`# ${assetNumber(asset)}`,asset?.marcaActual||asset?.marcaInterna||asset?.marcaAnterior,window.SKAssetRules.searchSerial(asset?.serial)&&`Serial ${asset.serial}`,asset?.minaOrigen&&`Origen: ${asset.minaOrigen}`].filter(Boolean).join(' · ');
 };
 
 const assetAreas=()=>{const record=(window.SKPlaza?.getData?.().inventoryCriteria||[]).find(row=>row.id==='SYSTEM-FORM-OPTIONS-V1'||row.recordType==='formOptions');return window.SKAssetRules.assignmentAreas(window.SKFormOptions?.values?.('personal.area')||record?.options?.['personal.area'])};
@@ -140,7 +140,7 @@ function renderSelectedAsset(card,item,asset,originMine=''){
  const values=[
   ['Serial',fields.serial&&asset.serial],
   ['Modelo',!heading&&fields.modelo&&asset.modelo],
-  ['N.º de clase',assetNumber(asset)],
+  ['#',assetNumber(asset)],
   ['Marca interna',!mark&&asset.marcaInternaNoRegistra&&'No registra'],
   ['Marca anterior',previous!==mark&&previous],
   ['Largo (ft)',fields.largo&&asset.largo],
@@ -154,6 +154,7 @@ function renderSelectedAsset(card,item,asset,originMine=''){
   if(!clean(value)||norm(value)==='no aplica')continue;
   const pair=document.createElement('div'),term=document.createElement('dt'),description=document.createElement('dd');
   term.textContent=label;
+  if(label==='#')term.title='Número de clase';
   description.textContent=value;
   pair.append(term,description);
   details.append(pair);

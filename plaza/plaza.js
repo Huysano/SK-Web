@@ -158,7 +158,7 @@ const deviceAccess=createDeviceAccess('sk-plaza');
   }
   function availableAssets(item,includeAdded=false){const className=norm(itemName(item)),reserved=new Set(deliveryDraft.map(row=>row.assetId).filter(Boolean));return(data.assets||[]).filter(asset=>norm(asset.clase)===className&&(includeAdded||!reserved.has(asset.id))&&assetAvailableForDelivery(asset)).sort((a,b)=>(Number(assetNumber(a))||Number.MAX_SAFE_INTEGER)-(Number(assetNumber(b))||Number.MAX_SAFE_INTEGER)||assetNumber(a).localeCompare(assetNumber(b),'es',{numeric:true})||(a.serial||'').localeCompare(b.serial||'','es',{numeric:true}))}
   function movementAssetLabel(row){return window.SKAssetRules.movementLabel(row,data.assets||[],assetLabel)}
-  function assetLabel(asset){const heading=window.SKAssetRules?.equipmentHeading?.(asset)||asset.clase;if(window.SKAssetRules?.isColumn(asset))return window.SKAssetRules.columnLabel(asset,heading);return[heading,assetNumber(asset)&&`N.º ${assetNumber(asset)}`,asset.marcaActual||asset.marcaInterna||asset.marcaAnterior,(window.SKAssetRules?.searchSerial(asset.serial)??asset.serial)?`Serial ${asset.serial}`:'',asset.minaOrigen&&`Origen: ${asset.minaOrigen}`].filter(Boolean).join(' · ')}
+  function assetLabel(asset){const heading=window.SKAssetRules?.equipmentHeading?.(asset)||asset.clase;if(window.SKAssetRules?.isColumn(asset))return window.SKAssetRules.columnLabel(asset,heading);return[heading,assetNumber(asset)&&`# ${assetNumber(asset)}`,asset.marcaActual||asset.marcaInterna||asset.marcaAnterior,(window.SKAssetRules?.searchSerial(asset.serial)??asset.serial)?`Serial ${asset.serial}`:'',asset.minaOrigen&&`Origen: ${asset.minaOrigen}`].filter(Boolean).join(' · ')}
   function assetSelectionLabel(asset){
     const clean=value=>/^no aplica$/i.test(String(value??'').trim())?'':String(value??'').trim();
     const newMark=[asset.nuevaMarca,asset.marcaActual,asset.marcaInterna].map(clean).find(value=>/^(?:[a-z]{3}|[a-z]-[a-z]{2})$/i.test(value));
@@ -1572,7 +1572,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     else ($('#stockQuery [data-stock-group="'+previous+'"]')||search).focus();
   }
   const assetConsultationColumns=[
-    ['label','ACTIVO'],['number','N.º DE CLASE'],['mark','MARCA'],['serial','SERIAL'],
+    ['number','#'],['label','ACTIVO'],['mark','MARCA'],['serial','SERIAL'],
     ['state','ESTADO'],['location','UBICACIÓN'],['area','ÁREA'],['responsible','RESPONSABLE REGISTRADO']
   ];
   let assetConsultationSource=null,assetConsultationCache=[],highlightedQueryAsset='';
@@ -1662,12 +1662,12 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
   }
   function exportAssetConsultation(){
     const {rows}=filteredAssetConsultation(true);if(!rows.length)return;
-    const columns=[['label','ACTIVO'],['model','MODELO'],['manufacturer','FABRICANTE'],['number','N.º DE CLASE'],
+    const columns=[['number','#'],['label','ACTIVO'],['model','MODELO'],['manufacturer','FABRICANTE'],
       ['mark','MARCA'],['serial','SERIAL'],['state','ESTADO'],['location','UBICACIÓN'],['area','ÁREA'],
       ['responsibleName','RESPONSABLE REGISTRADO'],['responsibleDocument','DOCUMENTO'],['owner','MINA PROPIETARIA'],
       ['origin','MINA DE ORIGEN'],['repairStartedAt','INICIO DE REPARACIÓN'],['repairDays','DÍAS EN REPARACIÓN'],['status','SINCRONIZACIÓN']];
     const cell=value=>'<Cell><Data ss:Type="String">'+xmlEsc(value)+'</Data></Cell>';
-    const widths=columns.map(()=>'<Column ss:Width="145"/>').join('');
+    const widths=columns.map(([key])=>'<Column ss:Width="'+(key==='number'?44:145)+'"/>').join('');
     const table='<Row ss:StyleID="Header">'+columns.map(([,label])=>cell(label)).join('')+'</Row>'+
       rows.map(row=>'<Row>'+columns.map(([key])=>cell(key==='repairDays'?assetRepairDays(row.asset):row.values[key])).join('')+'</Row>').join('');
     const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>'+
@@ -1690,7 +1690,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       'placeholder="Clase, número, marca, serial, estado, ubicación, área o responsable…"></label>'+
       '<label for="plazaAssetState">ESTADO<select id="plazaAssetState"><option value="">Todos los estados</option><option value="repair">En reparación</option></select></label></div>'+
       '<p id="plazaAssetCount" role="status" aria-live="polite"></p>'+
-      '<div class="plazaAssetTableWrap" role="region" aria-label="Activos fijos" tabindex="0"><table><thead><tr>'+assetConsultationColumns.map(([,title])=>'<th scope="col">'+title+'</th>').join('')+
+      '<div class="plazaAssetTableWrap" role="region" aria-label="Activos fijos" tabindex="0"><table><thead><tr>'+assetConsultationColumns.map(([key,title])=>'<th scope="col"'+(key==='number'?' title="Número de clase" aria-label="Número de clase"':'')+'>'+title+'</th>').join('')+
       '</tr></thead><tbody></tbody></table></div><p id="plazaAssetEmpty" class="permission" hidden></p>';
     $('#stockQuery').after(section);
     $('#plazaAssetSearch').addEventListener('input',()=>renderAssetConsultation());

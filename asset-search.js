@@ -3,7 +3,7 @@
   const fold=value=>String(value??'').normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
   const escape=value=>String(value??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
   const identifiers=[
-    ['Clase','clase'],['N.º de clase','numeroClase'],['N.º de clase','numeroYT'],['N.º de clase','orden'],
+    ['Clase','clase'],['#','numeroClase'],['#','numeroYT'],['#','orden'],
     ['Marca','marcaActual'],['Marca','marcaInterna'],['Nueva marca','nuevaMarca'],
     ['Marca anterior','marcaPrevia'],['Marca anterior','marcaAnterior'],['N.º de marca','numeroMarcaActual'],
     ['Serial','serial'],['Modelo','modelo'],['Marca comercial','fabricante'],['Marca comercial','marcaComercial'],
@@ -12,7 +12,7 @@
   function eachIdentifier(asset,visit,ignoreClassNumber){
     if(window.SKAssetHistory?.isLost?.(asset))visit('Novedad','Extravío','extravio');
     for(const [caption,key] of identifiers){
-      if(caption==='N.º de clase'&&ignoreClassNumber)continue;
+      if(caption==='#'&&ignoreClassNumber)continue;
       if(key==='orden'&&(asset.numeroClase||asset.numeroYT))continue;
       if(key==='serial'&&/^columnas?\b/.test(fold(asset.clase)))continue;
       const value=String(asset[key]??'').trim();
@@ -42,7 +42,7 @@
       eachIdentifier(asset,(caption,value,normalized)=>{
         for(const term of missing)if(normalized.includes(term)){
           found.add(term);
-          details.add(caption+': '+value);
+          details.add(caption+(caption==='#'?' ':': ')+value);
         }
       },ignoreClassNumber);
       return found.size===missing.length?[...details].join(' · '):null;

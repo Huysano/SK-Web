@@ -149,7 +149,9 @@
 .plazaAssetQuery table{width:100%;border-collapse:collapse;text-align:left;font-size:.9rem}
 .plazaAssetQuery th,.plazaAssetQuery td{padding:.65rem;vertical-align:top;border-bottom:1px solid #dce5ea;overflow-wrap:anywhere}
 .plazaAssetQuery th{background:#eaf1f6;color:#173d59;font-size:.78rem}
-.plazaAssetQuery td:first-child{font-weight:750}
+.plazaAssetQuery :is(th,td):first-child{width:3.5rem;text-align:center;color:#526474;font-variant-numeric:tabular-nums}
+.plazaAssetQuery td:first-child{font-size:.82rem}
+.plazaAssetQuery td:nth-child(2){font-weight:750}
 .plazaAssetQuery td small{display:block;margin-top:.25rem;color:#52687a;font-weight:400}
 .plazaAssetQuery td .plazaAssetStatus{font-weight:750;color:#805115}
 .plazaAssetQuery td .plazaAssetRepairDays{font-weight:750;color:#6f4718}
@@ -159,7 +161,7 @@
 .plazaAssetQuery .retiredPreview,#deliveryAssetSearchMenu .retiredPreview,#mineAssetResults .retiredPreview,[data-income-asset].retiredPreview{background:#e1e4e7;color:#303b44}
 .plazaAssetQuery .isHighlighted,.plazaAssetQuery .isHighlighted.retiredPreview{background:#cedce9;outline:2px solid #45627a;outline-offset:-2px}
 #deliveryAssetSearchMenu .retiredPreview:focus,[data-income-asset].retiredPreview:focus,#mineAssetResults .retiredPreview:focus{outline:2px solid #45627a;outline-offset:-2px}
-@media(min-width:1000px){main:has(#assetQuery.active){max-width:1440px}.plazaAssetQuery table{table-layout:fixed}.plazaAssetQuery th:nth-child(1){width:18%}.plazaAssetQuery th:nth-child(2){width:7%}.plazaAssetQuery th:nth-child(6),.plazaAssetQuery th:nth-child(8){width:16%}}
+@media(min-width:1000px){main:has(#assetQuery.active){max-width:1440px}.plazaAssetQuery table{table-layout:fixed}.plazaAssetQuery th:nth-child(2){width:18%}.plazaAssetQuery th:nth-child(6),.plazaAssetQuery th:nth-child(8){width:16%}}
 @media(max-width:760px){
  .plazaAssetQueryHeading{align-items:stretch}.plazaAssetQueryHeading button{width:100%}
  .plazaAssetFilters{grid-template-columns:minmax(0,1fr)}

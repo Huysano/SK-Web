@@ -2,7 +2,8 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),test=require('node:test');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../produccion/warehouse.js'),'utf8');
 const norm=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const c=vm.createContext({norm,today:()=> '2026-12-14',snapshot:{},view:'stock',assetLabel:row=>row.serial});
+const c=vm.createContext({norm,today:()=> '2026-12-14',snapshot:{},view:'stock',assetLabel:row=>row.serial,window:{}});
+vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../asset-record-rules.js'),'utf8'),c);
 for(const [start,end] of [[' function assetDirectoryRows(',' function registrationHour('],[' const assetClass=',' function selectOptions'],[' function warehouseLoans(',' let loanSnapshot']])vm.runInContext(source.slice(source.indexOf(start),source.indexOf(end)),c);
 const criterion={id:'drill',name:'Taladro',isFixedAsset:true};
 const current={id:'ready',clase:'Taladro',inWarehouse:true,canIssue:true,estado:'Operativo/a'};
@@ -21,10 +22,17 @@ const baseline={catalog};
 const received={id:'income1',kind:'income',itemId:criterion.id,assetId:loss.id,receivedState:'Operativo/a',assetAvailabilityVersion:1,createdAt:'2026-12-14T15:00:00.000Z',quantity:1};
 test('global directory includes retired, outside and inactive classes without operative fallback',()=>{
  const directory=c.assetDirectoryRows(catalog,'');assert.equal(directory.ready,true);assert.equal(directory.rows.length,5);
- assert.deepEqual(directory.rows.filter(row=>directory.retiredRows.has(row)).map(row=>row[1]).join(','),'RET-99');
+ const retiredEntry=directory.rows.find(entry=>directory.assetsByRow.get(entry).id==='retired');
+ assert.equal(retiredEntry[0],'8');assert.equal(retiredEntry[2],'RET-99');assert.doesNotMatch(retiredEntry[1],/8/);
+ assert.equal(c.assetDirectoryRows(catalog,'8').rows.length,1);
  assert.equal(c.assetDirectoryRows({assets:catalog.assets},'').ready,false);
- assert.equal(c.assetDirectoryRows(catalog,'out-10').rows[0][3],'Sin ubicación registrada');
+ assert.equal(c.assetDirectoryRows(catalog,'out-10').rows[0][4],'Sin ubicación registrada');
  assert.deepEqual(ids(baseline),['ready']);
+});
+test('class numbers use legacy values and keep a YT physical mark out of the # column',()=>{
+ const legacy=[{id:'a',clase:'Taladro',numeroYT:'P3'},{id:'b',clase:'Columna',orden:'4'},{id:'c',clase:'YT',numeroYT:'XII',orden:'7'},{id:'d',clase:'YT',numeroYT:'IX'}];
+ const dir=c.assetDirectoryRows({assetDirectory:legacy},'');
+ assert.deepEqual(Object.fromEntries(dir.rows.map(row=>[dir.assetsByRow.get(row).id,row[0]])),{a:'P3',b:'4',c:'7',d:''});
 });
 test('warehouse operations require principal access for retired assets and stock excludes them',()=>{
  const retired={...current,id:'retired',estado:'Operativo/a',ubicacion:'Desechado/a'};
@@ -37,12 +45,12 @@ test('warehouse operations require principal access for retired assets and stock
 });
 test('search combines identifiers, mine, location and responsible fields',()=>{
  assert.equal(c.assetDirectoryRows(catalog,'ana ret-99 externa').rows.length,1);
- assert.match(c.assetDirectoryRows(catalog,'ret-99').rows[0][0],/Mina: Mina externa/);
+ assert.match(c.assetDirectoryRows(catalog,'ret-99').rows[0][1],/Mina: Mina externa/);
  assert.equal(c.assetDirectoryRows(catalog,'123 area 4').rows.length,1);
 });
 test('repair age uses actual repairStartedAt and Bogota calendar dates',()=>{
- const repairs=c.assetDirectoryRows(catalog,'','repair');assert.equal(repairs.rows.length,1);assert.match(repairs.rows[0][6],/4 días en reparación/);
- assert.match(c.assetDirectoryRows({assetDirectory:[{...repair,repairStartedAt:''}]},'','repair').rows[0][6],/Fecha de reparación no registrada/);
+ const repairs=c.assetDirectoryRows(catalog,'','repair');assert.equal(repairs.rows.length,1);assert.match(repairs.rows[0][7],/4 días en reparación/);
+ assert.match(c.assetDirectoryRows({assetDirectory:[{...repair,repairStartedAt:''}]},'','repair').rows[0][7],/Fecha de reparación no registrada/);
  const returnedState={...repair,estado:'Operativo/a',repairStartedAt:'2026-12-11T04:30:00.000Z'};
  assert.equal(c.assetDirectoryRows({assetDirectory:[returnedState]},'','repair').rows.length,1);
 });

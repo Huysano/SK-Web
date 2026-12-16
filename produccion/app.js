@@ -115,7 +115,11 @@ async function api(action,data={}){
   return await Promise.race([exchange,deadline]);
  }finally{clearTimeout(timeout)}
 }
-const labelAsset=row=>[row.clase,row.modelo,row.marcaActual||row.marcaInterna,row.numeroMarcaActual||row.numeroClase||row.numeroYT||row.orden||row.marcaAnterior,window.SKAssetRules.searchSerial(row.serial)].filter(Boolean).join(' · ');
+const labelAsset=row=>{
+ const identity=window.SKAssetFields.canonical(row);
+ const number=window.SKAssetRules.classNumberValue?.(row)??(identity.numeroClase||row.orden);
+ return [row.clase,row.modelo,identity.marcaActual,identity.numeroMarcaActual,window.SKAssetRules.searchSerial(row.serial),number&&'# '+number].filter(Boolean).join(' · ');
+};
 const personLabel=row=>[row.nombre,row.documento].filter(Boolean).join(' · ');
 function partOptions(){
  return window.SKSpareCatalog.filter(catalog(),fields.tipoEquipo.value,inventoryOrigin);
@@ -541,7 +545,9 @@ function ytCells(row){
   pickerValue(identity.marcaActual)||pickerValue(row.marcaInterna)||pickerValue(row.nuevaMarca)];
 }
 function machinePickerLabel(row){
- return /^yt/i.test(row.clase)?ytCells(row).filter(Boolean).join(' · '):labelAsset(row);
+ if(!/^yt/i.test(row.clase))return labelAsset(row);
+ const [model,number,serial,mark]=ytCells(row);
+ return [model,serial,mark,number&&'# '+number].filter(Boolean).join(' · ');
 }
 function machinesForType(){
  return (state.assets||[]).filter(row=>!row.deleted&&norm(row.clase).startsWith(norm(fields.tipoEquipo.value)));
@@ -590,7 +596,7 @@ function filterMachines(){
  if(yt&&buttons.length){
   const header=document.createElement('div');
   header.className='ytSheetRow ytSheetHead';
-  header.innerHTML='<span>Equipo</span><span>N.º clase</span><span>Serial</span><span>Marca</span><span>Estado</span>';
+  header.innerHTML='<span>Equipo</span><span title="Número de clase" aria-label="Número de clase">#</span><span>Serial</span><span>Marca</span><span>Estado</span>';
   buttons.unshift(header);
  }
  machineOptions.replaceChildren(...buttons);

@@ -6,11 +6,18 @@
   };
   const isColumn = value => /^columnas?\b/i.test(displayValue(typeof value === 'string' ? value : value?.clase));
   const firstValue = (...values) => values.map(displayValue).find(Boolean) || '';
+  function classNumberValue(asset) {
+    return isYtClass(asset.clase) ? displayValue(ytClassNumber(asset)) : firstValue(asset.numeroClase, asset.numeroYT, asset.orden);
+  }
+  function classNumberLabel(asset) {
+    const value = classNumberValue(asset);
+    return value ? '# ' + value : '';
+  }
   function columnIdentity(asset) {
     const markNumber = firstValue(asset.numeroMarcaActual, asset.marcaAnterior);
     const number = markNumber || firstValue(asset.numeroClase, asset.numeroYT, asset.orden);
     const mark = firstValue(asset.marcaActual, asset.marcaInterna, asset.nuevaMarca);
-    return {number, mark, numberLabel:markNumber ? 'N.º de marca' : 'N.º de clase'};
+    return {number, mark, markNumber, numberLabel:markNumber ? 'N.º de marca' : '#'};
   }
   function equipmentHeading(asset) {
     const clase = displayValue(asset.clase);
@@ -25,10 +32,11 @@
   function columnLabel(asset, heading = displayValue(asset.clase) || 'Columna') {
     const identity = columnIdentity(asset);
     return [heading,
-      identity.number && `${identity.numberLabel}: ${identity.number}`,
+      identity.markNumber && `N.º de marca: ${identity.markNumber}`,
       identity.mark && `Marca actual: ${identity.mark}`,
       displayValue(asset.largo) && `${displayValue(asset.largo)} ft`,
-      displayValue(asset.minaOrigen) && `Origen: ${displayValue(asset.minaOrigen)}`
+      displayValue(asset.minaOrigen) && `Origen: ${displayValue(asset.minaOrigen)}`,
+      classNumberLabel(asset)
     ].filter(Boolean).join(' · ');
   }
   // Renderizar la identidad vigente sin reescribir los movimientos históricos.
@@ -180,7 +188,7 @@
 
   function label(asset) {
     if (isColumn(asset)) return columnLabel(asset);
-    return [asset.clase, asset.numeroClase || asset.numeroYT, asset.marcaActual || asset.marcaInterna, searchSerial(asset.serial)].filter(Boolean).join(' · ');
+    return [asset.clase, asset.marcaActual || asset.marcaInterna, searchSerial(asset.serial), classNumberLabel(asset)].filter(Boolean).join(' · ');
   }
-  window.SKAssetRules = {isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
+  window.SKAssetRules = {isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
 })();

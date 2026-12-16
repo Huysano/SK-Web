@@ -25,8 +25,8 @@ function externalAppearance(asset){
  return {classes:' assetRowExternal',note:'EXTERNO · TRANSITORIO',hint:''};
 }
 const group=a=>window.SKAssetRules.isYtClass(a.clase)?'YT':clean(a.clase);
-const num=a=>window.SKAssetFields.numero(a)||clean(a.orden);
-const baseLabel=a=>window.SKAssetRules?.isColumn(a)?window.SKAssetRules.columnLabel(a):window.SKAssetListLabel?window.SKAssetListLabel(a):[a?.clase,num(a),window.SKAssetFields?.marca?.(a)||a?.marcaActual||a?.marcaInterna,window.SKAssetRules?.searchSerial(a?.serial),a?.modelo&&`Mod. ${a.modelo}`].filter(Boolean).join(' - ');
+const num=a=>window.SKAssetRules?.classNumberValue?.(a)??(window.SKAssetFields?.numero(a)||clean(a.orden));
+const baseLabel=a=>window.SKAssetRules?.isColumn(a)?window.SKAssetRules.columnLabel(a):window.SKAssetListLabel?window.SKAssetListLabel(a):[a?.clase,window.SKAssetFields?.marca?.(a)||a?.marcaActual||a?.marcaInterna,window.SKAssetRules?.searchSerial(a?.serial),a?.modelo&&`Mod. ${a.modelo}`,window.SKAssetRules?.classNumberLabel?.(a)].filter(Boolean).join(' - ');
 const label=a=>{
  const summary=baseLabel(a).replace(/Marca actual:/gi,'MARCA:');
  const serial=window.SKAssetRules?.searchSerial(a?.serial)??clean(a?.serial);
@@ -104,8 +104,9 @@ function bindClassFilter(classField,classSearch,classOptions,classes,onChange){
  return closeClasses;
 }
 let rowsForPicker=[];
+let selectedId='';
 const classFilter=()=>document.querySelector('#assetClassFilter');
-const assetColumns={number:'N.º de clase',label:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',markNumber:'N.º de marca',serial:'Serial',arrival:'Fecha de ingreso',mine:'Mina propietaria',location:'Ubicación',state:'Estado'};
+const assetColumns={number:'#',label:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',markNumber:'N.º de marca',serial:'Serial',arrival:'Fecha de ingreso',mine:'Mina propietaria',location:'Ubicación',state:'Estado'};
 function searchablePickerText({number,...values}){return Object.values(values).join(' ')}
 function fillPickerClasses(options,rows){
  const selected=options.value;
@@ -151,24 +152,30 @@ function listFields(asset,ownershipNote,query){
   const caption=key==='mark'&&!column&&!/^yt(?:\b|\d)/.test(norm(asset.clase))&&!asset.nuevaMarca?'Marca anterior':title;
   const away=key==='location'&&isAwayFromOrigin(asset);
   const valueClass=key==='state'?'assetListValue assetStateValue':away?'assetListValue assetLocationAway':'assetListValue';
-  return `<span class="assetListField"><span class="assetListCaption">${caption}</span><span class="${valueClass}"${away?' title="Ubicado en otra mina"':''}>${shown}</span></span>`;
+  const field=key==='number'?'assetListField assetClassNumber':'assetListField';
+  const captionHtml=key==='number'?'<abbr title="Número de clase">#</abbr>':caption;
+  return `<span class="${field}"><span class="assetListCaption">${captionHtml}</span><span class="${valueClass}"${away?' title="Ubicado en otra mina"':''}>${shown}</span></span>`;
  }).join('');
  return '<span class="assetListFields">'+cells+'</span>'+(detail?'<small>'+query.html(detail)+'</small>':'');
 }
-function renderPickerRows(box,status,rows,value,selectedClass){
+function renderPickerRows(box,status,rows,value,selectedClass,selection){
  const query=window.SKAssetSearch.query(value,{ignoreClassNumber:true}),filter=norm(selectedClass);
  const hits=matchingEntries(filter?rows.filter(asset=>norm(group(asset))===filter):rows,query,true);
- const heading=hits.length?'<div class="assetListHeader" aria-hidden="true">'+Object.values(assetColumns).map(name=>'<span>'+name+'</span>').join('')+'</div>':'';
+ const heading=hits.length?'<div class="assetListHeader" aria-hidden="true">'+Object.values(assetColumns).map(name=>name==='#'?'<span class="assetClassNumber" title="Número de clase">#</span>':'<span>'+name+'</span>').join('')+'</div>':'';
  box.innerHTML=heading+hits.map(({asset})=>{
   const appearance=externalAppearance(asset),retired=window.SKAssetHistory?.isRetired?.(asset);
   const hint=appearance.hint?` title="${appearance.hint}"`:'';
-  return `<button type="button" class="assetRow${appearance.classes}${retired?' assetRowRetired':''}"${hint} data-id="${window.SKAssetSearch.escape(asset.id)}">${listFields(asset,appearance.note,query)}</button>`;
+  const pressed=selection===undefined?'':` aria-pressed="${asset.id===selection}"`;
+  return `<button type="button" class="assetRow${appearance.classes}${retired?' assetRowRetired':''}"${hint} data-id="${window.SKAssetSearch.escape(asset.id)}"${pressed}>${listFields(asset,appearance.note,query)}</button>`;
  }).join('');
  if(status)status.textContent=hits.length===0?'No hay activos que coincidan.':hits.length===1?'1 activo encontrado.':hits.length+' activos encontrados.';
+ return hits;
 }
 function drawList(){
  const box=document.querySelector('#assetAdminList');if(!box)return;
- renderPickerRows(box,document.querySelector('#assetMatchCount'),rowsForPicker,document.querySelector('#assetSearch')?.value,classFilter()?.value);
+ const hits=renderPickerRows(box,document.querySelector('#assetMatchCount'),rowsForPicker,document.querySelector('#assetSearch')?.value,classFilter()?.value,selectedId);
+ if(selectedId&&!hits.some(({asset})=>asset.id===selectedId))selectedId='';
+ const open=document.querySelector('#assetPickerOpen');if(open)open.hidden=!selectedId;
 }
 function revealRow(box,selector,id){
  const row=Array.from(box.querySelectorAll(selector)).find(item=>(item.dataset.id||item.dataset.queryAssetId)===id);
@@ -211,6 +218,15 @@ function setupPicker(){
  const input=document.querySelector('#assetSearch'),box=document.querySelector('#assetAdminList');
  if(!input||!box)return;
  const classInput=document.querySelector('#assetListClass');
+ const open=document.querySelector('#assetPickerOpen');
+ box.addEventListener('click',event=>{
+  const row=event.target.closest('button[data-id]');if(!row)return;
+  box.querySelector('[aria-pressed="true"]')?.setAttribute('aria-pressed','false');
+  selectedId=selectedId===row.dataset.id?'':row.dataset.id;
+  row.setAttribute('aria-pressed',String(!!selectedId));
+  open.hidden=!selectedId;
+ });
+ open.addEventListener('click',()=>{if(selectedId)editAsset(selectedId)});
  bindClassFilter(classInput.parentElement,classInput,document.querySelector('#assetListClasses'),classFilter(),()=>{
   input.value='';box.scrollTop=0;drawList();input.focus();
  });
