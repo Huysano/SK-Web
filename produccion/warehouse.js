@@ -211,7 +211,9 @@
  function warehouseAssetRetired(asset){
   return [asset?.estado,asset?.ubicacion].some(value=>/dad[oa](?:\/[oa])? de baja|retirad[oa]|desechad[oa]/.test(assetClass(value)));
  }
- const directoryHeaders=['#','CLASE','MODELO','FABRICANTE','MARCA','SERIAL','MINA PROPIETARIA','UBICACIÓN','ESTADO','RESPONSABLE','ÁREA'];
+ const directoryColumns=Object.entries({number:'#',clase:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',
+  serial:'Serial',mine:'Mina propietaria',location:'Ubicación',state:'Estado',responsible:'Responsable',area:'Área'});
+ const directoryHeaders=directoryColumns.map(([,title])=>title.toLocaleUpperCase('es'));
  const assetOrder=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
  function compareWarehouseAssets(a,b){
   const rules=window.SKAssetRules;
@@ -335,6 +337,7 @@
   const hasItem=view==='return'?Boolean(returnLoan()):Boolean(f.itemId.value);
   find('[type=submit]').disabled=savingMovement||!snapshot.settings?.enabled||!snapshot.catalog||!hasItem;
  }
+ const directoryOrder=mountDirectoryOrder(find('#warehouseTable'));
  const assetPicker=mountWarehouseAssetPicker();
  function eligibleAssets(){
   return fixedAssets(item(f.itemId.value),view,session?.user?.principal===true);
@@ -651,16 +654,33 @@
   });
   return {ready:true,total:assets.length,rows,assetsByRow};
  }
- function renderAssetDirectory(table,directory,limit,more,pick){
-  const {rows,assetsByRow}=directory,visible=rows.slice(0,limit),body=table.tBodies[0];
-  if(!pick&&selectedDirectoryId&&!visible.some(entry=>assetsByRow.get(entry).id===selectedDirectoryId))selectedDirectoryId='';
+ function mountDirectoryOrder(table){
+  const host=el('div'),scroll=table.parentElement;
+  host.className='warehouseOrder';
+  scroll.before(host);host.append(scroll);
+  return {host,sort:window.SKAssetSort.create(directoryColumns)};
+ }
+ function orderedDirectoryRows({rows,assetsByRow},sort){
+  // Un marcador de dato ausente queda al final, independientemente del sentido.
+  const values=row=>row.map(value=>/^Sin (?:clase|marca|serial|ubicación|estado|responsable|área) registrad[oa]$/.test(value)?'':value);
+  return sort.order(rows,values,row=>window.SKAssetRules.isExternalAsset(assetsByRow.get(row)));
+ }
+ function renderAssetDirectory(table,directory,{limit,more,order,redraw,pick}){
+  const {sort,host}=order,{assetsByRow}=directory;
+  const rows=orderedDirectoryRows(directory,sort),visible=rows.slice(0,limit),body=table.tBodies[0];
+  if(!pick){
+   exportRows=[directoryHeaders,...rows];
+   if(selectedDirectoryId&&!rows.some(entry=>assetsByRow.get(entry).id===selectedDirectoryId))selectedDirectoryId='';
+  }
+  host.querySelector('.assetSortBar')?.remove();
+  host.insertAdjacentHTML('afterbegin',sort.bar());
   const head=el('tr');
-  for(const label of directoryHeaders){
-   const th=el('th',label);th.scope='col';
-   if(label==='#'){th.title='Número de clase';th.setAttribute('aria-label',th.title);}
+  for(const [key] of directoryColumns){
+   const th=el('th');th.scope='col';th.innerHTML=sort.heading(key);
    head.append(th);
   }
   table.tHead.replaceChildren(head);
+  sort.bind(host,redraw);
   body.replaceChildren(...visible.map(entry=>{
    const asset=assetsByRow.get(entry),tr=el('tr');
    if(warehouseAssetRetired(asset))tr.classList.add('retiredAsset');
@@ -704,6 +724,7 @@
    '<div class="tableWrap"><table class="warehouseAssetDirectory"><thead></thead><tbody></tbody></table></div>';
   panel.append(dialog);
   const input=dialog.querySelector('input'),table=dialog.querySelector('table'),state=assetDirectoryState.cloneNode(true);
+  const order=mountDirectoryOrder(table);
   input.after(state);
   let limit;
   const close=()=>{if(dialog.open)dialog.close()};
@@ -716,7 +737,7 @@
   function draw(){
    const assetDirectory=eligibleAssetDetails(eligibleAssets(),snapshot.catalog);
    const directory=assetDirectoryRows({assetDirectory},input.value,state.value);
-   renderAssetDirectory(table,directory,limit,()=>{limit+=250;draw()},pick);
+   renderAssetDirectory(table,directory,{limit,more:()=>{limit+=250;draw()},order,redraw:draw,pick});
   }
   function search(){limit=250;table.parentNode.scrollTop=0;draw();}
   const launch=button('',()=>{
@@ -764,6 +785,7 @@
   return true;
  }
  function renderTable(){
+  directoryOrder.host.querySelector('.assetSortBar')?.remove();
   renderRejected();
   if(view==='return'||view==='home')return;
   if(view==='history'){
@@ -776,10 +798,9 @@
   const query=find('#warehouseFilters').hidden?'':norm(find('#warehouseSearch').value).trim();let headers,rows,display,truncated;
   if(view==='assetDirectory'){
    const directory=assetDirectoryRows(querySnapshot.catalog,query,assetDirectoryState.value);
-   exportRows=[directoryHeaders,...directory.rows];
    assetDirectoryCount.textContent=directory.ready?(query||assetDirectoryState.value?directory.rows.length+' de '+directory.total+' activos coinciden con la consulta.':directory.total+' activos registrados.'):'Sincroniza la bodega para descargar la consulta de activos fijos.';
    for(const button of find('#warehouseExports').querySelectorAll('button'))button.disabled=!directory.ready;
-   renderAssetDirectory(find('#warehouseTable'),directory,assetDirectoryLimit,()=>{assetDirectoryLimit+=250;renderTable();});
+   renderAssetDirectory(find('#warehouseTable'),directory,{limit:assetDirectoryLimit,more:()=>{assetDirectoryLimit+=250;renderTable()},order:directoryOrder,redraw:renderTable});
    return;
   }else if(view==='stock'){
    headers=['ELEMENTO','UNIDAD','DISPONIBLE','IMAGEN-FICHA'];

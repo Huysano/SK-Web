@@ -1,5 +1,5 @@
-const CACHE='sk-selectivos-shell-20261216-102520';
-const files=['../asset-directory.css?v=20261216-102520','../produccion/history-query.js?v=20261213-170506',
+const CACHE='sk-selectivos-shell-20261216-105438';
+const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=20261216-105438','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
  "../desmin/logo-desmin.webp?v=20261212-114858",
@@ -9,11 +9,11 @@ const files=['../asset-directory.css?v=20261216-102520','../produccion/history-q
  "./icon.svg?v=20261212-182716",
  "manifest.webmanifest?v=20261212-182716",
  "icon-192.png?v=20261212-182716",
- "../styles.css?v=20261216-102520",
+ "../styles.css?v=20261216-105438",
  "../app-update-icon.css?v=obras-20261211",
  "../inventory-reference.css?v=obras-20261211",
  "../date-calendar.css?v=obras-20261211",
- "../produccion/warehouse.css?v=20261216-102520",
+ "../produccion/warehouse.css?v=20261216-105438",
  "../desmin/app.css?v=20261212-125457",
  "../sync-config.js",
  "../app-entry.js?v=20261213-100906",
@@ -29,7 +29,7 @@ const files=['../asset-directory.css?v=20261216-102520','../produccion/history-q
  "../consumption-query-v2.js?v=obras-20261211",
  "../desmin/app.js?v=20261213-100906",
  "../produccion/warehouse-store.js?v=20261213-170506",
- "../produccion/warehouse.js?v=20261216-102520",
+ "../produccion/warehouse.js?v=20261216-105438",
  "../produccion/install-ui.js?v=20261212-182716"
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{

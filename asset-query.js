@@ -30,7 +30,7 @@
  let shownColumns=[];
  const manualWidths=new Map();
  const minColumnWidth=48;
- const sortCriteria=[];
+ const order=window.SKAssetSort.create();
  const collator=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
  const classKey=value=>text(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
  const clean=value=>/^no aplica$/i.test(text(value))?'':text(value);
@@ -393,63 +393,27 @@
   drawDetail(detailOpen?row.projection:null);
  }
 
- function visibleCriteria(){
-  return sortCriteria.filter(entry=>shownColumns.some(col=>col.key===entry.key));
- }
-
  function changeSort(key,action){
-  if(!shownColumns.some(col=>col.key===key))return;
-  const index=sortCriteria.findIndex(entry=>entry.key===key);
-  if(action==='toggle'){
-   if(index<0)sortCriteria.push({key,dir:1});
-   else sortCriteria[index].dir*=-1;
-  }else if(action==='remove'){
-   sortCriteria.splice(index,1);
-  }else{
-   const criteria=visibleCriteria();
-   const position=criteria.findIndex(entry=>entry.key===key);
-   const neighbor=criteria[position+(action==='earlier'?-1:1)];
-   if(!neighbor)return;
-   const target=sortCriteria.indexOf(neighbor);
-   [sortCriteria[index],sortCriteria[target]]=[sortCriteria[target],sortCriteria[index]];
-  }
+  if(!order.change(key,action))return;
   draw({reorder:true});
   find('assetQueryList').scrollTop=0;
  }
 
  function drawSort(criteria,head){
-  const titles=new Map(shownColumns.map(col=>[col.key,col.fullTitle||col.title]));
   const add=find('assetQueryAddOrder');
   const available=shownColumns.filter(col=>!criteria.some(entry=>entry.key===col.key));
   add.replaceChildren(new Option('Agregar criterio de orden…',''),...available.map(col=>new Option(col.fullTitle||col.title,col.key)));
   add.disabled=!available.length;
-  const button=(key,action,label,content)=>`<button type="button" data-sort-key="${key}" data-sort-action="${action}" title="${label}" aria-label="${label}">${content}</button>`;
-  const toggleHint=entry=>titles.get(entry.key)+'. Cambiar a '+(entry.dir===1?'descendente':'ascendente');
-  find('assetQueryPriorities').innerHTML=criteria.map((entry,index)=>{
-   const {key,dir}=entry,name=titles.get(key);
-   return '<span class="assetSortEntry">'+
-    button(key,'toggle',toggleHint(entry),(index+1)+'. '+name+(dir===1?' ↑':' ↓'))+
-    (index>0?button(key,'earlier','Subir prioridad de '+name,'←'):'')+
-    (index+1<criteria.length?button(key,'later','Bajar prioridad de '+name,'→'):'')+
-    button(key,'remove','Quitar '+name+' del orden','×')+'</span>';
-  }).join('');
+  find('assetQueryPriorities').innerHTML=order.priorities();
   function header({key,title,fullTitle},rowspan=''){
    const index=criteria.findIndex(entry=>entry.key===key),entry=criteria[index];
    const aria=index===0?' aria-sort="'+(entry.dir===1?'ascending':'descending')+'"':'';
-   const mark=entry?(entry.dir===1?'↑':'↓')+'<sup>'+(index+1)+'</sup>':'↕';
-   const hint=entry?'Prioridad '+(index+1)+'. '+toggleHint(entry):'Ordenar por '+(fullTitle||title)+' en orden ascendente';
    const grip='<span class="assetColumnGrip" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="assetQueryList" aria-label="Ancho de '+(fullTitle||title)+'" aria-valuemin="'+minColumnWidth+'" data-width-key="'+key+'" title="Arrastra o usa las flechas para ajustar el ancho"></span>';
-   return '<th scope="col"'+rowspan+aria+(key==='number'?' class="assetClassNumber" aria-label="Número de clase"':'')+'>'+button(key,'toggle',hint,title+' <span aria-hidden="true">'+mark+'</span>')+grip+'</th>';
+   return '<th scope="col"'+rowspan+aria+(key==='number'?' class="assetClassNumber" aria-label="Número de clase"':'')+'>'+order.heading(key)+grip+'</th>';
   }
   const assetHeaders=shownColumns.slice(0,-noveltyColumns.length).map(col=>header(col,' rowspan="2"')).join('');
   head.innerHTML='<tr>'+assetHeaders+'<th class="assetQueryNoveltyGroup" scope="colgroup" colspan="2">Última novedad</th></tr>'+
    '<tr>'+noveltyColumns.map(col=>header(col)).join('')+'</tr>';
- }
-
- function sortValue(row,key){
-  if(key==='noveltyStamp')return row.noveltySortStamp;
-  if(key==='arrival')return window.SKDateCalendar.isoDate(row.values.arrival);
-  return row.values[key];
  }
 
  function draw({reorder=false}={}){
@@ -462,20 +426,9 @@
   if(filtered.some(row=>window.SKAssetHistory.isRetired(row.asset)))shownColumns.push({key:'acta',title:'Enlace'});
   shownColumns.push(...noveltyColumns);
   applyColumnWidths(table);
-  const criteria=visibleCriteria();
-  visible=criteria.length?filtered.slice():filtered;
-  if(criteria.length)visible.sort((left,right)=>{
-   // El orden elegido se aplica dentro de cada grupo de propiedad.
-   if(left.external!==right.external)return left.external?1:-1;
-   for(const {key,dir} of criteria){
-    const a=sortValue(left,key),b=sortValue(right,key);
-    if(Boolean(a)!==Boolean(b))return a?-1:1;
-    const difference=collator.compare(a||'',b||'');
-    if(difference)return dir*difference;
-   }
-   return 0;
-  });
-  drawSort(criteria,table.tHead);
+  order.columns(shownColumns.map(col=>[col.key,col.title,col.fullTitle]));
+  visible=order.order(filtered,row=>({...row.values,arrival:window.SKDateCalendar?.isoDate?.(row.asset.fechaIngreso)??row.asset.fechaIngreso,noveltyStamp:row.noveltySortStamp}),row=>row.external);
+  drawSort(order.active(),table.tHead);
   if(reorder){
    const fragment=document.createDocumentFragment();
    for(const row of visible)fragment.append(nodes.get(row));

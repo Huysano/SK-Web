@@ -6,16 +6,17 @@ const vm=require('node:vm');
 test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una YT habilitada',()=>{
  const app=fs.readFileSync('produccion/app.js','utf8');
  const input={value:'',blur(){}};
- const results={hidden:false,classList:{toggle(){}},style:{setProperty(name,value){this[name]=value}},replaceChildren(...rows){this.rows=rows},querySelector(){return null}};
+ const results={hidden:false,classList:{toggle(){}},style:{setProperty(name,value){this[name]=value}},replaceChildren(...rows){this.rows=rows},
+  querySelector(){return null},querySelectorAll(){return []},insertAdjacentHTML(position,html){assert.equal(position,'beforebegin');this.bar=html}};
  const fields={tipoEquipo:{value:'YT'},assetId:{value:''}};
  const retired={id:'retired',clase:'YT',modelo:'28',numeroClase:'19',estado:'Dado/a de baja',ubicacion:'Desechado/a'};
  const working={id:'working',clase:'YT',modelo:'29',numeroClase:'2',numeroMarcaActual:'50',serial:'00001234',marcaActual:'II',mina:'SK 3.7',estado:'Averiado/a'};
  const external={id:'external',clase:'YT',modelo:'29',numeroClase:'1',mina:'Providencia',serial:'No registra',marcaActual:'...',ubicacion:'Socavón · Nivel 4 · 374'};
  const state={assets:[external,retired,working,{...retired,id:'deleted',deleted:true}]};
- const c=vm.createContext({window:{},session:{user:{role:'admin'}},state,fields,machineSearch:input,machineOptions:results,selectedMachineLabel:'',
+ const c=vm.createContext({window:{},session:{user:{role:'admin'}},state,fields,machineSearch:input,machineOptions:results,machinePicker:results,selectedMachineLabel:'',
   byId:()=>({}),norm:value=>String(value??'').toLowerCase(),
   document:{createElement:tag=>({tag,setAttribute(){}})}});
- for(const file of ['asset-record-rules.js','asset-field-compat.js','asset-search.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
+ for(const file of ['asset-record-rules.js','asset-field-compat.js','asset-search.js','asset-sort.js'])vm.runInContext(fs.readFileSync(file,'utf8'),c);
  for(const [start,end] of [['const labelAsset=','const personLabel='],['function closeMachine()','function closeParts()'],['function availableForConsumption(','machineSearch.oninput=']]){
   vm.runInContext(app.slice(app.indexOf(start),app.indexOf(end)),c);
  }
@@ -24,7 +25,8 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  }
  const cells=row=>Array.from(row.innerHTML.matchAll(/<span>(.*?)<\/span>/g),m=>m[1].replaceAll(/<\/?mark>|<span class="assetExternalMine">/g,''));
  const rows=search('');
- assert.match(results.rows[0].innerHTML, /^<span title="Número de clase"[^>]*>#<\/span><span>Clase<\/span>/);
+ assert.match(results.rows[0].innerHTML,/data-sort-key="number"[^>]*Número de clase[^>]*># <span aria-hidden="true">↕/);
+ assert.match(results.rows[0].innerHTML,/data-sort-key="clase"[^>]*>Clase /);
  assert.equal(results.style['--machine-columns'],9);
  assert.deepEqual(rows.map(cells),[
   ['2','YT','29','II','50','00001234','SK 3.7','','Averiado/a'],
@@ -35,6 +37,18 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  assert.match(rows[2].innerHTML,/<span class="assetExternalMine">Providencia<\/span>/);
  assert.equal(search('19').length,0);
  assert.equal(search('externa nivel 4 corte 374').length,1);
+ const order=vm.runInContext('machineOrder',c);
+ order.change('model');order.change('number');
+ assert.deepEqual(search('').map(row=>cells(row)[0]),['19','2','1']);
+ assert.match(results.bar,/1\. Modelo ↑/);
+ assert.match(results.bar,/2\. Número de clase ↑/);
+ assert.deepEqual(search('YT29').map(row=>cells(row)[0]),['2','1']);
+ order.change('number','earlier');
+ assert.deepEqual(search('').map(row=>cells(row)[0]),['2','19','1']);
+ order.change('number');
+ assert.deepEqual(search('').map(row=>cells(row)[0]),['19','2','1']);
+ order.change('number','remove');order.change('model','remove');
+ assert.equal(fields.assetId.value,'');
  for(const value of ['baja','desechado','YT28']){
   const hits=search(value);
   assert.equal(hits.length,1);

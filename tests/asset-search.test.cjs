@@ -3,9 +3,9 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const read=file=>fs.readFileSync(path.join(__dirname,'..',file),'utf8');
 function app(){
- const nodes={'#assetSearch':{value:''},'#assetAdminList':{}};
+ const nodes={'#assetSearch':{value:''},'#assetAdminList':{querySelectorAll:()=>[]}};
  const ctx=vm.createContext({window:{addEventListener(){}},document:{querySelector:key=>nodes[key]}});
- for(const file of ['asset-search.js','asset-record-rules.js','asset-field-compat.js','asset-list-order.js'])vm.runInContext(read(file),ctx);
+ for(const file of ['asset-sort.js','asset-search.js','asset-record-rules.js','asset-field-compat.js','asset-list-order.js'])vm.runInContext(read(file),ctx);
  return {query:ctx.window.SKAssetSearch.query,indexText:ctx.window.SKAssetSearch.indexText,ownership:ctx.window.SKAssetOwnership,nodes};
 }
 test('resalta cada fragmento literal y conserva tildes, puntuación y texto seguro',()=>{
@@ -26,7 +26,7 @@ test('registro y consulta filtran todas las palabras y explican coincidencias co
  nodes['#assetSearch'].value='GUIA-52  provi';
  ownership.render(rows);
  const html=nodes['#assetAdminList'].innerHTML;
- assert.equal((html.match(/<button/g)||[]).length,1);
+ assert.equal((html.match(/<button[^>]+data-id=/g)||[]).length,1);
  assert.match(html,/data-id="a"/);
  assert.match(html,/assetListCaption">Marca anterior<\/span><span class="assetListValue"><mark>Guía-52<\/mark>/);
  assert.match(html,/<mark>Provi<\/mark>dencia/);
@@ -110,7 +110,8 @@ test('Registros y Novedades muestran el consecutivo primero, sin usarlo ni resal
   assert.equal(novelty.innerHTML,html.replaceAll(' aria-pressed="false"',''));
   if(term==='7B'||term==='9C')assert.equal(html,'');
   else {
-   assert.match(html,/assetListHeader" aria-hidden="true"><span class="assetClassNumber" title="Número de clase">#<\/span><span>Clase<\/span>/);
+   assert.match(html,/assetListHeader"><span class="assetClassNumber"><button[^>]*data-sort-key="number"[^>]*># <span aria-hidden="true">↕/);
+   assert.match(html,/data-sort-key="label"[^>]*>Clase <span aria-hidden="true">↕/);
    assert.match(html,/<abbr title="Número de clase">#<\/abbr><\/span><span class="assetListValue">5A<\/span>/);
    if(term==='5A'){
     assert.doesNotMatch(html,/data-id="class-only"/);
@@ -130,8 +131,8 @@ function assetQueryFixture(){
  document.getElementById('assetQueryList').querySelector=()=>table;
  const window={addEventListener(){},SKAssetHistory:require('../asset-history.js')};
  const ctx=vm.createContext({window,document,Option:class{}});
- for(const file of ['asset-record-rules.js','asset-field-compat.js','asset-search.js','asset-list-order.js','asset-history-ui.js'])vm.runInContext(read(file),ctx);
- vm.runInContext(read('asset-query.js').replace(/ mount\(\);\n\}\)\(\);/,' window.drawFixture=(fixtures,order=[])=>{rows=fixtures.map(asset=>describe({asset,events:[]}));sortCriteria.splice(0,sortCriteria.length,...order);draw()};\n})();'),ctx);
+ for(const file of ['asset-sort.js','asset-record-rules.js','asset-field-compat.js','asset-search.js','asset-list-order.js','asset-history-ui.js'])vm.runInContext(read(file),ctx);
+ vm.runInContext(read('asset-query.js').replace(/ mount\(\);\n\}\)\(\);/,' window.drawFixture=(fixtures,criteria=[])=>{rows=fixtures.map(asset=>describe({asset,events:[]}));order.criteria.splice(0,order.criteria.length,...criteria);draw()};\n})();'),ctx);
  return {body,document,table,window};
 }
 
@@ -222,4 +223,43 @@ test('Activo seleccionado en Novedades identifica la marca física y el serial s
  assert.equal(label({clase:'YT',numeroClase:'60',serial:'SN-12'}),'YT · Serial: SN-12');
  assert.equal(label({clase:'Columna',numeroClase:'47',numeroMarcaActual:'6CH',marcaActual:'VI',serial:'LEGACY',largo:'6'}),'Columna · 6 ft · N.º de marca: 6CH (VI)');
  assert.equal(label({clase:'Taladro',numeroClase:'77',nuevaMarca:'ABC',serial:'00123'}),'Taladro · Marca: ABC · Serial: 00123');
+});
+
+test('las flechas agregan y alternan criterios, permiten moverlos y quitarlos sin perder los grupos',()=>{
+ const ctx=vm.createContext({window:{}});
+ vm.runInContext(read('asset-sort.js'),ctx);
+ const columns=[['number','#'],['model','Modelo'],['mark','Marca']];
+ const order=ctx.window.SKAssetSort.create(columns);
+ const other=ctx.window.SKAssetSort.create(columns);
+ const rows=Object.freeze([
+  {id:'a',model:'29',mark:'10'},{id:'b',model:'28',mark:'3'},
+  {id:'c',model:'29',mark:'2'},{id:'d',model:'28',mark:''},{id:'e',model:'27',mark:'1',external:true}
+ ]);
+ const ids=()=>order.order(rows,r=>r,r=>r.external).map(r=>r.id).join('');
+ assert.match(order.heading('number'),/Ordenar por Número de clase.*↕/);
+ assert.equal(ids(),'abcde');
+ order.change('model');order.change('mark');
+ assert.equal(ids(),'bdcae');
+ assert.match(order.heading('mark'),/↑<sup>2/);
+ assert.match(order.bar(),/1\. Modelo ↑.*2\. Marca ↑/);
+ assert.equal(other.active().length,0);
+ order.change('mark','earlier');
+ assert.equal(ids(),'cbade');
+ assert.equal(order.change('mark','earlier'),false);
+ order.change('mark');
+ assert.equal(ids(),'abcde');
+ assert.match(order.heading('mark'),/↓<sup>1/);
+ assert.equal(order.active().length,2);
+ order.change('mark','later');
+ assert.equal(ids(),'bdace');
+ order.columns(columns.slice(0,2));
+ assert.equal(ids(),'bdace');
+ assert.doesNotMatch(order.bar(),/Marca/);
+ order.columns(columns);
+ assert.match(order.bar(),/2\. Marca ↓/);
+ order.change('model','remove');
+ order.change('mark','remove');
+ assert.equal(order.priorities(),'');
+ assert.equal(ids(),'abcde');
+ assert.deepEqual(rows.map(r=>r.id),['a','b','c','d','e']);
 });

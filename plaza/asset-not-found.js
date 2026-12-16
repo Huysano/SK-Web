@@ -311,7 +311,7 @@ function mountIncome(){
   const item=currentItem();if(!isFixed(item)||mode!=='registered')return;
   const query=clean(search.value),matcher=window.SKPlaza.assetQueryMatcher(query),rows=matches(matcher);results.hidden=false;
   status.textContent=rows.length?`${rows.length} ${rows.length===1?'activo encontrado':'activos encontrados'}. Selecciona el que ingresa.`:query?`No se encontró un activo con “${query}”. Si no está registrado, elige ACTIVO NUEVO.`:'No hay activos registrados de esta clase. Elige ACTIVO NUEVO para registrarlo.';
-  results.innerHTML=window.SKPlaza.assetPickerHTML(rows,matcher,asset=>{
+  window.SKPlaza.renderAssetPicker(results,rows,matcher,renderSearch,asset=>{
    const blocked=blockedReason(asset),disabled=blocked&&!window.SKAssetHistory.isRetired(asset);
    return {attributes:'data-income-asset="'+window.SKAssetSearch.escape(asset.id)+'"'+(disabled?' disabled':''),
     message:recovering(asset)?'Extravío · Registrar recuperación':blocked};
@@ -331,7 +331,7 @@ function mountIncome(){
   if(registeredId)clearCondition();
   registeredId='';configure();renderSearch();
  });
- search.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){const first=results.querySelector('button:not(:disabled)');if(first){event.preventDefault();first.focus()}}if(event.key==='Enter'){event.preventDefault();const rows=matches(window.SKPlaza.assetQueryMatcher(search.value)).filter(({original})=>!blockedReason(original));if(rows.length===1)choose(rows[0].original)}});
+ search.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){const first=results.querySelector('button[data-income-asset]:not(:disabled)');if(first){event.preventDefault();first.focus()}}if(event.key==='Enter'){event.preventDefault();const rows=matches(window.SKPlaza.assetQueryMatcher(search.value)).filter(({original})=>!blockedReason(original));if(rows.length===1)choose(rows[0].original)}});
  for(const control of [incomeType,originMine])control.addEventListener('change',()=>{rememberNew();configure()});
  panel.addEventListener('focusin',event=>{if(event.target===input('fabricante'))recentManufacturerControl(event.target,itemName(currentItem()))});
  form.elements.itemId.addEventListener('change',refresh);

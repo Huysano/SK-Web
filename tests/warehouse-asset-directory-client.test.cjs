@@ -3,7 +3,7 @@ const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/st
 const source=fs.readFileSync(require('node:path').join(__dirname,'../produccion/warehouse.js'),'utf8');
 const norm=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const c=vm.createContext({norm,today:()=> '2026-12-14',snapshot:{},view:'stock',assetLabel:row=>row.serial,window:{}});
-vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'../asset-record-rules.js'),'utf8'),c);
+for(const file of ['asset-record-rules.js','asset-sort.js'])vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8'),c);
 for(const [start,end] of [[' function assetDirectoryRows(',' function registrationHour('],[' const assetClass=',' function selectOptions'],[' function warehouseLoans(',' let loanSnapshot']])vm.runInContext(source.slice(source.indexOf(start),source.indexOf(end)),c);
 const criterion={id:'drill',name:'Taladro',isFixedAsset:true};
 const current={id:'ready',clase:'Taladro',inWarehouse:true,canIssue:true,estado:'Operativo/a'};
@@ -28,6 +28,32 @@ test('global directory includes retired, outside and inactive classes without op
  assert.equal(c.assetDirectoryRows({assets:catalog.assets},'').ready,false);
  assert.equal(c.assetDirectoryRows(catalog,'out-10').rows[0][7],'Sin ubicación registrada');
  assert.deepEqual(ids(baseline),['ready']);
+});
+test('la consulta y el selector ordenan por separado sin perder el grupo externo ni modificar los datos',()=>{
+ const data={assetDirectory:[
+  {id:'a',numeroClase:'10',clase:'Taladro',serial:'AA'},
+  {id:'b',numeroClase:'6',clase:'YT',serial:'ZZ'},
+  {id:'c',numeroClase:'7',clase:'Taladro',serial:'S-2'},
+  {id:'d',numeroClase:'1',clase:'YT',mina:'Providencia',serial:'X'},
+  {id:'e',numeroClase:'12',clase:'Taladro'}
+ ]};
+ const before=structuredClone(data),directory=c.assetDirectoryRows(data,'');
+ const [list,picker]=vm.runInContext('[window.SKAssetSort.create(directoryColumns),window.SKAssetSort.create(directoryColumns)]',c);
+ const ordered=(sort,query=directory)=>Array.from(c.orderedDirectoryRows(query,sort),row=>query.assetsByRow.get(row).id);
+ list.change('clase');list.change('serial');
+ assert.deepEqual(ordered(list),['a','c','e','b','d']);
+ assert.deepEqual(ordered(picker),['c','a','e','b','d']);
+ list.change('serial','earlier');list.change('serial');
+ assert.deepEqual(ordered(list),['b','c','a','e','d']);
+ picker.change('number');
+ assert.deepEqual(ordered(picker),['b','c','a','e','d']);
+ picker.change('number');
+ assert.deepEqual(ordered(picker),['e','a','c','b','d']);
+ assert.deepEqual(ordered(picker,c.assetDirectoryRows(data,'Taladro')),['e','a','c']);
+ assert.deepEqual(ordered(list),['b','c','a','e','d']);
+ list.change('serial','remove');list.change('clase','remove');
+ assert.deepEqual(ordered(list),['c','a','e','b','d']);
+ assert.deepEqual(data,before);
 });
 test('class numbers use legacy values and keep a YT physical mark out of the # column',()=>{
  const legacy=[{id:'a',clase:'Taladro',numeroYT:'P3'},{id:'b',clase:'Columna',orden:'4'},{id:'c',clase:'YT',numeroYT:'XII',orden:'7'},{id:'d',clase:'YT',numeroYT:'IX'}];

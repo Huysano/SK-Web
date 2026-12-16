@@ -17,11 +17,11 @@ function harness(initial={},sessionUser={id:'operator',documento:'operator',role
    SKPlazaLocal:{write:async value=>writes.push(clone(value))}},
   sessionStorage:{getItem:key=>key==='skPlazaToken'?'test':key==='skPlazaUser'?JSON.stringify(sessionUser):null,setItem(){}},
   localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)}});
- for(const file of ['asset-history.js','asset-search.js','asset-record-rules.js','spare-groups.js','plaza/asset-returns.js'])vm.runInContext(read(file),ctx);
+ for(const file of ['asset-history.js','asset-search.js','asset-record-rules.js','asset-sort.js','spare-groups.js','plaza/asset-returns.js'])vm.runInContext(read(file),ctx);
  const source=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
  vm.runInContext(source+`\nrender=()=>{};downloadBlob=(blob,name)=>window.capture(blob,name);movementShift=()=>({shiftKeeperId:'keeper'});validateDeliveryRecipient=()=>true;
  window.audit={rows:assetConsultationRows,filtered:filteredAssetConsultation,days:assetRepairDays,excel:exportAssetConsultation,
-  pickerRows:assetPickerRows,pickerHTML:assetPickerHTML,matcher:assetQueryMatcher,cells:assetDirectoryCells,heading:assetDirectoryHeading,
+  order:assetOrder,pickerRows:assetPickerRows,pickerHTML:assetPickerHTML,matcher:assetQueryMatcher,cells:assetDirectoryCells,heading:assetDirectoryHeading,
   available:assetAvailableForDelivery,options:availableAssets,saveDelivery:saveDeliveryBatch,summary:loanReturnSummary,sync,reconcile:reconcilePlazaSnapshot,
   set:value=>{data=value;appReady=true;},get:()=>data,post:callback=>{post=callback},mode:value=>{deliveryMode=value},draft:rows=>{deliveryDraft=rows},
   preserve:callback=>{persistLocalChange=callback}};})();`,ctx);
@@ -45,8 +45,13 @@ test('consulta y selectores comparten columnas, orden, ubicación y búsqueda si
  assert.deepEqual(Array.from(rows,row=>row.original.id),['local','external']);
  assert.deepEqual(Array.from(h.api.rows(),row=>row.original.id),['local','external']);
  const columns=['#','Clase','Modelo','Fabricante','Marca','N.º de marca','Serial','Mina propietaria','Ubicación','Estado','Responsable','Área'];
- for(const tag of ['span','th'])assert.deepEqual([...h.api.heading(tag).matchAll(/>([^<]+)</g)].map(match=>match[1]),columns);
- const html=h.api.pickerHTML(rows,query,asset=>({attributes:'data-asset="'+asset.id+'"',message:asset.id==='external'?'Solo consulta':''}));
+ const order=h.api.order(h.node('#incomeAssetResults'));
+ for(const tag of ['span','th']){
+  const heading=h.api.heading(tag,order);
+  assert.deepEqual([...heading.matchAll(/<button [^>]+>([^<]+)</g)].map(match=>match[1].trim()),columns);
+  assert.equal((heading.match(/↕/g)||[]).length,columns.length);
+ }
+ const html=h.api.pickerHTML(rows,query,asset=>({attributes:'data-asset="'+asset.id+'"',message:asset.id==='external'?'Solo consulta':''}),order);
  for(const markup of [html,rows.map(row=>h.api.cells(row,query,'query')).join('')]){
   assert.equal((markup.match(/class="assetExternalMine"/g)||[]).length,1);
   assert.match(markup,/<span class="assetExternalMine">Providencia<\/span>/);
@@ -66,6 +71,36 @@ test('consulta y selectores comparten columnas, orden, ubicación y búsqueda si
  assert.match(xml,/MINA PROPIETARIA/);
  assert.equal((xml.match(/>UBICACIÓN</g)||[]).length,1);
  assert.match(xml,/>Socavón, Nivel 4, Corte 374</);
+ assert.deepEqual(data,before);
+});
+
+test('el orden de Plaza admite varias prioridades y se conserva al filtrar y exportar sin alterar los otros selectores',async()=>{
+ const data=seed();
+ data.assets=[asset('1',{modelo:'B',serial:'S2'}),asset('2',{modelo:'A',serial:'S10'}),
+  asset('3',{modelo:'A',serial:'S1'}),asset('4',{modelo:'B',serial:'S5'}),
+  asset('5',{modelo:'A',serial:'S0',mina:'Providencia'})];
+ const before=clone(data),h=harness(data),order=h.api.order(h.node('#assetQuery'));
+ const ids=()=>Array.from(h.api.filtered().rows,r=>r.original.id);
+ order.change('model');order.change('serial');
+ assert.deepEqual(ids(),['3','2','1','4','5']);
+ order.change('serial','earlier');
+ assert.deepEqual(ids(),['3','1','4','2','5']);
+ order.change('serial');
+ assert.deepEqual(ids(),['2','4','1','3','5']);
+ h.node('#plazaAssetSearch').value='S1';
+ assert.deepEqual(ids(),['2','3']);
+ h.node('#plazaAssetSearch').value='';
+ h.api.excel();
+ const xml=await h.downloads[0].blob.text();
+ assert.deepEqual([...xml.matchAll(/>(S\d+)<\/Data>/g)].map(match=>match[1]),['S10','S5','S2','S1','S0']);
+ order.change('serial','remove');
+ assert.deepEqual(ids(),['2','3','1','4','5']);
+ const picker=h.api.order(h.node('#deliveryAssetSearchMenu')),query=h.api.matcher('');
+ assert.equal(picker.active().length,0);
+ picker.change('number');picker.change('number');
+ const html=h.api.pickerHTML(h.api.pickerRows(data.assets,query),query,asset=>({attributes:'data-id="'+asset.id+'"'}),picker);
+ assert.deepEqual([...html.matchAll(/data-id="([^"]+)"/g)].map(m=>m[1]),['4','3','2','1','5']);
+ assert.deepEqual(ids(),['2','3','1','4','5']);
  assert.deepEqual(data,before);
 });
 

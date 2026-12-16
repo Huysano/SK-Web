@@ -310,7 +310,7 @@ function installAssetPicker(){
   if(![...select.options].some(option=>option.value===asset.id))select.add(new Option(label(asset),asset.id));select.value=asset.id;classes.value=[...classes.options].find(option=>norm(option.value)===norm(asset.clase))?.value||'';input.value=label(asset);input.setCustomValidity('');status.textContent='Activo seleccionado.';close();showSelected(asset);select.dispatchEvent(new Event('change',{bubbles:true}))};
  const draw=()=>{
   if(select.value)return;
-  window.SKAssetOwnership.renderPickerRows(results,status,rows,input.value,classes.value);
+  window.SKAssetOwnership.renderPickerRows(results,status,rows,input.value,classes.value,undefined,draw);
   if(inspection){
    const button=[...results.querySelectorAll('button[data-id]')].find(row=>row.dataset.id===inspection.id);
    if(button){
@@ -341,7 +341,7 @@ function installAssetPicker(){
  input.addEventListener('input',()=>{inspection=null;select.value='';input.setCustomValidity('Selecciona un activo de la lista.');update();draw()});
  input.addEventListener('focus',()=>{draw();load().catch(console.error)});
  input.addEventListener('click',()=>{if(results.hidden)draw()});
- input.addEventListener('keydown',event=>{if(event.key==='Escape')close();if(event.key==='ArrowDown'){event.preventDefault();draw();results.querySelector('button')?.focus()}if(event.key==='Enter'&&!select.value){event.preventDefault();const first=results.querySelector('button[data-id]');if(!results.hidden&&first&&!first.nextElementSibling)first.click()}});
+ input.addEventListener('keydown',event=>{if(event.key==='Escape')close();if(event.key==='ArrowDown'){event.preventDefault();draw();results.querySelector('button[data-id]')?.focus()}if(event.key==='Enter'&&!select.value){event.preventDefault();const first=results.querySelector('button[data-id]');if(!results.hidden&&first&&!first.nextElementSibling)first.click()}});
  results.addEventListener('pointerdown',event=>{
   if(event.pointerType==='mouse'&&event.button===0&&event.target.closest('button'))event.preventDefault();
  });

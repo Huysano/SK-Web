@@ -305,15 +305,13 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 .assetQueryExports button:disabled {opacity:.55}
 #assetQueryOrder:not([hidden]) {margin-bottom:.35rem}
 #assetQueryAddOrder {width:auto;max-width:100%;min-height:2rem;padding:.22rem .5rem;font-size:.88rem;font-weight:400}
-.assetSortEntry {display:inline-flex;align-items:center;border:1px solid #aac1cf;border-radius:.4rem;background:#edf4f8}
-.assetSortEntry button,#assetQueryList th button {background:transparent;border:0;color:#173d59;font:inherit;cursor:pointer}
-.assetSortEntry button {padding:.25rem .4rem;min-height:2rem;font-size:.88rem}
+#assetQueryList th button {background:transparent;border:0;color:#173d59;font:inherit;cursor:pointer}
 #assetQueryList {max-width:100%;overscroll-behavior-x:contain}
 #assetQueryList table {border-spacing:0}
 #assetQueryList :is(th,td) {min-width:0;padding:0;text-align:left}
 #assetQueryList th button {display:block;width:100%;padding:0;min-height:0;overflow-wrap:anywhere;text-align:left;text-transform:none;letter-spacing:normal}
 #assetQueryList th button span {color:#466c83}
-.assetSortEntry button:hover,#assetQueryList th button:hover {background:#d7e7ef}
+#assetQueryList th button:hover {background:#d7e7ef}
 
 #assetForm label:has(> :required:enabled:not([readonly]))>span:first-child::after,
 #assetForm .assetModelField:has(input:required:enabled)>legend::after {
@@ -572,7 +570,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 .assetPickerGrid .assetListHeader {
   position:sticky;top:0;z-index:1;background:#e3eff7;color:#173d59;font-size:.76rem;font-weight:650
 }
-.assetPickerGrid .assetListHeader>span {padding:.42rem .55rem}
+.assetPickerGrid .assetListHeader>span {padding:.2rem .55rem}
 .assetPickerGrid .assetListFields {display:contents}
 .assetPickerGrid .assetListField {padding:.2rem .55rem}
 .assetPickerGrid .assetListField:nth-child(2){color:#15547a}

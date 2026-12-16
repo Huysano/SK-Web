@@ -146,22 +146,35 @@ function listFields(asset,query){
  }).join('');
  return '<span class="assetListFields">'+cells+'</span>';
 }
-function renderPickerRows(box,status,rows,value,selectedClass,selection){
+const pickerSorts=new WeakMap();
+function renderPickerRows(box,status,rows,value,selectedClass,selection,redraw){
  const query=window.SKAssetSearch.query(value,{ignoreClassNumber:true}),filter=norm(selectedClass);
- const hits=matchingEntries(filter?rows.filter(asset=>norm(group(asset))===filter):rows,query);
- const heading=hits.length?'<div class="assetListHeader" aria-hidden="true">'+Object.values(assetColumns).map(name=>name==='#'?'<span class="assetClassNumber" title="Número de clase">#</span>':'<span>'+name+'</span>').join('')+'</div>':'';
+ let sort=pickerSorts.get(box);
+ if(!sort){
+  sort=window.SKAssetSort.create(Object.entries(assetColumns));
+  pickerSorts.set(box,sort);
+ }
+ const matches=matchingEntries(filter?rows.filter(asset=>norm(group(asset))===filter):rows,query);
+ const hits=sort.order(matches,({asset})=>({...pickerValues(asset),arrival:window.SKDateCalendar?.isoDate?.(asset.fechaIngreso)??asset.fechaIngreso}),({asset})=>!isSK(asset));
+ const heading=hits.length?'<div class="assetListHeader">'+Object.keys(assetColumns).map(key=>
+  '<span'+(key==='number'?' class="assetClassNumber"':'')+'>'+sort.heading(key)+'</span>'
+ ).join('')+'</div>':'';
  const body=hits.map(({asset})=>{
   const retired=window.SKAssetHistory?.isRetired?.(asset),lost=!retired&&window.SKAssetHistory?.isLost?.(asset);
   const pressed=selection===undefined?'':` aria-pressed="${asset.id===selection}"`;
   return `<button type="button" class="assetRow${retired?' assetRowRetired':lost?' assetRowLost':''}" data-id="${window.SKAssetSearch.escape(asset.id)}"${pressed}>${listFields(asset,query)}</button>`;
  }).join('');
- box.innerHTML=hits.length?'<div class="assetPickerGrid" style="--picker-cols:'+Object.keys(assetColumns).length+'">'+heading+body+'</div>':'';
+ box.innerHTML=hits.length?sort.bar()+'<div class="assetPickerGrid" style="--picker-cols:'+Object.keys(assetColumns).length+'">'+heading+body+'</div>':'';
+ if(hits.length&&redraw)sort.bind(box,()=>{
+  const left=box.scrollLeft;
+  redraw();box.scrollLeft=left;box.scrollTop=0;
+ });
  if(status)status.textContent=hits.length===0?'No hay activos que coincidan.':hits.length===1?'1 activo encontrado.':hits.length+' activos encontrados.';
  return hits;
 }
 function drawList(){
  const box=document.querySelector('#assetAdminList');if(!box)return;
- const hits=renderPickerRows(box,document.querySelector('#assetMatchCount'),rowsForPicker,document.querySelector('#assetSearch')?.value,classFilter()?.value,selectedId);
+ const hits=renderPickerRows(box,document.querySelector('#assetMatchCount'),rowsForPicker,document.querySelector('#assetSearch')?.value,classFilter()?.value,selectedId,drawList);
  if(selectedId&&!hits.some(({asset})=>asset.id===selectedId))selectedId='';
  const open=document.querySelector('#assetPickerOpen');if(open)open.hidden=!selectedId;
 }
@@ -220,7 +233,7 @@ function setupPicker(){
  });
  input.addEventListener('input',()=>{box.scrollTop=0;drawList()});
  input.addEventListener('keydown',event=>{
-  const first=box.querySelector('button');
+  const first=box.querySelector('button[data-id]');
   if(event.key==='ArrowDown'&&first){event.preventDefault();first.focus()}
   if(event.key==='Enter'&&first&&!first.nextElementSibling){event.preventDefault();first.click()}
  });

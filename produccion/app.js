@@ -136,6 +136,12 @@ function setupPicker(input,container,open,close){
  };
  input.closest('.productionField').onfocusout=event=>{
   if(!event.relatedTarget&&event.target.closest('a.inventoryReferenceLink'))return;
+  if(!event.relatedTarget&&event.target.closest('button[data-sort-key]')){
+   // Al reconstruir la cabecera hay un instante sin foco antes de restaurarlo.
+   const field=event.currentTarget;
+   queueMicrotask(()=>{if(!field.contains(document.activeElement))close()});
+   return;
+  }
   if(!event.currentTarget.contains(event.relatedTarget))close();
  };
  container.onpointerdown=event=>{
@@ -144,6 +150,7 @@ function setupPicker(input,container,open,close){
 }
 function closeMachine(){
  machineOptions.hidden=true;
+ machinePicker.querySelector('.assetSortBar')?.remove();
  byId('machineSearchEmpty').hidden=true;
  machineSearch.value=selectedMachineLabel;
 }
@@ -537,6 +544,7 @@ function pickerValue(value){
  return /^(?:[.·…—–-]+|no aplica|no registra|desconocid[oa])$/i.test(text)?'':text;
 }
 const machineNumberOrder=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
+const machineOrder=window.SKAssetSort.create();
 function machineCells(row){
  const identity=window.SKAssetFields.canonical(row),rules=window.SKAssetRules;
  const family=/^(YT|Columnas?)[.\s-]*(\d+)?$/i.exec(pickerValue(row.clase));
@@ -587,7 +595,9 @@ function filterMachines(){
    machineNumberOrder.compare(left.number,right.number)||machineNumberOrder.compare(right.model,left.model)||
    machineNumberOrder.compare(left.serial,right.serial)||machineNumberOrder.compare(left.mark,right.mark);
  });
- const buttons=hits.map(({asset,values,external,detail})=>{
+ machineOrder.columns(columns);
+ const ordered=machineOrder.order(hits,row=>row.values,row=>row.external);
+ const buttons=ordered.map(({asset,values,external,detail})=>{
   const button=document.createElement('button');
   button.type='button';
   button.className='ytSheetRow'+(consumptionRetirement(asset)?' retiredAsset':'');
@@ -612,11 +622,15 @@ function filterMachines(){
  if(buttons.length){
   const header=document.createElement('div');
   header.className='ytSheetRow ytSheetHead';
-  header.innerHTML=columns.map(([key,title])=>key==='number'
-   ?'<span title="Número de clase" aria-label="Número de clase">#</span>':'<span>'+title+'</span>').join('');
+  header.innerHTML=columns.map(([key])=>'<span>'+machineOrder.heading(key)+'</span>').join('');
   buttons.unshift(header);
  }
  machineOptions.replaceChildren(...buttons);
+ machinePicker.querySelector('.assetSortBar')?.remove();
+ if(buttons.length&&!machineOptions.hidden){
+  machineOptions.insertAdjacentHTML('beforebegin',machineOrder.bar());
+  machineOrder.bind(machinePicker,filterMachines);
+ }
  if(!machines.length)machineOptions.textContent='No hay equipos disponibles para este tipo.';
  byId('machineSearchEmpty').hidden=machineOptions.hidden||!machines.length||hits.length>0;
 }

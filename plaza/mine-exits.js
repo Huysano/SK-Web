@@ -58,11 +58,11 @@
     function draw() {
       const query = api.assetQueryMatcher(fields.assetSearch.value), data = api.getData();
       const hits = api.assetPickerRows((data.assets || []).filter(eligible), query);
-      results.innerHTML = api.assetPickerHTML(hits,query,asset => {
+      api.renderAssetPicker(results,hits,query,draw,asset => {
         const ok = available(asset),retired=window.SKAssetHistory.isRetired(asset);
         const message = retired&&!ok ? 'Dado de baja · Ver motivo' : ok ? (window.SKAssetHistory.damaged(asset) ? 'Disponible para salida · ' + asset.estado : 'Disponible para entrega') : window.SKAssetHistory.isLost(asset) ? 'Extravío · Salida bloqueada' : 'Salida bloqueada · Ver motivo';
         return {attributes:'data-asset="' + api.esc(asset.id) + '"' + (ok ? '' : ' aria-haspopup="dialog"'),message};
-      }) || '<p>Sin coincidencias.</p>';
+      },'Sin coincidencias.');
       results.hidden = false;
     }
     function clearAsset() {
@@ -161,7 +161,7 @@
     fields.assetSearch.addEventListener('input', () => {selectedId = ''; status.textContent = ''; submit.disabled = true; draw();});
     fields.assetSearch.addEventListener('keydown', event => {
       if (event.key === 'Escape') results.hidden = true;
-      if (event.key === 'Enter' && !results.hidden) {event.preventDefault(); results.querySelector('button:not(:disabled)')?.focus();}
+      if (event.key === 'Enter' && !results.hidden) {event.preventDefault(); results.querySelector('button[data-asset]:not(:disabled)')?.focus();}
     });
     results.addEventListener('click', event => {
       const button = event.target.closest('[data-asset]');
