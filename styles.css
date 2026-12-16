@@ -190,6 +190,40 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 :is(#adminRegisterMenu,#adminQueryMenu) .adminHomeMenuGrid button:hover{background:#cfdfeb!important}
 :is(#adminRegisterMenu,#adminQueryMenu) .adminHomeMenuGrid button:focus-visible{outline:2px solid #245d7c;outline-offset:2px}
 
+#adminRegisterMenu .adminHomeMenuGrid button{
+  border-color:#a9bfcc!important;
+  background:linear-gradient(180deg,#f6fafc,#e4eef4)!important;
+  box-shadow:inset 0 1px #fff,0 2px 3px #102f4514!important;
+}
+#adminRegisterMenu .adminHomeMenuGrid button:hover{background:#d8e8f1!important;border-color:#789cab!important}
+#adminRegisterMenu .adminHomeMenuGrid :is([data-open="inventoryItems"],[data-open="warehouseInventory"]){
+  justify-content:flex-start!important;text-align:left!important;gap:10px;padding:3px 10px;
+  font-weight:650!important;
+}
+#adminRegisterMenu .adminHomeMenuGrid [data-open="inventoryItems"]{
+  border-color:#799caf!important;background:#e3eff5!important;
+}
+#adminRegisterMenu .adminHomeMenuGrid [data-open="inventoryItems"]:hover{background:#d2e5ef!important}
+#adminRegisterMenu .adminHomeMenuGrid [data-open="warehouseInventory"]{
+  color:#fff!important;border-color:#183f56!important;background:linear-gradient(110deg,#12354b,#255771)!important;
+  box-shadow:inset 3px 0 #eab535,0 2px 5px #102f4533!important;
+}
+#adminRegisterMenu .adminHomeMenuGrid [data-open="warehouseInventory"]:hover{background:#19465e!important}
+.registerWarehouseIcon{
+  display:block;flex:none;width:40px;height:40px;padding:2px;object-fit:contain;
+  background:#f8fbfc;border:1px solid #d0dde5;border-radius:8px;
+}
+.registerCriteriaIcon{
+  flex:none;display:grid;align-content:center;gap:4px;width:34px;height:34px;padding:6px;
+  border:1px solid #bfd1dc;border-radius:7px;background:#f8fbfc;color:#365e76;
+}
+.registerCriteriaIcon i{position:relative;display:block;height:2px;background:currentColor;border-radius:2px}
+.registerCriteriaIcon i::after{
+  content:"";position:absolute;top:-2px;left:3px;width:6px;height:6px;
+  border:1.5px solid currentColor;border-radius:50%;background:#f8fbfc;box-sizing:border-box;
+}
+.registerCriteriaIcon i:nth-child(2)::after{left:auto;right:2px;background:#ebbb4b}
+
 .entryDialog {
  width:min(35rem,calc(100% - 2rem));
  max-width:none;
