@@ -250,7 +250,7 @@ function selectedAssetLabel(asset){
  const text=value=>/^no aplica$/i.test(String(value??'').trim())?'':String(value??'').trim();
  const number=text(asset.numeroMarcaActual)||text(values.markNumber);
  const mark=text(values.mark);
- const marking=number?'N.º de marca: '+number+(mark&&mark!==number?' ('+mark+')':''):mark&&'Marca: '+mark;
+ const marking=(mark||number)&&'Marca: '+(mark||number)+(mark&&number&&mark!==number?' ('+number+')':'');
  return [values.label,values.model,marking,values.serial&&'Serial: '+values.serial,
   text(values.manufacturer),text(values.mine)].filter(Boolean).join(' · ');
 }

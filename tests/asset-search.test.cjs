@@ -218,10 +218,13 @@ test('Activo seleccionado en Novedades identifica la marca física y el serial s
  const src=read('novelty-form.js');
  const label=vm.runInNewContext(src.slice(src.indexOf('function selectedAssetLabel('),src.indexOf('function installAssetPicker('))+'selectedAssetLabel',{window:{SKAssetOwnership:ownership}});
  const yt=Object.freeze({clase:'YT',modelo:'29',numeroClase:'60',marcaActual:'LVIII',numeroMarcaActual:'58',serial:'25105340',mina:'Sandra K'});
- assert.equal(label(yt),'YT · 29 · N.º de marca: 58 (LVIII) · Serial: 25105340 · Sandra K');
- assert.equal(label({...yt,numeroMarcaActual:'',marcaAnterior:'058',serial:'000719'}),'YT · 29 · N.º de marca: 058 (LVIII) · Serial: 000719 · Sandra K');
+ assert.equal(label(yt),'YT · 29 · Marca: LVIII (58) · Serial: 25105340 · Sandra K');
+ assert.equal(label({...yt,numeroMarcaActual:'',marcaAnterior:'058',serial:'000719'}),'YT · 29 · Marca: LVIII (058) · Serial: 000719 · Sandra K');
+ assert.equal(label({...yt,numeroMarcaActual:''}),'YT · 29 · Marca: LVIII · Serial: 25105340 · Sandra K');
+ assert.equal(label({...yt,marcaActual:''}),'YT · 29 · Marca: 58 · Serial: 25105340 · Sandra K');
+ assert.equal(label({...yt,marcaActual:'58'}),'YT · 29 · Marca: 58 · Serial: 25105340 · Sandra K');
  assert.equal(label({clase:'YT',numeroClase:'60',serial:'SN-12'}),'YT · Serial: SN-12');
- assert.equal(label({clase:'Columna',numeroClase:'47',numeroMarcaActual:'6CH',marcaActual:'VI',serial:'LEGACY',largo:'6'}),'Columna · 6 ft · N.º de marca: 6CH (VI)');
+ assert.equal(label({clase:'Columna',numeroClase:'47',numeroMarcaActual:'6CH',marcaActual:'VI',serial:'LEGACY',largo:'6'}),'Columna · 6 ft · Marca: VI (6CH)');
  assert.equal(label({clase:'Taladro',numeroClase:'77',nuevaMarca:'ABC',serial:'00123'}),'Taladro · Marca: ABC · Serial: 00123');
 });
 
