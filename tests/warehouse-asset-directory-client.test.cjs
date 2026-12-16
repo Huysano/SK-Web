@@ -88,7 +88,7 @@ test('consulta y selector usan mina y ubicación del directorio sin habilitar ni
  const before=structuredClone(data);
  const directory=c.assetDirectoryRows(data,'');
  assert.deepEqual(Array.from(directory.rows,entry=>entry[6]),['Sandra K','El Silencio','Providencia']);
- assert.deepEqual(Array.from(vm.runInContext('directoryHeaders.slice(6)',c)),['MINA PROPIETARIA','ASIGNADA A','UBICACIÓN','ESTADO','RESPONSABLE']);
+ assert.deepEqual(Array.from(vm.runInContext('directoryHeaders.slice(6)',c)),['MINA PROPIETARIA','ASIGNADA A','UBICACIÓN','ESTADO','RESPONSABLE','OBSERVACIONES']);
  assert.equal(directory.rows[0][7],'Sin área registrada');
  assert.deepEqual(Array.from(directory.rows[1].slice(0,8)),['1','Taladro','B6','Acero','M1','PH-100','El Silencio','Selectivos']);
  assert.equal(directory.rows[1][8],'Sandra K · Obras Civiles · Socavón, Nivel 4, Corte 374');
@@ -102,6 +102,23 @@ test('consulta y selector usan mina y ubicación del directorio sin habilitar ni
  assert.match(options[0][1],/Sandra K · Socavón, Nivel 4 · Operativo\/a · Laura$/);
  assert.match(options[1][1],/El Silencio · Asignada a Selectivos · Sandra K · Obras Civiles · Socavón, Nivel 4, Corte 374/);
  assert.deepEqual(data,before);
+});
+test('Observaciones conserva ficha y novedad en consultas y selectores, con filtro y orden propios',()=>{
+ const data={assetDirectory:[
+  {...current,id:'z',ubicacion:'Socavón',nivel:4,corteLugar:'370',observaciones:'Zona norte',observacionesNovedad:'Revisión de motor'},
+  {...current,id:'a',observaciones:'Ajustar correa',observacionesNovedad:'Ajustar correa'},
+  {...current,id:'n'},
+ ]};
+ const filtered=c.assetDirectoryRows(data,'norte revision corte 370'),notes='Zona norte (ficha) · Revisión de motor (novedad)';
+ assert.equal(filtered.rows.length,1);assert.equal(filtered.rows[0].at(-1),notes);
+ assert.equal(filtered.rows[0][8],'Socavón, Nivel 4, Corte 370');
+ const [option]=c.warehouseAssetOptions([{id:'z',clase:current.clase}],data);
+ assert.ok(option[1].endsWith(notes));
+ const directory=c.assetDirectoryRows(data,''),order=vm.runInContext('window.SKAssetSort.create(directoryColumns)',c);
+ order.change('observations');
+ assert.deepEqual(Array.from(c.orderedDirectoryRows(directory,order),row=>row.at(-1)),['Ajustar correa',notes,'']);
+ order.change('observations');
+ assert.deepEqual(Array.from(c.orderedDirectoryRows(directory,order),row=>row.at(-1)),[notes,'Ajustar correa','']);
 });
 test('la ventana de registro solo consulta las opciones vigentes de la operación y el rol',()=>{
  const retired={...current,id:'retired',estado:'Dado de baja'};

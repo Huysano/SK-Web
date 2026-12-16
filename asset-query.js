@@ -21,7 +21,7 @@
  }
  // Anchos de Excel (caracteres) y del PDF horizontal (puntos).
  const widths={label:[22,55],model:[18,49],manufacturer:[20,66],mark:[12,44],markNumber:[13,35],number:[8,26],
-  serial:[19,58],mine:[20,53],initial:[18,50],location:[38,85],state:[22,64],responsible:[32,82],arrival:[17,65],acta:[45,42],
+  serial:[19,58],mine:[20,53],initial:[18,50],location:[38,85],state:[22,64],responsible:[32,82],observations:[54,110],arrival:[17,65],acta:[45,42],
   noveltyStamp:[25,65],noveltyTitle:[38,86]};
  const noveltyColumns=[
   {key:'noveltyStamp',title:'Fecha y hora',fullTitle:'Fecha y hora de última novedad'},
@@ -114,7 +114,7 @@
       <div id="assetQueryClasses" hidden></div>
      </div>
      <div class="assetQuerySearchActions">
-      <label for="assetQuerySearch">Activo<input id="assetQuerySearch" type="search" autocomplete="off" aria-controls="assetQueryList" aria-describedby="assetQueryCount" placeholder="Clase, modelo, fabricante, marca, serial, ubicación o responsable…"></label>
+      <label for="assetQuerySearch">Activo<input id="assetQuerySearch" type="search" autocomplete="off" aria-controls="assetQueryList" aria-describedby="assetQueryCount" placeholder="Clase, modelo, fabricante, marca, serial, ubicación, responsable u observaciones…"></label>
       <div class="assetQueryExports"><button type="button" id="assetQueryExcel" disabled>Descargar Excel</button><button type="button" id="assetQueryPdf" disabled>Descargar PDF</button></div>
      </div>
      <div class="assetPickerMeta"><small id="assetQueryCount" role="status"></small>
@@ -126,7 +126,7 @@
      <select id="assetQueryAddOrder" aria-label="Agregar criterio de orden"></select>
      <div id="assetQueryPriorities" role="group" aria-label="Prioridad de los criterios"></div>
     </div>
-    <div id="assetQueryList" class="assetPickerRows" role="region" aria-label="Activos encontrados" tabindex="0">
+    <div id="assetQueryList" class="assetPickerRows" role="region" aria-label="Listado de activos" tabindex="0">
      <table><thead></thead><tbody></tbody></table>
     </div>
    </div><div id="assetQueryDetail" hidden></div>`;
@@ -232,7 +232,7 @@
    const url=cells[linkColumn];
    if(url){links[index]={[linkColumn]:url};cells[linkColumn]='Ver acta'}
   });
-  window.SKDownloadTablePdf({title:'Consultar activos fijos',rangeTitle:visible.length===1?'1 activo encontrado':visible.length+' activos encontrados',
+  window.SKDownloadTablePdf({title:'Consultar activos fijos',rangeTitle:window.SKAssetRules.assetCount(visible.length),
    headers,widths:shownColumns.map(col=>widths[col.key][1]),values,links},filename+'.pdf');
  }
 
@@ -266,7 +266,7 @@
     field('Fecha de ingreso',date(a.fechaIngreso)||'Sin registro')
    ].join(''))}
    ${group('Última novedad / estado actual',[
-    field('Ubicación',window.SKAssetRules.custody(a).location,true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
+    field('Ubicación',window.SKAssetRules.custody(a,projection.events).location,true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
     field('Fecha de novedad',date(latest?.date)),field('Hora de novedad',latest?.time),
     field('Descripción de la novedad',latest?.title,true),
     field('Responsable',a.nombreResponsable),field('Documento responsable',a.documentoResponsable),
@@ -276,7 +276,7 @@
     field('Funcionario asignado',assigned.name||(a.asignadaId?'Colaborador no encontrado':'Sin asignar')),
     field('Documento',assigned.document),field('Área del funcionario',assigned.area),field('Cargo',assigned.cargo)
    ].join(''))}
-   ${group('Información adicional',field('Número de clase (#)',canonical.numeroClase||a.orden)+field('Observaciones',a.observaciones,true))}
+   ${group('Información adicional',field('Número de clase (#)',canonical.numeroClase||a.orden)+field('Observaciones',window.SKAssetRules.observations(a,projection.events),true))}
    ${a.hasAccessories!=null||(Array.isArray(a.accessories)&&a.accessories.length)?group('Accesorios',field('¿Trae accesorios?',a.hasAccessories===false?'No':a.hasAccessories===true||a.accessories?.length?'Sí':'Sin especificar')+((Array.isArray(a.accessories)?a.accessories:[]).map((row,index)=>field('Accesorio '+(index+1),typeof row==='string'?row:row.description,true)).join(''))):''}
    <section class="assetHistory" id="assetQueryHistory" aria-label="Historial del activo"></section>
    ${identity.equipment?'<details id="assetProductionMovements"><summary>Movimientos y repuestos de Producción</summary><div></div></details>':''}
@@ -340,7 +340,7 @@
     const asset=projection.asset;
     const origin = clean(asset.minaOrigen);
     const {clase,label}=classModel(asset);
-    const values=window.SKAssetOwnership.pickerValues(asset);
+    const values=window.SKAssetOwnership.pickerValues(asset,projection.events);
     if(window.SKAssetHistory.isRetired(asset)&&!window.SKAssetHistory.isRetiredState(asset.estado))values.state='Dado de baja';
     const latest=window.SKAssetHistoryUI.latestNovelty(projection);
     projection.noveltySummary=latest;
@@ -445,11 +445,11 @@
     const away=col.key==='location'&&window.SKAssetOwnership.isAwayFromOrigin(projection?.asset||asset);
     const valueClass=col.key==='mine'&&external?'assetListValue assetExternalMine':
      col.key==='state'?'assetListValue assetStateValue':away?'assetListValue assetLocationAway':'assetListValue';
-    return '<td class="assetListField'+(col.key==='number'?' assetClassNumber':'')+'"><span class="assetListCaption">'+col.title+'</span><span class="'+valueClass+'"'+(away?' title="Ubicado en otra mina"':'')+'>'+value+'</span>'+(col.key==='label'&&detail?'<small>'+highlight(detail)+'</small>':'')+'</td>';
+    return '<td class="assetListField'+(col.key==='number'?' assetClassNumber':col.key==='observations'?' assetNotes':'')+'"><span class="assetListCaption">'+col.title+'</span><span class="'+valueClass+'"'+(away?' title="Ubicado en otra mina"':'')+'>'+value+'</span>'+(col.key==='label'&&detail?'<small>'+highlight(detail)+'</small>':'')+'</td>';
    });
    return '<tr class="assetListFields assetRow'+(retired?' assetRowRetired':lost?' assetRowLost':'')+(selected?' assetRowSelected':'')+'" data-query-asset-id="'+esc(asset.id)+'">'+cells.join('')+'</tr>';
   }).join('');
-  find('assetQueryCount').textContent=visible.length===1?'1 activo encontrado':visible.length+' activos encontrados';
+  find('assetQueryCount').textContent=window.SKAssetRules.assetCount(visible.length);
   find('assetQueryAutoWidth').disabled=find('assetQueryExcel').disabled=find('assetQueryPdf').disabled=!visible.length;
   showSelection();
  }

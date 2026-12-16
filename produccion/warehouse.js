@@ -213,7 +213,7 @@
   return [asset?.estado,asset?.ubicacion].some(value=>/dad[oa](?:\/[oa])? de baja|retirad[oa]|desechad[oa]/.test(assetClass(value)));
  }
  const directoryColumns=Object.entries({number:'#',clase:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',
-  serial:'Serial',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable'});
+  serial:'Serial',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable',observations:'Observaciones'});
  const directoryHeaders=directoryColumns.map(([,title])=>title.toLocaleUpperCase('es'));
  const assetOrder=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
  function compareWarehouseAssets(a,b){
@@ -237,7 +237,7 @@
    const label=[number&&'# '+number,row.clase,row.modelo,row.fabricante||row.marcaComercial,
     row.marcaActual||row.marcaInterna||row.marcaAnterior,window.SKAssetRules.searchSerial(row.serial),
     custody.owner,custody.initial&&'Asignada a '+custody.initial,custody.location,
-    warehouseAssetRetired(row)?'Dado de baja':row.estado,row.nombreResponsable];
+    warehouseAssetRetired(row)?'Dado de baja':row.estado,row.nombreResponsable,window.SKAssetRules.observations(row)];
    return [row.id,label.filter(Boolean).join(' · ')];
   });
  }
@@ -540,7 +540,7 @@
   assetDirectoryIntro.hidden=view!=='assetDirectory';
   assetDirectoryFilter.hidden=view!=='assetDirectory';
   find('#warehouseTable').classList.toggle('warehouseAssetDirectory',view==='assetDirectory');
-  find('#warehouseSearch').placeholder=view==='assetDirectory'?'Nombre, serial, marca, ubicación o responsable…':'Buscar en la consulta';
+  find('#warehouseSearch').placeholder=view==='assetDirectory'?'Nombre, serial, marca, ubicación, responsable u observaciones…':'Buscar en la consulta';
   find('#warehousePending').hidden=returning;
   find('#warehouseReturnSearch').value='';find('#warehouseReturnPicker').hidden=!returning;
   find('#warehouseItemField').hidden=returning;find('[data-return-summary]').hidden=!returning;find('[data-cancel-return]').hidden=!returning;
@@ -651,7 +651,7 @@
    const cells=[warehouseClassNumber(asset),text(asset.clase)||'Sin clase registrada',text(asset.modelo),text(asset.fabricante||asset.marcaComercial),
     marks.map(mark=>mark.label+mark.value).join(' · ')||'Sin marca registrada',text(asset.serial)||'Sin serial registrado',
     text(custody.owner),text(custody.initial)||'Sin área registrada',text(custody.location)||'Sin ubicación registrada',
-    state,responsible||'Sin responsable registrado'];
+    state,responsible||'Sin responsable registrado',window.SKAssetRules.observations(asset)];
    const searchable=norm([...cells.slice(1),external?'externo externa externos externas transitorio':''].join(' '));
    if(!terms.every(term=>searchable.includes(term)))return [];
    assetsByRow.set(cells,asset);
@@ -716,8 +716,8 @@
   }));
   if(!rows.length||rows.length>visible.length){
    const td=body.insertRow().insertCell();td.colSpan=directoryHeaders.length;
-   if(rows.length)td.append('Mostrando '+visible.length+' de '+rows.length+' activos. ',button('MOSTRAR MÁS ACTIVOS',more));
-   else td.textContent=!directory.ready?'Sincroniza la bodega para consultar todos los activos fijos.':directory.total?'No hay activos fijos que coincidan con la consulta.':pick?'No hay activos disponibles para este movimiento.':'Aún no hay activos fijos registrados.';
+   if(rows.length)td.append(button('MOSTRAR MÁS ACTIVOS',more));
+   else td.textContent=!directory.ready?'Sincroniza la bodega para consultar todos los activos fijos.':directory.total?'Revisa la búsqueda o el filtro de estado.':pick?'No hay activos disponibles para este movimiento.':'Aún no hay activos fijos registrados.';
   }
  }
  function mountWarehouseAssetPicker(){
@@ -725,12 +725,12 @@
   if(typeof dialog.showModal!=='function')return {refresh(){},close(){}};
   dialog.id='warehouseAssetPicker';dialog.setAttribute('aria-labelledby','warehouseAssetTitle');
   dialog.innerHTML='<div><h3 id="warehouseAssetTitle">Seleccionar activo</h3><button type="button">Cancelar</button></div>'+
-   '<div><input type="search" autofocus autocomplete="off" aria-label="Buscar activo" placeholder="Clase, serial, marca, ubicación o responsable…"></div>'+
+   '<div><input type="search" autofocus autocomplete="off" aria-label="Buscar activo" placeholder="Clase, serial, marca, ubicación, responsable u observaciones…"></div>'+
    '<div class="tableWrap"><table class="warehouseAssetDirectory"><thead></thead><tbody></tbody></table></div>';
   panel.append(dialog);
   const input=dialog.querySelector('input'),table=dialog.querySelector('table'),state=assetDirectoryState.cloneNode(true);
-  const order=mountDirectoryOrder(table);
-  input.after(state);
+  const order=mountDirectoryOrder(table),count=el('small');
+  count.setAttribute('role','status');input.after(state,count);
   let limit;
   const close=()=>{if(dialog.open)dialog.close()};
   function pick(id){
@@ -742,6 +742,7 @@
   function draw(){
    const assetDirectory=eligibleAssetDetails(eligibleAssets(),snapshot.catalog);
    const directory=assetDirectoryRows({assetDirectory},input.value,state.value);
+   count.textContent=window.SKAssetRules.assetCount(directory.rows.length);
    renderAssetDirectory(table,directory,{limit,more:()=>{limit+=250;draw()},order,redraw:draw,pick});
   }
   function search(){limit=250;table.parentNode.scrollTop=0;draw();}
@@ -803,7 +804,7 @@
   const query=find('#warehouseFilters').hidden?'':norm(find('#warehouseSearch').value).trim();let headers,rows,display,truncated;
   if(view==='assetDirectory'){
    const directory=assetDirectoryRows(querySnapshot.catalog,query,assetDirectoryState.value);
-   assetDirectoryCount.textContent=directory.ready?(query||assetDirectoryState.value?directory.rows.length+' de '+directory.total+' activos coinciden con la consulta.':directory.total+' activos registrados.'):'Sincroniza la bodega para descargar la consulta de activos fijos.';
+   assetDirectoryCount.textContent=directory.ready?window.SKAssetRules.assetCount(directory.rows.length):'Sincroniza la bodega para descargar la consulta de activos fijos.';
    for(const button of find('#warehouseExports').querySelectorAll('button'))button.disabled=!directory.ready;
    renderAssetDirectory(find('#warehouseTable'),directory,{limit:assetDirectoryLimit,more:()=>{assetDirectoryLimit+=250;renderTable()},order:directoryOrder,redraw:renderTable});
    return;
@@ -1117,7 +1118,7 @@
  find('[data-pdf]').onclick=()=>{
   const target=window.open('','_blank');if(!target){tell('Permite la ventana de impresión para guardar el PDF.');return;}
   target.document.title=headingText;const style=target.document.createElement('style');style.textContent='@page{size:A4 landscape;margin:12mm}body{font:12px sans-serif}table{border-collapse:collapse;width:100%}th,td{border:1px solid #999;padding:6px}thead{display:table-header-group}';target.document.head.append(style);
-  if(view==='assetDirectory')style.textContent+='table{font-size:9px;table-layout:fixed}th,td{padding:3px;overflow-wrap:anywhere}th:first-child{width:4%}th:nth-child(9),th:nth-child(11){width:14%}';
+  if(view==='assetDirectory')style.textContent+='table{font-size:9px;table-layout:fixed}th,td{padding:3px;overflow-wrap:anywhere}th:first-child{width:4%}th:nth-child(9){width:14%}th:nth-child(11){width:12%}th:last-child{width:17%}td:last-child{white-space:pre-wrap}';
   const heading=target.document.createElement('h1');heading.textContent=(view==='assetDirectory'?'ACTIVOS FIJOS · ':view==='openingHistory'?'SALDOS DE APERTURA · ':'')+headingText;const table=target.document.createElement('table');
   exportRows.forEach((values,index)=>{const tr=(index?table.tBodies[0]||table.createTBody():table.createTHead()).insertRow();values.forEach((value,column)=>{
    const cell=index?tr.insertCell():target.document.createElement('th');

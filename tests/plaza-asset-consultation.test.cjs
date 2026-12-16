@@ -20,7 +20,7 @@ function harness(initial={},sessionUser={id:'operator',documento:'operator',role
  for(const file of ['asset-history.js','asset-search.js','asset-record-rules.js','asset-sort.js','spare-groups.js','plaza/asset-returns.js'])vm.runInContext(read(file),ctx);
  const source=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
  vm.runInContext(source+`\nrender=()=>{};downloadBlob=(blob,name)=>window.capture(blob,name);movementShift=()=>({shiftKeeperId:'keeper'});validateDeliveryRecipient=()=>true;
- window.audit={rows:assetConsultationRows,filtered:filteredAssetConsultation,days:assetRepairDays,excel:exportAssetConsultation,
+ window.audit={rows:assetConsultationRows,renderDirectory:renderAssetConsultation,filtered:filteredAssetConsultation,days:assetRepairDays,excel:exportAssetConsultation,
   order:assetOrder,pickerRows:assetPickerRows,pickerHTML:assetPickerHTML,matcher:assetQueryMatcher,cells:assetDirectoryCells,heading:assetDirectoryHeading,
   available:assetAvailableForDelivery,options:availableAssets,saveDelivery:saveDeliveryBatch,summary:loanReturnSummary,sync,reconcile:reconcilePlazaSnapshot,
   set:value=>{data=value;appReady=true;},get:()=>data,post:callback=>{post=callback},mode:value=>{deliveryMode=value},draft:rows=>{deliveryDraft=rows},
@@ -44,7 +44,7 @@ test('consulta y selectores comparten columnas, orden, ubicación y búsqueda si
  const rows=h.api.pickerRows(data.assets,query);
  assert.deepEqual(Array.from(rows,row=>row.original.id),['local','external']);
  assert.deepEqual(Array.from(h.api.rows(),row=>row.original.id),['local','external']);
- const columns=['#','Clase','Modelo','Fabricante','Marca','N.º de marca','Serial','Mina propietaria','Asignada a','Ubicación','Estado','Responsable'];
+ const columns=['#','Clase','Modelo','Fabricante','Marca','N.º de marca','Serial','Mina propietaria','Asignada a','Ubicación','Estado','Responsable','Observaciones'];
  const order=h.api.order(h.node('#incomeAssetResults'));
  for(const tag of ['span','th']){
   const heading=h.api.heading(tag,order);
@@ -72,6 +72,63 @@ test('consulta y selectores comparten columnas, orden, ubicación y búsqueda si
  assert.equal((xml.match(/>UBICACIÓN</g)||[]).length,1);
  assert.match(xml,/>Socavón, Nivel 4, Corte 374</);
  assert.deepEqual(data,before);
+});
+
+test('Observaciones cierra la consulta, el selector y el Excel, con búsqueda por ficha o novedad y ubicación completa',async()=>{
+ const data=seed();
+ data.assets=[asset('one',{observaciones:'Zona <A> & B',observacionesNovedad:'Revisar guía',minaActual:'Sandra K',
+   areaActual:'Selectivos',ubicacion:'Socavón',nivel:'4',corteLugar:'370'}),
+  asset('two',{observaciones:'Ajuste',observacionesNovedad:'Ajuste'}),asset('three')];
+ const before=clone(data),h=harness(data),section=h.node('#assetQuery');
+ section.querySelector=selector=>h.node('#assetQuery '+selector);
+ section.querySelectorAll=()=>[];
+ h.api.renderDirectory();
+ assert.equal(h.node('#plazaAssetCount').textContent,'3 activos');
+ h.api.order(section).change('observations');
+ const rows=h.api.filtered().rows;
+ assert.deepEqual(Array.from(rows,row=>row.original.id),['two','one','three']);
+ assert.equal(rows[0].values.observations,'Ajuste');
+ assert.equal(rows[1].values.location,'Sandra K · Selectivos · Socavón, Nivel 4, Corte 370');
+ for(const text of ['zona','guia 370']){
+  h.node('#plazaAssetSearch').value=text;
+  h.api.renderDirectory();
+  assert.equal(h.node('#plazaAssetCount').textContent,'1 activo');
+  const query=h.api.matcher(text),picker=h.api.pickerRows(data.assets,query);
+  assert.deepEqual(Array.from(picker,row=>row.original.id),['one']);
+  for(const markup of [h.node('#assetQuery tbody').innerHTML,h.api.cells(picker[0],query,'picker')]){
+   assert.match(markup,/class="plazaAssetObservations"/);
+   assert.match(markup,/&#60;A&#62; &#38; B/);
+   assert.match(markup,/Revisar/);
+   assert.match(markup,/<mark>/);
+   assert.doesNotMatch(markup,/<A>/);
+  }
+ }
+ h.api.excel();
+ const xml=await h.downloads[0].blob.text();
+ assert.match(xml,/>OBSERVACIONES<\/Data><\/Cell><\/Row>/);
+ assert.match(xml,/Zona &lt;A&gt; &amp; B/);assert.match(xml,/Revisar guía/);
+ assert.match(xml,/Sandra K · Selectivos · Socavón, Nivel 4, Corte 370/);
+ assert.doesNotMatch(xml,/Ajuste/);
+ h.node('#plazaAssetSearch').value='sin coincidencia';h.api.renderDirectory();
+ assert.equal(h.node('#plazaAssetCount').textContent,'0 activos');
+ assert.deepEqual(data,before);
+});
+
+test('Observaciones usa la última novedad válida y omite observaciones antiguas, revertidas y rechazadas',()=>{
+ const data=seed();
+ data.assets=[asset('one',{observaciones:'Ficha de equipo',ubicacion:'Socavón',minaActual:'Sandra K',areaActual:'DESMIN'})];
+ data.novelties=[
+  {id:'old',assetId:'one',createdAt:incident,observaciones:'Obsoleta'},
+  {id:'latest',assetId:'one',createdAt:receivedAt,descripcion:'Revista física',ubicacion:'Socavón',nivel:4,corteLugar:'380w',observaciones:'Pendiente de revisión'},
+  {id:'reversed',assetId:'one',createdAt:'2026-12-14T16:00:00Z',observaciones:'Revertida',reversed:true},
+  {id:'rejected',assetId:'one',createdAt:'2026-12-14T17:00:00Z',observaciones:'Rechazada',syncRejected:true}
+ ];
+ const h=harness(data),[row]=h.api.rows();
+ assert.equal(row.values.location,'Sandra K · DESMIN · Socavón, Nivel 4, Corte 380w');
+ assert.match(row.values.observations,/Ficha de equipo/);
+ assert.match(row.values.observations,/Pendiente de revisión/);
+ assert.doesNotMatch(row.values.observations,/Obsoleta|Revertida|Rechazada/);
+ assert.equal(h.api.pickerRows(data.assets,h.api.matcher('revision')).length,1);
 });
 
 test('el orden de Plaza admite varias prioridades y se conserva al filtrar y exportar sin alterar los otros selectores',async()=>{

@@ -2613,9 +2613,10 @@ function productionSync_(q){
   });
   const spareIds=new Set(criteria.filter(x=>x.isYtSpare).map(x=>x.id));
   const deliveries=(central.blendingDeliveries||[]).filter(row=>!row.deleted&&cargoNorm_(row.destination)==='produccion'&&spareIds.has(row.itemId)).map(row=>({id:row.id,itemId:row.itemId,itemName:row.itemName,quantity:row.quantity,createdAt:row.createdAt,reversed:row.reversed===true||row.reversado===true}));
+  const report=assetReportLookup_(central);
   // Emitir recibos después de guardar.
   const acknowledgements=protocol?pending.map(row=>({id:row?.id||'',status:rejected.has(row?.id||'')?'rejected':priorIds.has(row.id)?'already-applied':'accepted',...(rejected.has(row?.id||'')?{error:rejected.get(row?.id||'')}:{})})):undefined;
-  return json_({ok:true,...(data.historyState?{historyState:data.historyState,stockSnapshot:historyStockSnapshot_({...data,incomes:Array.from(incomes.values()),consumptions},central)}:{}),capabilities:{operationalHistoryV1:typeof historyQuery_==='function'},incomeChangesV1:true,incomeChangeReceipts,incomeHistory:(data.incomeHistory||[]).filter(row=>Date.now()-Date.parse(row.at)<=30*86400000||incomeChanges.some(op=>op.id===row.id)),...(protocol?{syncProtocol:'production-receipts-v1',acknowledgements}:{}),sessionPrincipal:user.principal===true,productionRole:productionRole_(user.role),productionRoles:productionRoles_(user),warehouseV1:true,personal:personal.map(row=>({id:row.id,nombre:row.nombre,documento:row.documento})),assets:assets.map(row=>({id:row.id,clase:row.clase,modelo:row.modelo,numeroClase:row.numeroClase,numeroYT:row.numeroYT,orden:row.orden,minaOrigen:row.minaOrigen,...warehouseCustodyFields_(row),nuevaMarca:row.nuevaMarca,marcaActual:row.marcaActual,marcaInterna:row.marcaInterna,numeroMarcaActual:row.numeroMarcaActual,marcaAnterior:row.marcaAnterior,marcaNumero:row.marcaNumero,mina:row.mina,serial:row.serial,estado:row.estado,ubicacion:row.ubicacion})),parts:parts,inventoryCriteria:criteria.filter(row=>row.isYtSpare),deliveries:deliveries,inventoryResult,stockAdjustment:true,stockAdjustmentLocalV1:true,
+  return json_({ok:true,...(data.historyState?{historyState:data.historyState,stockSnapshot:historyStockSnapshot_({...data,incomes:Array.from(incomes.values()),consumptions},central)}:{}),capabilities:{operationalHistoryV1:typeof historyQuery_==='function'},incomeChangesV1:true,incomeChangeReceipts,incomeHistory:(data.incomeHistory||[]).filter(row=>Date.now()-Date.parse(row.at)<=30*86400000||incomeChanges.some(op=>op.id===row.id)),...(protocol?{syncProtocol:'production-receipts-v1',acknowledgements}:{}),sessionPrincipal:user.principal===true,productionRole:productionRole_(user.role),productionRoles:productionRoles_(user),warehouseV1:true,personal:personal.map(row=>({id:row.id,nombre:row.nombre,documento:row.documento})),assets:assets.map(row=>({id:row.id,clase:row.clase,modelo:row.modelo,numeroClase:row.numeroClase,numeroYT:row.numeroYT,orden:row.orden,minaOrigen:row.minaOrigen,...warehouseCustodyFields_(row,report),nuevaMarca:row.nuevaMarca,marcaActual:row.marcaActual,marcaInterna:row.marcaInterna,numeroMarcaActual:row.numeroMarcaActual,marcaAnterior:row.marcaAnterior,marcaNumero:row.marcaNumero,mina:row.mina,serial:row.serial,estado:row.estado})),parts:parts,inventoryCriteria:criteria.filter(row=>row.isYtSpare),deliveries:deliveries,inventoryResult,stockAdjustment:true,stockAdjustmentLocalV1:true,
    openingDateV1:true,inventoryCounts:counts.filter(row=>row.status!=='closed'&&(row.owner===user.document||user.role==='admin'&&row.status==='submitted')),
    inventoryClosures:typeof historyClosedCuts_==='function'?historyClosedCuts_(data):[...counts.filter(row=>row.status==='closed').map(({id,origin,date,closedAt})=>({id,origin,date,closedAt})),...(data.warehouseInventories||[]).flatMap(row=>row.referenceCuts||[])],
    inventoryLatest:Array.from(latest.values()),incomes:visibleIncomes,consumptions:consumptions,ack:pending.filter(row=>!rejected.has(row?.id||'')).map(row=>row.id),superseded:pending.filter(row=>row.correctionId&&incomes.get(row.id)?.correctionId!==row.correctionId&&(incomes.get(row.id)?.appliedCorrections||[]).includes(row.correctionId)).map(row=>({id:row.id,correctionId:row.correctionId}))});
@@ -3025,10 +3026,26 @@ function warehouseAssetIngressPolicy_(central,book={},target=null){
   return {requiresWarehouseIncome:required,warehouseIncomeRequiredAt:known?.at?new Date(known.at).toISOString():'',warehouseIncomeReason:required?known.reason:'',warehouseRequiresPlazaReturn,repairStartedAt:(cargoNorm_(asset.estado)==='en reparacion'||required&&known.reason==='repair')&&started?new Date(started).toISOString():''};
  };
 }
-function warehouseCustodyFields_(asset){
- return {areaInicial:initialCustodyArea_(asset),minaActual:asset.minaActual||'',areaActual:asset.areaActual||''};
+// Solo se proyectan los datos de la ficha y el reporte vigente. No se envía el historial a la bodega.
+function assetReportLookup_(central){
+ const events=ASSET_OPERATION_RULES_.timeline({novelties:central.novelties,blendingIncomes:central.blendingIncomes,
+  blendingDeliveries:central.blendingDeliveries,lookupPerson:()=>null});
+ return ASSET_OPERATION_RULES_.reportIndex(events);
 }
-function warehouseAssetDirectory_(central,assets,book={},target=null){
+function warehouseCustodyFields_(asset,report){
+ const detail=report(asset);
+ const out={areaInicial:initialCustodyArea_(asset),minaActual:asset.minaActual||'',areaActual:asset.areaActual||'',
+  ubicacion:detail.ubicacion||asset.ubicacion||''};
+ if(asset.observaciones)out.observaciones=asset.observaciones;
+ if(detail.observacionesNovedad)out.observacionesNovedad=detail.observacionesNovedad;
+ if(cargoNorm_(out.ubicacion)==='socavon'){
+  const level=detail.nivel??asset.nivel,place=detail.corteLugar||asset.corteLugar;
+  if(level!=null)out.nivel=level;
+  if(place)out.corteLugar=place;
+ }
+ return out;
+}
+function warehouseAssetDirectory_(central,assets,book={},target=null,report=assetReportLookup_(central)){
  const people=new Map((central.personal||[]).filter(Boolean).map(person=>[person.id,person]));
  const lastByAsset=new Map();for(const row of book.warehouseMovements||[])if(row.assetId&&row.status!=='rejected')lastByAsset.set(row.assetId,row);
  return assets.filter(asset=>asset&&!asset.deleted).map(asset=>{
@@ -3042,7 +3059,7 @@ function warehouseAssetDirectory_(central,assets,book={},target=null){
   const person=asset.asignadaId&&people.get(asset.asignadaId);
   return {id:asset.id,clase:asset.clase,numeroClase:asset.numeroClase||asset.numeroYT||'',serial:asset.serial||'',modelo:asset.modelo||'',
    marcaActual:asset.marcaActual||asset.nuevaMarca||'',marcaInterna:asset.marcaInterna||'',marcaAnterior:asset.marcaAnterior||asset.marcaPrevia||'',fabricante:asset.fabricante||asset.marcaComercial||'',
-   mina:asset.mina||asset.minaOrigen||'',minaOrigen:asset.minaOrigen||'',...warehouseCustodyFields_(asset),ubicacion:asset.ubicacion||'',areaAsignada:asset.areaAsignada||person?.area||'',estado:asset.estado||'',
+   mina:asset.mina||asset.minaOrigen||'',minaOrigen:asset.minaOrigen||'',...warehouseCustodyFields_(asset,report),areaAsignada:asset.areaAsignada||person?.area||'',estado:asset.estado||'',
    nombreResponsable:asset.nombreResponsable||person?.nombre||'',documentoResponsable:asset.documentoResponsable||person?.documento||'',
    requiresWarehouseIncome:asset.requiresWarehouseIncome===true,warehouseIncomeRequiredAt:asset.warehouseIncomeRequiredAt||'',warehouseIncomeReason:asset.warehouseIncomeReason||'',warehouseRequiresPlazaReturn:asset.warehouseRequiresPlazaReturn===true,repairStartedAt:asset.repairStartedAt||'',updatedAt:asset.updatedAt||''};
  });
@@ -3336,19 +3353,20 @@ function productionWarehouseSync_(q,target=PROD_){
   const lastByAsset=new Map();let assetRevision=0;
   for(const row of data.warehouseMovements||[])if(row.assetId){assetRevision=row.revision||0;if(row.status!=='rejected')lastByAsset.set(row.assetId,row);}
   const allowRetired=isAssetMaster_(user);
-  const catalogRevision=(allowRetired?'asset-directory-master-v2|':'asset-directory-v2|')+(target!==PROD_?target.id+'-v1|':'warehouse-assets-v2|turno1|')+'custody-v1|'+(central.updatedAt||'')+'|'+assetRevision;
+  const catalogRevision=(allowRetired?'asset-directory-master-v2|':'asset-directory-v2|')+(target!==PROD_?target.id+'-v1|':'warehouse-assets-v2|turno1|')+'custody-v1|observations-v1|'+(central.updatedAt||'')+'|'+assetRevision;
   const catalogChanged=q.catalogRevision!==catalogRevision;
   const fixedCounts=new Map(),assets=catalogChanged?[]:null;
+  const report=catalogChanged?assetReportLookup_(central):null;
   const ingressPolicy=warehouseAssetIngressPolicy_(central,data,target),allAssets=createAssetHistory().lossProfiles(central,central.assets||[]).map(asset=>({...asset,...ingressPolicy(asset)}));
   for(const row of allAssets){
    if(row.deleted||classes&&!classes.has(cargoNorm_(row.clase)))continue;
    const inWarehouse=productionWarehouseHoldsAsset_(row,lastByAsset.get(row.id),target,allowRetired),canIssue=productionWarehouseCanIssue_(row,row.estado,allowRetired);
    const key=cargoNorm_(row.clase);
    if(inWarehouse&&canIssue&&!productionWarehouseRetired_(row))fixedCounts.set(key,(fixedCounts.get(key)||0)+1);
-   if(catalogChanged)assets.push({id:row.id,clase:row.clase,mina:row.mina||row.minaOrigen||'',minaOrigen:row.minaOrigen||'',...warehouseCustodyFields_(row),marcaActual:row.marcaActual||row.nuevaMarca,marcaInterna:row.marcaInterna,marcaAnterior:row.marcaAnterior,numeroClase:row.numeroClase||row.numeroYT,serial:row.serial,estado:row.estado,ubicacion:row.ubicacion,updatedAt:row.updatedAt,inWarehouse,canIssue,requiresWarehouseIncome:row.requiresWarehouseIncome,warehouseIncomeRequiredAt:row.warehouseIncomeRequiredAt,warehouseIncomeReason:row.warehouseIncomeReason,warehouseRequiresPlazaReturn:row.warehouseRequiresPlazaReturn,repairStartedAt:row.repairStartedAt});
+   if(catalogChanged)assets.push({id:row.id,clase:row.clase,mina:row.mina||row.minaOrigen||'',minaOrigen:row.minaOrigen||'',...warehouseCustodyFields_(row,report),marcaActual:row.marcaActual||row.nuevaMarca,marcaInterna:row.marcaInterna,marcaAnterior:row.marcaAnterior,numeroClase:row.numeroClase||row.numeroYT,serial:row.serial,estado:row.estado,updatedAt:row.updatedAt,inWarehouse,canIssue,requiresWarehouseIncome:row.requiresWarehouseIncome,warehouseIncomeRequiredAt:row.warehouseIncomeRequiredAt,warehouseIncomeReason:row.warehouseIncomeReason,warehouseRequiresPlazaReturn:row.warehouseRequiresPlazaReturn,repairStartedAt:row.repairStartedAt});
   }
   const balances=criteria.map(item=>({itemId:item.id,quantity:item.isFixedAsset===true?(fixedCounts.get(cargoNorm_(item.name))||0):productionWarehouseBalance_(data,item,central,target)}));
-  return json_({ok:true,protocol:target.id+'-warehouse-v1',sessionPrincipal:user.principal===true,shiftKeeperV1:true,capabilities:{operationalHistoryV1:typeof historyQuery_==='function',assetDirectoryV1:true,assetAvailabilityV1:true,assetCustodyV1:true,...(target.id==='obras'?{warehouseDeliveryTimeV1:true}:{})},...(data.historyState?{historyState:data.historyState,historyBaseRevision,pinnedRows,confirmationRows}:{}),reset,cursor:revision,rows,receipts,balances,settings:productionWarehouseSettings_(target),roles:productionRoles_(user),catalogRevision,...(catalogChanged?{catalog:{criteria,personal:(central.personal||[]).filter(row=>!row.deleted&&row.active!==false).map(row=>({id:row.id,nombre:row.nombre,documento:row.documento,empresa:row.empresa})),assets,assetDirectory:warehouseAssetDirectory_(central,allAssets,data,target)}}:{}),syncedAt:new Date().toISOString()});
+  return json_({ok:true,protocol:target.id+'-warehouse-v1',sessionPrincipal:user.principal===true,shiftKeeperV1:true,capabilities:{operationalHistoryV1:typeof historyQuery_==='function',assetDirectoryV1:true,assetAvailabilityV1:true,assetCustodyV1:true,...(target.id==='obras'?{warehouseDeliveryTimeV1:true}:{})},...(data.historyState?{historyState:data.historyState,historyBaseRevision,pinnedRows,confirmationRows}:{}),reset,cursor:revision,rows,receipts,balances,settings:productionWarehouseSettings_(target),roles:productionRoles_(user),catalogRevision,...(catalogChanged?{catalog:{criteria,personal:(central.personal||[]).filter(row=>!row.deleted&&row.active!==false).map(row=>({id:row.id,nombre:row.nombre,documento:row.documento,empresa:row.empresa})),assets,assetDirectory:warehouseAssetDirectory_(central,allAssets,data,target,report)}}:{}),syncedAt:new Date().toISOString()});
  }finally{lock.releaseLock()}
 }
 
@@ -3479,6 +3497,48 @@ function createAssetHistory(){
    if(!previous||millis(row.updatedAt)>=millis(previous.raw.updatedAt))entries.set(key,entry);
   }
   return [...entries.values()].sort((a,b)=>b.epoch-a.epoch||b.order-a.order);
+ }
+ // La nota de la ficha es independiente de las observaciones de cada movimiento.
+ function currentReport(asset,events=[]){
+  const date=text(asset.fechaNovedad),time=text(asset.horaNovedad).slice(0,5);
+  const valid=e=>!e.reversed&&!e.raw.deleted&&!e.raw.historyOnly&&validMovement(e.raw)&&
+   !['rejected','conflict'].includes(e.raw.status)&&!['rejected','conflict'].includes(e.raw.syncState);
+  const linked=asset.currentNoveltyId&&events.find(e=>e.raw.id===asset.currentNoveltyId&&valid(e));
+  const recent=events.find(valid);
+  const event=linked&&(!recent||linked.date+' '+linked.time>=recent.date+' '+recent.time)?linked:recent;
+  if(!event||event.epoch<warehouseTime(asset))return;
+  const sameMinute=date===event.date&&time===event.time;
+  if(date&&date+' '+time>event.date+' '+event.time)return;
+  if(sameMinute&&asset.currentNoveltyId&&asset.currentNoveltyId!==event.raw.id)return;
+  if(sameMinute&&!asset.currentNoveltyId&&asset.descripcionNovedad&&norm(asset.descripcionNovedad)!==norm(event.title))return;
+  return event.raw;
+ }
+ function currentObservation(asset,events){
+  const report=currentReport(asset,events);
+  return text(report?.observaciones)||text(report?.notes);
+ }
+ function reportFields(asset,events){
+  const report=currentReport(asset,events);
+  const result={observacionesNovedad:events?.length?text(report?.observaciones)||text(report?.notes):text(asset.observacionesNovedad)};
+  // Solo la revista vigente puede precisar una ubicación abreviada.
+  const place=norm(asset.ubicacion);
+  if((!place||place==='socavon')&&/^(?:socavon\b|nivel\s+\d+\s+corte\b)/.test(norm(report?.ubicacion))){
+   result.ubicacion=report.ubicacion;
+   if(report.nivel!=null)result.nivel=report.nivel;
+   if(text(report.corteLugar))result.corteLugar=report.corteLugar;
+  }
+  return result;
+ }
+ function reportIndex(events){
+  const grouped=new Map();
+  for(const event of events){
+   if(event.reversed||event.raw.historyOnly||!validMovement(event.raw)||['conflict','rejected'].includes(event.raw.status)||['conflict','rejected'].includes(event.raw.syncState))continue;
+   const group=grouped.get(event.assetId);
+   // El listado solo requiere el evento vigente y los posibles empates del mismo minuto.
+   if(!group)grouped.set(event.assetId,[event]);
+   else if(event.date===group[0].date&&event.time===group[0].time)group.push(event);
+  }
+  return asset=>reportFields(asset,grouped.get(asset.id));
  }
  function damaged(asset){return /^(?:averiado|averiada|averiado\/a)$/.test(norm(asset?.estado));}
  function operationStatus(asset,allowRetired=false){return isLost(asset)||damaged(asset)||(!allowRetired&&retired(asset))||norm(asset?.estado)==='en reparacion'?'No':'Sí';}
@@ -3726,5 +3786,5 @@ function createAssetHistory(){
    return copy;
   });
  }
- return {warehouseArea,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+ return {currentObservation,reportFields,reportIndex,warehouseArea,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
 }

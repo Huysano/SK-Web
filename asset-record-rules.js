@@ -84,20 +84,38 @@
   // Unificar la presentación de ubicaciones antiguas de Plaza sin cambiar el valor del movimiento.
   function displayLocation(value) {
     const text=displayValue(value);
-    const parts=/^socav[oó]n(?:\s*[,·–-]\s*|\s+)nivel\s+(\d+)(?:\s*[,·–-]\s*(.+))?$/i.exec(text);
+    // Algunas revistas antiguas dicen «Nivel 4 corte 380w», sin prefijo ni comas.
+    const parts=/^(?:socav[oó]n(?:\s*[,·–-]\s*|\s+))?nivel\s+(\d+)(?:(?:\s*[,·–-]\s*|\s+)(.+))?$/i.exec(text);
+    if(parts&&!/^socav[oó]n/i.test(text)&&!/^corte\b/i.test(parts[2]||''))return text;
     if(!parts)return /^socav[oó]n$/i.test(text)?'Socavón':text;
     const place=displayValue(parts[2]);
-    const cut=/^\d+[a-z]*$/i.test(place)?'Corte '+place:place;
-    return ['Socavón','Nivel '+parts[1],cut].filter(Boolean).join(', ');
+    const number=/^(?:corte\s*)?(\d+[a-z]*)$/i.exec(place);
+    return ['Socavón','Nivel '+parts[1],number?'Corte '+number[1]:place].filter(Boolean).join(', ');
+  }
+  function inspectionLocation(asset={}) {
+    const location=displayLocation(asset.ubicacion);
+    if(location!=='Socavón')return location;
+    const level=displayValue(asset.nivel),place=displayValue(asset.corteLugar);
+    const detail=/^\d+[a-z]*$/i.test(place)?'Corte '+place:place;
+    return [location,/^\d+$/.test(level)&&'Nivel '+level,detail].filter(Boolean).join(', ');
+  }
+  const assetCount=n=>n===1?'1 activo':n+' activos';
+  function observations(asset={},events){
+    const note=String(asset.observaciones??'').trim();
+    const recent=events?.length&&window.SKAssetHistory?.currentObservation
+      ?window.SKAssetHistory.currentObservation(asset,events):String(asset.observacionesNovedad??'').trim();
+    if(!note||!recent||note===recent)return recent||note;
+    return note+' (ficha) · '+recent+' (novedad)';
   }
   const custodyAreas=()=>['Plaza Blending','Producción','DESMIN','Obras Civiles','Selectivos'];
-  function custody(asset={}) {
+  function custody(asset={},events) {
+    if(events&&window.SKAssetHistory?.reportFields)asset={...asset,...window.SKAssetHistory.reportFields(asset,events)};
     const owner=firstValue(asset.mina,asset.minaOrigen);
     const knownArea=value=>custodyAreas().find(name=>serialKey(name)===serialKey(value))||'';
     const recordedAtCreation=asset.createdAt&&asset.areaAsignadaRevision?.at===asset.createdAt;
     const original=displayValue(asset.areaAsignadaRevision?.value??asset.areaAsignada).replace(/^Bodega Plaza Blending$/i,'Plaza Blending');
     const initial=displayValue(asset.areaInicial)||(recordedAtCreation?knownArea(original):'');
-    const detail=displayLocation(asset.ubicacion);
+    const detail=inspectionLocation(asset);
     const label=detail.split(/\s*·\s*/)[0];
     const warehouse=knownArea(label.replace(/^(?:Inventario de |Bodega (?:de )?)/i,'').replace(/\s*-\s*N\.?\s*4$/i,''))
       ||(/^Bodega de Superficie$/i.test(label)?'Plaza Blending':'');
@@ -222,5 +240,5 @@
     if (isColumn(asset)) return columnLabel(asset);
     return [asset.clase, asset.marcaActual || asset.marcaInterna, searchSerial(asset.serial), classNumberLabel(asset)].filter(Boolean).join(' · ');
   }
-  window.SKAssetRules = {custody,custodyAreas,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
+  window.SKAssetRules = {assetCount,observations,inspectionLocation,custody,custodyAreas,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
 })();

@@ -126,6 +126,48 @@ function createAssetHistory(){
   }
   return [...entries.values()].sort((a,b)=>b.epoch-a.epoch||b.order-a.order);
  }
+ // La nota de la ficha es independiente de las observaciones de cada movimiento.
+ function currentReport(asset,events=[]){
+  const date=text(asset.fechaNovedad),time=text(asset.horaNovedad).slice(0,5);
+  const valid=e=>!e.reversed&&!e.raw.deleted&&!e.raw.historyOnly&&validMovement(e.raw)&&
+   !['rejected','conflict'].includes(e.raw.status)&&!['rejected','conflict'].includes(e.raw.syncState);
+  const linked=asset.currentNoveltyId&&events.find(e=>e.raw.id===asset.currentNoveltyId&&valid(e));
+  const recent=events.find(valid);
+  const event=linked&&(!recent||linked.date+' '+linked.time>=recent.date+' '+recent.time)?linked:recent;
+  if(!event||event.epoch<warehouseTime(asset))return;
+  const sameMinute=date===event.date&&time===event.time;
+  if(date&&date+' '+time>event.date+' '+event.time)return;
+  if(sameMinute&&asset.currentNoveltyId&&asset.currentNoveltyId!==event.raw.id)return;
+  if(sameMinute&&!asset.currentNoveltyId&&asset.descripcionNovedad&&norm(asset.descripcionNovedad)!==norm(event.title))return;
+  return event.raw;
+ }
+ function currentObservation(asset,events){
+  const report=currentReport(asset,events);
+  return text(report?.observaciones)||text(report?.notes);
+ }
+ function reportFields(asset,events){
+  const report=currentReport(asset,events);
+  const result={observacionesNovedad:events?.length?text(report?.observaciones)||text(report?.notes):text(asset.observacionesNovedad)};
+  // Solo la revista vigente puede precisar una ubicación abreviada.
+  const place=norm(asset.ubicacion);
+  if((!place||place==='socavon')&&/^(?:socavon\b|nivel\s+\d+\s+corte\b)/.test(norm(report?.ubicacion))){
+   result.ubicacion=report.ubicacion;
+   if(report.nivel!=null)result.nivel=report.nivel;
+   if(text(report.corteLugar))result.corteLugar=report.corteLugar;
+  }
+  return result;
+ }
+ function reportIndex(events){
+  const grouped=new Map();
+  for(const event of events){
+   if(event.reversed||event.raw.historyOnly||!validMovement(event.raw)||['conflict','rejected'].includes(event.raw.status)||['conflict','rejected'].includes(event.raw.syncState))continue;
+   const group=grouped.get(event.assetId);
+   // El listado solo requiere el evento vigente y los posibles empates del mismo minuto.
+   if(!group)grouped.set(event.assetId,[event]);
+   else if(event.date===group[0].date&&event.time===group[0].time)group.push(event);
+  }
+  return asset=>reportFields(asset,grouped.get(asset.id));
+ }
  function damaged(asset){return /^(?:averiado|averiada|averiado\/a)$/.test(norm(asset?.estado));}
  function operationStatus(asset,allowRetired=false){return isLost(asset)||damaged(asset)||(!allowRetired&&retired(asset))||norm(asset?.estado)==='en reparacion'?'No':'Sí';}
  function preserveLastNovelty(edit,stored){
@@ -372,7 +414,7 @@ function createAssetHistory(){
    return copy;
   });
  }
- return {warehouseArea,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+ return {currentObservation,reportFields,reportIndex,warehouseArea,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
 }
 
 if(typeof module==='object'&&module.exports)module.exports=createAssetHistory();

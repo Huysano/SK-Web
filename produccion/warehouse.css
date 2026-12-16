@@ -98,7 +98,9 @@ body:has(#workspace:not([hidden]) #changeProductionModule:not([hidden])){padding
 #warehouseAssetDirectoryIntro{padding:14px 16px;border:1px solid #b5c8d3;border-radius:10px;background:#edf3f7;color:#173d59}
 #warehouseAssetDirectoryIntro h3{margin:0 0 8px;font-size:1rem}
 #warehouseAssetDirectoryIntro p{margin:6px 0;line-height:1.45}
-#warehouseAssetDirectoryIntro [role=status]{font-weight:700}
+#warehouseAssetDirectoryIntro [role=status],#warehouseAssetPicker [role=status],#machineSearchEmpty{font-size:.85rem;font-weight:400;color:#526977}
+#warehouseAssetPicker [role=status]{flex-basis:100%}
+#machineSearchEmpty{margin:.35rem 0 0}
 #warehouseChooseAsset{min-width:0;text-align:left;background:#fff;color:#173d59;border:1px solid #9aafbd;white-space:normal;overflow-wrap:anywhere}
 #warehouseChooseAsset::after{content:" ▾"}
 #warehouseAssetPicker{width:min(96vw,88rem);max-width:100%;max-height:94vh;max-height:94dvh;box-sizing:border-box;padding:1rem;border:0;border-radius:.8rem;color:#173d59;background:#fff}
@@ -129,9 +131,12 @@ body:has(#workspace:not([hidden]) #changeProductionModule:not([hidden])){padding
 #machinePicker #machineOptions.ytSheet{grid-template-columns:repeat(var(--machine-columns),max-content);max-width:100%;overflow:auto;overscroll-behavior-x:contain}
 #machinePicker #machineOptions .assetSortHeading{min-height:0}
 #machinePicker #machineOptions.ytSheet .ytSheetRow>span:nth-child(3){font-family:inherit;min-width:0}
+#warehousePanel .warehouseAssetDirectory td:last-child:not([colspan]),
+#machinePicker #machineOptions.ytSheet button.ytSheetRow>span:last-child{max-width:min(25rem,75vw);white-space:pre-wrap;overflow-wrap:anywhere}
 #machineOptions.ytSheet .ytSheetRow>span:first-child{text-align:right;color:#526777;font-size:.9em;font-weight:400;font-variant-numeric:tabular-nums}
 @media(pointer:coarse){
- #machinePicker #machineOptions.ytSheet button.ytSheetRow,#machinePicker #machineOptions .assetSortHeading,#warehousePanel .warehouseAssetDirectory td{min-height:44px;height:44px}
+ #machinePicker #machineOptions.ytSheet button.ytSheetRow{min-height:44px;height:auto}
+ #machinePicker #machineOptions .assetSortHeading,#warehousePanel .warehouseAssetDirectory td{min-height:44px;height:44px}
 }
 #warehousePanel .warehouseAssetDirectory tr.retiredAsset>td,#warehouseReturnList article.retiredAsset,
 #machineOptions button.retiredAsset,#machineOptions.ytSheet button.retiredAsset{background:#e1e4e8;color:#313e49}

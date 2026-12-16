@@ -4,6 +4,7 @@
  const identity=p=>[p.name,p.document&&'Doc. '+p.document].filter(Boolean).join(' · ')||'No registrado';
  const label=asset=>typeof assetLabel==='function'?assetLabel(asset):asset.clase||'Activo';
  const versions=new Map();
+ let pickerReport=()=>({});
  async function read({assetsOnly=false}={}){
   await window.SKHistoryClient?.refreshState?.();
   const names=['personal','novelties','blendingIncomes','blendingDeliveries'];
@@ -147,6 +148,7 @@
    if(row)window.SKNoveltyForm?.renderSaveStatus?.(receipt,row,assetMap.get(row.assetId));
   }
   const events=window.SKAssetHistory.timeline(data);
+  pickerReport=window.SKAssetHistory.reportIndex(events);
   const selectedId=document.querySelector('#novAsset')?.value||'';
   const heading=document.querySelector('#novRecentTitle');
   if(expandedAsset!==selectedId)expandedAsset='';
@@ -242,7 +244,7 @@
   const task=button.dataset.noveltyAction==='edit'?window.SKNoveltyEdit.open(button.dataset.noveltyId):changeNovelty(button.dataset.noveltyId,button.dataset.noveltyAction);
   task.catch(error=>alert(error.message)).finally(()=>button.disabled=false);
  });
- window.SKAssetHistoryUI={read,project,latestNovelty,show,select,renderList,showSaved,changeNovelty,registeredByLines};
+ window.SKAssetHistoryUI={pickerReport:asset=>pickerReport(asset),read,project,latestNovelty,show,select,renderList,showSaved,changeNovelty,registeredByLines};
  window.addEventListener('load',()=>{
   const style=document.createElement('style');style.textContent='.assetHistory{margin:0 0 20px;padding:16px;border:1px solid #ccd8e0;border-radius:12px;background:#f8fafc}.assetHistory[hidden]{display:none}.assetHistory h3{margin:0 0 8px}.assetHistoryEntry{padding:12px 0;border-bottom:1px solid #dce4ea;overflow-wrap:anywhere}.assetHistoryEntry>b,.assetHistoryEntry>small{display:block;margin-bottom:5px}.assetHistoryEntry>small{line-height:1.45;color:#3c4b59}.assetHistoryEntry.isReversed{border-left:3px solid #ab6a21;padding-left:10px}.assetHistoryResult{padding:10px 0;border-bottom:1px solid #dce4ea}.assetHistoryResult button,.assetHistory .historyMore{margin-top:10px;width:auto}.assetHistoryEntry strong{font-weight:600}.noveltyActions{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.noveltyActions button{width:auto;font-size:.85rem;padding:8px 12px}';document.head.append(style);
   document.querySelector('#assetForm')?.addEventListener('reset',()=>{versions.set('asset',(versions.get('asset')||0)+1);show('asset',null,[]);});

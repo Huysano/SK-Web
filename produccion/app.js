@@ -126,6 +126,8 @@ function partOptions(){
 }
 const machineSearch=byId('machineSearch'),partSearch=byId('partSearch');
 const machineOptions=byId('machineOptions'),partCards=byId('partOptions');
+machineSearch.placeholder='Modelo, marca, serial, mina, ubicación u observaciones…';
+machineOptions.before(byId('machineSearchEmpty'));
 let selectedMachineLabel='';
 function setupPicker(input,container,open,close){
  input.onfocus=open;
@@ -559,7 +561,8 @@ function machineCells(row){
   serial:column?'':pickerValue(rules.searchSerial(row.serial)),
   mine:pickerValue(custody.owner),initial:pickerValue(custody.initial),location:custody.location,
   state:consumptionRetirement(row)||pickerValue(row.estado),
-  responsible:pickerValue(row.nombreResponsable)||(pickerValue(row.documentoResponsable)?'Doc. '+pickerValue(row.documentoResponsable):'')
+  responsible:pickerValue(row.nombreResponsable)||(pickerValue(row.documentoResponsable)?'Doc. '+pickerValue(row.documentoResponsable):''),
+  observations:rules.observations(row)
  };
 }
 function machinePickerLabel(row){
@@ -583,8 +586,8 @@ function filterMachines(){
   return {asset,external,detail,values:{number:rules.classNumberValue(asset),...values}};
  });
  const columns=Object.entries({number:'#',clase:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',
-  markNumber:'N.º de marca',serial:'Serial',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable'})
-  .filter(([key])=>['number','clase','mine','initial','location'].includes(key)||rows.some(row=>row.values[key]));
+  markNumber:'N.º de marca',serial:'Serial',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable',observations:'Observaciones'})
+  .filter(([key])=>['number','clase','mine','initial','location','observations'].includes(key)||rows.some(row=>row.values[key]));
  const hits=rows.filter(row=>row.detail!==null);
  machineOptions.classList.toggle('ytSheet',hits.length>0);
  machineOptions.style.setProperty('--machine-columns',columns.length);
@@ -630,8 +633,8 @@ function filterMachines(){
   machineOptions.insertAdjacentHTML('beforebegin',machineOrder.bar());
   machineOrder.bind(machinePicker,filterMachines);
  }
- if(!machines.length)machineOptions.textContent='No hay equipos disponibles para este tipo.';
- byId('machineSearchEmpty').hidden=machineOptions.hidden||!machines.length||hits.length>0;
+ const count=byId('machineSearchEmpty');
+ count.textContent=rules.assetCount(hits.length);count.hidden=machineOptions.hidden;
 }
 machineSearch.oninput=filterMachines;
 function paint(){

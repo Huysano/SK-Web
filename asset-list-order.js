@@ -93,7 +93,7 @@ function bindClassFilter(classField,classSearch,classOptions,classes,onChange){
 let rowsForPicker=[];
 let selectedId='';
 const classFilter=()=>document.querySelector('#assetClassFilter');
-const assetColumns={number:'#',label:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',markNumber:'N.º de marca',serial:'Serial',arrival:'Fecha de ingreso',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable'};
+const assetColumns={number:'#',label:'Clase',model:'Modelo',manufacturer:'Fabricante',mark:'Marca',markNumber:'N.º de marca',serial:'Serial',arrival:'Fecha de ingreso',mine:'Mina propietaria',initial:'Asignada a',location:'Ubicación',state:'Estado',responsible:'Responsable',observations:'Observaciones'};
 function searchablePickerText({number,...values}){return Object.values(values).join(' ')}
 function fillPickerClasses(options,rows){
  const selected=options.value;
@@ -112,7 +112,9 @@ function updateClassOptions(rows){
  const input=document.querySelector('#assetListClass');
  if(document.activeElement!==input)input.value=options.value;
 }
-function pickerValues(asset){
+function pickerValues(asset,events){
+ const report=events?window.SKAssetHistory.reportFields(asset,events):window.SKAssetHistoryUI?.pickerReport?.(asset);
+ if(report)asset={...asset,...report};
  const external=!isSK(asset);
  const rules=window.SKAssetRules,canonical=window.SKAssetFields?.canonical(asset);
  const column=rules?.isColumn(asset),yt=/^yt(?:\b|\d)/.test(norm(asset.clase));
@@ -129,6 +131,7 @@ function pickerValues(asset){
  return {label:asset.clase,model,manufacturer:asset.fabricante||asset.marcaComercial,mark,markNumber:markNumber||'',
   number:classNumber,serial,mine:custody.owner,initial:custody.initial||'Sin registro',location:loss?loss.ubicacion:custody.location,
   responsible:clean(asset.nombreResponsable)||(clean(asset.documentoResponsable)?'Doc. '+clean(asset.documentoResponsable):''),
+  observations:rules.observations(asset),
   state:loss?loss.estado+' · Entrega bloqueada':asset.estado,arrival:arrivalDate(asset)};
 }
 function listFields(asset,query){
@@ -141,7 +144,7 @@ function listFields(asset,query){
   const away=key==='location'&&isAwayFromOrigin(asset);
   const valueClass=key==='mine'&&!isSK(asset)?'assetListValue assetExternalMine':
    key==='state'?'assetListValue assetStateValue':away?'assetListValue assetLocationAway':'assetListValue';
-  const field=key==='number'?'assetListField assetClassNumber':'assetListField';
+  const field='assetListField'+(key==='number'?' assetClassNumber':key==='observations'?' assetNotes':'');
   const captionHtml=key==='number'?'<abbr title="Número de clase">#</abbr>':caption;
   return `<span class="${field}"><span class="assetListCaption">${captionHtml}</span><span class="${valueClass}"${away?' title="Ubicado en otra mina"':''}>${shown}</span>${key==='label'&&detail?'<small>'+query.html(detail)+'</small>':''}</span>`;
  }).join('');
@@ -170,7 +173,7 @@ function renderPickerRows(box,status,rows,value,selectedClass,selection,redraw){
   const left=box.scrollLeft;
   redraw();box.scrollLeft=left;box.scrollTop=0;
  });
- if(status)status.textContent=hits.length===0?'No hay activos que coincidan.':hits.length===1?'1 activo encontrado.':hits.length+' activos encontrados.';
+ if(status)status.textContent=window.SKAssetRules.assetCount(hits.length);
  return hits;
 }
 function drawList(){

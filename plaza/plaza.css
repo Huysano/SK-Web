@@ -142,7 +142,10 @@
 #plazaAssetSearch{background:#f5f8fa}
 .plazaAssetFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,20%);gap:.75rem;align-items:end}
 .plazaAssetFilters label{min-width:0}
-#plazaAssetCount{color:#52687a;font-size:.9rem}
+#plazaAssetCount,#incomeAssetSearchStatus,.plazaAssetCount,#recentDeliveriesCount,#recentIncomesCount,#personQueryStatus{
+  color:#526977;font-size:.85rem;font-weight:400;text-transform:none;letter-spacing:normal
+}
+.plazaAssetCount{display:block;flex:none;margin:.35rem .55rem}
 /* Activos fijos: una columna por dato en las consultas y al elegir un activo. */
 .plazaAssetTableWrap,.plazaAssetScroll{
   min-width:0;min-height:0;max-width:100%;overflow:auto;overscroll-behavior-x:contain;scroll-padding-top:3.5rem
@@ -158,6 +161,9 @@
   vertical-align:middle;white-space:nowrap
 }
 .plazaAssetTableWrap td,.plazaAssetChoice>span{padding:.37rem .55rem}
+.plazaAssetTableWrap td.plazaAssetObservations,.plazaAssetChoices .plazaAssetChoice>span.plazaAssetObservations{
+  max-width:clamp(15rem,45vw,30rem);white-space:pre-line;overflow-wrap:anywhere
+}
 .plazaAssetTableWrap th{padding:0}
 .plazaAssetTableWrap th button.assetSortHeading,.plazaAssetLabels button.assetSortHeading{padding:.37rem .55rem}
 .plazaAssetTableWrap :is(th,td){border-bottom:1px solid #dce5ea}
@@ -186,7 +192,7 @@
 @supports not (grid-template-columns:subgrid){
   .plazaAssetChoices{display:block}
   .plazaAssetLabels,:is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice{
-    grid-template-columns:4rem 11rem 10rem 10rem 8rem 7rem 10rem 10rem 17rem 11rem 17rem 12rem
+    grid-template-columns:4rem 11rem 10rem 10rem 8rem 7rem 10rem 10rem 11rem 20rem 11rem 17rem 23rem
   }
   .plazaAssetChoices :is(.plazaAssetLabels,.plazaAssetChoice)>span{white-space:normal;overflow-wrap:anywhere}
 }

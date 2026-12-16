@@ -1,4 +1,4 @@
-const CACHE='sk-selectivos-shell-20261216-112433';
+const CACHE='sk-selectivos-shell-20261216-114532';
 const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=20261216-105438','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
@@ -9,18 +9,18 @@ const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=2026
  "./icon.svg?v=20261212-182716",
  "manifest.webmanifest?v=20261212-182716",
  "icon-192.png?v=20261212-182716",
- "../styles.css?v=20261216-112433",
+ "../styles.css?v=20261216-114532",
  "../app-update-icon.css?v=obras-20261211",
  "../inventory-reference.css?v=obras-20261211",
  "../date-calendar.css?v=obras-20261211",
- "../produccion/warehouse.css?v=20261216-105438",
+ "../produccion/warehouse.css?v=20261216-114532",
  "../desmin/app.css?v=20261212-125457",
  "../sync-config.js",
  "../app-entry.js?v=20261213-100906",
  "../record-text-limits.js?v=obras-20261211",
  "../movement-time.js?v=obras-20261211",
  "../inventory-reference.js?v=obras-20261211",
- "../asset-record-rules.js?v=20261216-112433",
+ "../asset-record-rules.js?v=20261216-114532",
  "../asset-field-compat.js?v=obras-20261211",
  "../asset-search.js?v=20261216-033740",
  "../spare-groups.js?v=obras-20261211",
@@ -29,7 +29,7 @@ const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=2026
  "../consumption-query-v2.js?v=obras-20261211",
  "../desmin/app.js?v=20261213-100906",
  "../produccion/warehouse-store.js?v=20261213-170506",
- "../produccion/warehouse.js?v=20261216-112433",
+ "../produccion/warehouse.js?v=20261216-114532",
  "../produccion/install-ui.js?v=20261212-182716"
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{

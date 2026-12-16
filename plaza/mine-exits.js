@@ -46,7 +46,7 @@
           else if (normalize(current.ubicacion)==='bodega de superficie') reasons.push('El estado del activo impide esta salida.');
           else if (!hadEntry) reasons.push('No puedes darle salida porque no tiene un ingreso. Debes darle ingreso primero a Plaza Blending.');
           else reasons.push('El activo está fuera de Plaza Blending.' +
-            (current.ubicacion ? ' Ubicación registrada: ' + window.SKAssetRules.custody(current).location + '.' : '') +
+            (current.ubicacion ? ' Ubicación registrada: ' + window.SKAssetRules.custody(current,events).location + '.' : '') +
             ' Debes darle ingreso primero a Plaza Blending.');
         }
         if (!owner(asset)) reasons.push('El activo no tiene mina propietaria. Comunícate con el administrador.');

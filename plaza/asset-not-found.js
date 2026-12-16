@@ -186,7 +186,8 @@ function renderSelectedAsset(card,item,asset){
  const title=card.querySelector('h3'),details=card.querySelector('dl');
  const heading=window.SKAssetRules?.equipmentHeading?.(asset);
  title.textContent=[heading||clean(asset.clase)||itemName(item),mark].filter(Boolean).join(' · ');
- const custody=window.SKAssetRules.custody(asset);
+ const projection=window.SKPlaza.assetProjection(asset);
+ const custody=window.SKAssetRules.custody(projection.asset,projection.events);
  const values=[
   ['#',window.SKAssetRules.classNumberValue(asset)],
   ['Modelo',!heading&&fields.modelo&&asset.modelo],
@@ -198,7 +199,8 @@ function renderSelectedAsset(card,item,asset){
   ['Mina propietaria',custody.owner||'—'],
   ['Asignada a',custody.initial||'—'],
   ['Ubicación',custody.location||'—'],
-  ['Extravío',recovering(asset)?'Al guardar se registrará la recuperación.':'']
+  ['Extravío',recovering(asset)?'Al guardar se registrará la recuperación.':''],
+  ['Observaciones',window.SKAssetRules.observations(projection.asset,projection.events)]
  ];
  details.replaceChildren();
  for(const [label,value] of values){
@@ -303,7 +305,7 @@ function mountIncome(){
  <div class="incomeAssetMode" role="group" aria-label="Estado del registro del activo"><button type="button" data-income-mode="new" aria-pressed="false">ACTIVO NUEVO</button><button type="button" data-income-mode="registered" aria-pressed="true">ACTIVO REGISTRADO</button></div>
  <p class="assetRegisterHint"></p>
  <select name="assetId" id="incomeAssetId" hidden aria-label="Activo seleccionado"><option value="">Seleccionar…</option></select>
- <label class="incomeAssetSearchField">BUSCAR ACTIVO<input type="search" id="incomeAssetSearch" placeholder="Buscar por serial, marca, mina o ubicación…" autocomplete="off" aria-controls="incomeAssetResults" aria-describedby="incomeAssetSearchStatus"></label>
+ <label class="incomeAssetSearchField">BUSCAR ACTIVO<input type="search" id="incomeAssetSearch" placeholder="Buscar por serial, marca, mina, ubicación u observaciones…" autocomplete="off" aria-controls="incomeAssetResults" aria-describedby="incomeAssetSearchStatus"></label>
  <p id="incomeAssetSearchStatus" role="status" aria-live="polite"></p><div id="incomeAssetResults"></div>
  <label id="incomeOriginField">MINA PROPIETARIA<select id="incomeOriginMine"><option value="">Seleccionar…</option></select></label>
  <label data-income-area-field>ASIGNADA A<select data-income-asset-input="areaInicial"></select></label>
@@ -314,7 +316,7 @@ function mountIncome(){
  const summary=createAssetSummary('incomeAssetSummary');
  panel.querySelector('#incomeAssetResults').after(summary);
  quantityField.after(panel);
- const style=document.createElement('style');style.textContent=`#incomeAssetPanel .incomeAssetMode,#incomeAssetPanel .incomeAssetSearchField,#incomeAssetSearchStatus,#incomeAssetResults{grid-column:1/-1}#incomeAssetPanel [hidden]{display:none!important}.incomeAssetMode{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e1e9ef;padding:4px;border-radius:12px}.incomeAssetMode button{min-width:0;padding:12px 8px;background:transparent;color:#36556c;border-radius:9px;font-size:.85rem;white-space:normal}.incomeAssetMode button[aria-pressed="true"]{background:#173d59;color:#fff;box-shadow:0 2px 5px #173d5926}.incomeAssetMode button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}#incomeAssetSearchStatus{margin:0;font-size:.9rem;color:#52687a;overflow-wrap:anywhere}#incomeAssetResults{max-height:260px;overflow:auto}#incomeAssetResults button:disabled{opacity:.75;cursor:default}#incomeAssetResults button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}`;document.head.append(style);
+ const style=document.createElement('style');style.textContent=`#incomeAssetPanel .incomeAssetMode,#incomeAssetPanel .incomeAssetSearchField,#incomeAssetSearchStatus,#incomeAssetResults{grid-column:1/-1}#incomeAssetPanel [hidden]{display:none!important}.incomeAssetMode{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e1e9ef;padding:4px;border-radius:12px}.incomeAssetMode button{min-width:0;padding:12px 8px;background:transparent;color:#36556c;border-radius:9px;font-size:.85rem;white-space:normal}.incomeAssetMode button[aria-pressed="true"]{background:#173d59;color:#fff;box-shadow:0 2px 5px #173d5926}.incomeAssetMode button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}#incomeAssetSearchStatus{margin:0;overflow-wrap:anywhere}#incomeAssetResults{max-height:260px;overflow:auto}#incomeAssetResults button:disabled{opacity:.75;cursor:default}#incomeAssetResults button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}`;document.head.append(style);
  const select=panel.querySelector('#incomeAssetId'),search=panel.querySelector('#incomeAssetSearch'),results=panel.querySelector('#incomeAssetResults'),status=panel.querySelector('#incomeAssetSearchStatus'),incomeType=panel.querySelector('#incomeType'),originMine=panel.querySelector('#incomeOriginMine'),originHint=panel.querySelector('#incomeOriginHint');
  const conditionField=panel.querySelector('#incomeConditionField'),conditions=Array.from(conditionField.querySelectorAll('input'));
  const clearCondition=()=>{for(const control of conditions){control.checked=false;control.setCustomValidity('');}};
@@ -372,12 +374,12 @@ function mountIncome(){
  const renderSearch=()=>{
   const item=currentItem();if(!isFixed(item)||mode!=='registered')return;
   const query=clean(search.value),matcher=window.SKPlaza.assetQueryMatcher(query),rows=matches(matcher);results.hidden=false;
-  status.textContent=rows.length?`${rows.length} ${rows.length===1?'activo encontrado':'activos encontrados'}. Selecciona el que ingresa.`:query?`No se encontró un activo con “${query}”. Si no está registrado, elige ACTIVO NUEVO.`:'No hay activos registrados de esta clase. Elige ACTIVO NUEVO para registrarlo.';
+  status.textContent=window.SKAssetRules.assetCount(rows.length);
   window.SKPlaza.renderAssetPicker(results,rows,matcher,renderSearch,asset=>{
    const blocked=blockedReason(asset),disabled=blocked&&!window.SKAssetHistory.isRetired(asset);
    return {attributes:'data-income-asset="'+window.SKAssetSearch.escape(asset.id)+'"'+(disabled?' disabled':''),
     message:recovering(asset)?'Extravío · Registrar recuperación':blocked};
-  });
+  },query?'Sin coincidencias. Si el activo aún no está registrado, elige ACTIVO NUEVO.':'No hay activos registrados de esta clase. Elige ACTIVO NUEVO para registrarlo.');
  };
  results.addEventListener('click',event=>{
   const button=event.target.closest('button[data-income-asset]');if(!button||button.disabled)return;

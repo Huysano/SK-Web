@@ -517,6 +517,10 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
   color:#526977;
 }
 .assetPickerMeta small {font-size:.85rem;font-weight:400}
+@media(min-width:1000px) and (pointer:fine){
+  :is(#assetPicker,#noveltyForm[data-asset-picker],#assetQueryPicker) .assetPickerFilters input,
+  :is(#assetListClasses,#novClassOptions,#assetQueryClasses) button {font-size:.85rem}
+}
 #noveltyForm .assetPickerMeta button {
   width:auto;min-height:0;padding:.1rem .4rem;background:white;color:#173d59;text-decoration:underline;
   font:inherit;font-size:.84rem;font-weight:500!important;text-transform:none!important;letter-spacing:normal;
@@ -525,7 +529,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 .assetPickerRows .assetRow {
   width:100%;text-align:left;white-space:normal;overflow-wrap:anywhere;background:white;color:#263744;
   border:0;border-bottom:1px solid #e1e7ec;border-radius:0;padding:.35rem .55rem;
-  font:400 .91rem/1.2 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal;
+  font:400 .85rem/1.28 system-ui,sans-serif!important;text-transform:none!important;letter-spacing:normal;
 }
 .assetPickerRows .assetRow:is(:hover,:focus-visible),:is(#assetListClasses,#novClassOptions,#assetQueryClasses) button:is(:hover,:focus-visible) {background:#e5f0f7}
 .assetPickerRows .assetRowRetired {background:#dce0e4;color:#263540}
@@ -580,7 +584,7 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 @supports not (grid-template-columns:subgrid){
   .assetPickerGrid {display:block}
   .assetPickerGrid :is(.assetListHeader,button.assetRow) {
-    grid-template-columns:4rem 12rem 10rem 12rem 8rem 8rem 10rem 10rem 12rem 12rem 24rem 12rem 17rem;
+    grid-template-columns:4rem 12rem 10rem 12rem 8rem 8rem 10rem 10rem 12rem 12rem 24rem 12rem 17rem 26rem;
     width:100%;white-space:normal
   }
 }
@@ -598,6 +602,9 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 #assetQueryList .assetQueryNoveltyGroup {grid-column:span 2;text-align:center;border-bottom:1px solid #b6ccda}
 #assetQueryList .assetListFields {align-items:center}
 #assetQueryList :is(th,td) {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:.2rem .55rem}
+#assetQueryList .assetNotes,.assetPickerGrid .assetNotes {
+  max-width:clamp(18rem,36vw,34rem);white-space:pre-wrap;overflow-wrap:anywhere;text-align:left
+}
 #assetQueryList th {position:relative;padding:.34rem .85rem .34rem .55rem}
 #assetQueryList th button {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #assetQueryList .assetRow small {display:inline;margin:0 0 0 .5rem}
