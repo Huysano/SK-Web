@@ -308,6 +308,7 @@ function matchesItemSearch(text,number,query){
       if(row&&!row.assetId)row.quantity=event.target.value===''?'':event.target.valueAsNumber;
     });
     addButton.addEventListener('click',addDeliveryItem);
+    draft.addEventListener('click',stepDraftQuantity);
     draft.addEventListener('click',event=>{
       const button=event.target.closest('[data-remove-delivery]');if(!button)return;
       const index=Number(button.dataset.removeDelivery);
@@ -466,10 +467,39 @@ function matchesItemSearch(text,number,query){
     const index=deliveryDraft.findIndex(draft=>!draft.assetId&&draft.itemId===row.itemId);
     $('#deliveryDraft [data-delivery-quantity="'+index+'"]')?.focus?.();
   }
+  function draftQuantityControl(kind,row,index){
+    const item=findItem(row.itemId),delivery=kind==='delivery',whole=delivery&&wholeDeliveryUnits(item);
+    const id=kind+'DraftQuantity'+index,name=esc(row.itemName);
+    const max=delivery?' max="'+esc(itemAvailability(item))+'"':'';
+    return `<span class="draftQuantity"><label for="${id}">Cantidad</label>
+      <input id="${id}" type="number" aria-label="Cantidad de ${name}" data-${kind}-quantity="${index}"
+        required min="${whole?'1':'0.01'}" step="${whole?'1':'any'}"${max} value="${esc(row.quantity)}">
+      <button type="button" data-quantity-step="-1" aria-controls="${id}" aria-label="Disminuir cantidad de ${name}">−</button>
+      <button type="button" data-quantity-step="1" aria-controls="${id}" aria-label="Aumentar cantidad de ${name}">+</button></span>`;
+  }
+  function stepDraftQuantity(event){
+    const button=event.target.closest('[data-quantity-step]');
+    if(!button||incomeSaving||deliverySaving)return;
+    const input=button.parentElement.querySelector('input'),current=input.valueAsNumber;
+    const direction=Number(button.dataset.quantityStep);
+    const row=input.hasAttribute('data-delivery-quantity')?deliveryDraft[input.dataset.deliveryQuantity]:incomeDraft[input.dataset.incomeQuantity];
+    if(!row)return;
+    const whole=input.step==='1',minimum=Number(input.min);
+    const max=input.max===''?Infinity:Number(input.max),maximum=whole?Math.floor(max):max;
+    if(maximum<minimum)return;
+    // Para piezas contadas, detenerse en una unidad. Conservar también las fracciones ingresadas a mano.
+    const fractional=!whole&&(findItem(row.itemId)?.fractionable===true||Number.isFinite(current)&&!Number.isInteger(current));
+    const floor=fractional?minimum:Math.min(1,maximum);
+    let next=1;
+    if(Number.isFinite(current)){
+      const base=whole?(direction>0?Math.floor(current):Math.ceil(current)):current;
+      next=Number((base+direction).toPrecision(15));
+    }
+    input.value=String(Math.min(maximum,Math.max(floor,next)));
+    input.dispatchEvent(new Event('input',{bubbles:true}));
+  }
   function deliveryDraftQuantity(row,index){
-    if(row.assetId)return '<small>'+esc(movementAssetLabel(row))+'</small>';
-    const whole=wholeDeliveryUnits(findItem(row.itemId));
-    return `<label class="draftQuantity">Cantidad <input type="number" aria-label="Cantidad de ${esc(row.itemName)}" data-delivery-quantity="${index}" required min="${whole?'1':'0.01'}" step="${whole?'1':'any'}" value="${esc(row.quantity)}"></label>`;
+    return row.assetId?'<small>'+esc(movementAssetLabel(row))+'</small>':draftQuantityControl('delivery',row,index);
   }
   function selectDeliveryItem(){
     const form=$('#deliveryForm');
@@ -553,6 +583,7 @@ function matchesItemSearch(text,number,query){
       const row=incomeDraft[event.target.dataset.incomeQuantity];
       if(row&&!incomeSaving)row.quantity=event.target.value;
     });
+    draft.addEventListener('click',stepDraftQuantity);
     draft.addEventListener('click',event=>{
       const button=event.target.closest('[data-remove-income]');
       if(!button||incomeSaving)return;
@@ -628,7 +659,7 @@ function matchesItemSearch(text,number,query){
     const fixed=Boolean(row.assetId||row.assetCandidate),item=findItem(row.itemId);
     const details=fixed?[movementAssetLabel(row),incomePurpose(row),row.originMine,row.receivedState,row.notes].filter(Boolean).join(' · '):
       'Existencia disponible: '+itemAvailability(item)+' '+(item?.unit||item?.CI_UNIDAD_MEDIDA||'unidades');
-    const quantity=fixed?'':`<label class="draftQuantity">Cantidad <input type="number" required min="0.01" step="any" value="${esc(row.quantity)}" data-income-quantity="${index}" aria-label="Cantidad de ${esc(row.itemName)}"></label>`;
+    const quantity=fixed?'':draftQuantityControl('income',row,index);
     return `<article class="incomeSelectionCard" tabindex="-1" aria-labelledby="incomeCardTitle-${index}">
       <div class="incomeCardDetails"><h3 id="incomeCardTitle-${index}">${esc(row.itemName)}</h3><small>${esc(details)}</small></div>
       ${quantity}<button type="button" data-remove-income="${index}" aria-label="Quitar ${esc(row.itemName)}">Quitar</button></article>`;
