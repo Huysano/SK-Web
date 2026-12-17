@@ -396,7 +396,7 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #incomeForm[data-asset-step="search"] [data-income-mode="new"]{width:100%;min-height:44px;background:#eef3f7;border:1px solid #b9c8d3}
 
 #deliveryForm[data-delivery-mode="assignment"] :is(#addDeliveryItem,#deliveryDraft[hidden]){display:none}
-#deliveryForm[data-delivery-mode="assignment"] #deliveryDraft{border:0;padding:0;background:transparent;gap:10px}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryDraft,#incomeDraft{border:0;padding:0;background:transparent;row-gap:3px}
 #deliveryDraft .deliverySelectionCard{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:12px;border:1px solid #9dbda9;border-inline-start:5px solid #38714f;border-radius:10px;background:#f2f8f3}
 #deliveryDraft .deliverySelectionCard:focus-visible{outline:2px solid #397497;outline-offset:2px}
 .deliveryCardHead{display:flex;align-items:center;justify-content:space-between;gap:8px}
@@ -434,7 +434,6 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 
 #incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #incomeDraft[hidden],#incomeForm #incomeNotesField[hidden]{display:none}
-#incomeDraft{border:0;padding:0;background:transparent;gap:6px}
 #incomeDraft .incomeSelectionCard{
  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;
  padding:7px 10px;border:1px solid #9dbda9;border-inline-start:4px solid #38714f;border-radius:8px;background:#f2f8f3;

@@ -163,3 +163,11 @@ body:has(#plazaNavigation:not([hidden])) #deliveryScrollTop{bottom:calc(80px + e
 #plazaShiftInfo{display:inline-flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px;max-width:100%;padding:6px 10px;text-align:left;color:#173d59;background:#edf4f7;border:0;border-radius:6px;overflow-wrap:anywhere}
 #plazaShiftInfo span,#plazaShiftHelp{font-size:.85rem}
 #plazaShiftHelp{display:block;margin:4px 10px;color:#425a6b}
+
+/* Encabezado compacto al registrar ingresos y entregas. */
+main:has(#income.active,#delivery.active form[data-delivery-mode="assignment"]){padding-block-start:6px}
+#app:has(#income.active,#delivery.active form[data-delivery-mode="assignment"]) #plazaNavigation{margin-block:0 2px}
+#app:has(#income.active,#delivery.active form[data-delivery-mode="assignment"]) #plazaShiftSummary{margin-block:0 4px}
+#app:has(#income.active,#delivery.active form[data-delivery-mode="assignment"]) #plazaShiftInfo{
+ display:flex;width:fit-content;min-height:26px;padding-block:2px;row-gap:1px;align-content:center;
+}
