@@ -1,11 +1,11 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../sync-api.js'),'utf8');
-function client({role='assistant',pending=[],respond,background}={}){
+function client({role='assistant',pending=[],respond,background,requireOnlineSession}={}){
  let token='old',locks=0,waits=0,writes=0;const requests=[],status={textContent:''},states=[],alerts=[];
  const store=new Map(),window={SK_SYNC_CONFIG:{apiUrl:'https://script.google.com/macros/s/test/exec'},
  SKAdminSyncUI:{setState:state=>states.push(state)},
- SKAdminAuth:{ready:()=>Boolean(token),user:()=>({role}),token:()=>token,
+ SKAdminAuth:{requireOnlineSession,ready:()=>Boolean(token),user:()=>({role}),token:()=>token,
  waitForLoginRenewal:async()=>{waits++;if(background)await background(value=>{token=value})},
  sessionRejected:sent=>{if(token===sent){locks++;token=null;}}},
  addEventListener(){},dispatchEvent(){},writeSyncedSnapshot:async()=>{writes++}};
@@ -45,4 +45,12 @@ test('Admin negocia revisiones fiables, reutiliza la revisión y fuerza la lectu
  const c=client({respond:()=>({ok:true,data:{personal:[],assets:[]},updatedAt:'new-revision',capabilities:{collaboratorRevisionsV1:true}})});
  assert.equal(await c.sync({silent:true}),true);assert.equal(await c.sync({silent:true}),true);assert.equal(await c.sync({silent:false}),true);
  assert.deepEqual(c.requests.map(q=>q.since),['','new-revision','']);
+});
+
+test('el acceso local permite conservar pendientes hasta renovar la sesión central',async()=>{
+ const pending=[{id:'local',syncState:'pending'}];
+ const c=client({pending,requireOnlineSession(){throw new Error('Acceso local activo. Vuelve a ingresar con internet.')}});
+ assert.equal(await c.sync({silent:true}),false);
+ assert.deepEqual(c.requests,[]);assert.equal(c.locks,0);assert.equal(c.writes,0);
+ assert.match(c.status.textContent,/Acceso local activo/);assert.equal(pending[0].syncState,'pending');
 });

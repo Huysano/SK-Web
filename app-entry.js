@@ -36,7 +36,7 @@
   let announced='',lastSignal=0;
   async function signal(token,closing=false){
    const url=window.SK_SYNC_CONFIG?.apiUrl;
-   if(!url||!token||navigator.onLine===false||(!closing&&document.hidden))return;
+   if(!url||!token||end(token)<=Date.now()||navigator.onLine===false||(!closing&&document.hidden))return;
    if(!closing&&announced===token&&Date.now()-lastSignal<110000)return;
    announced=token;lastSignal=Date.now();
    try{
@@ -61,13 +61,18 @@
    const raw=localStorage.getItem(key(token));
    // Las sesiones anteriores a esta versión fueron emitidas por el servidor por 12 horas.
    const last=raw===null?until-12*hour:Number(raw);
-   if(!(last>0)||last>now||now>=until||now-last>offlineLimit){
+   // Solo signedIn y synced escriben una confirmación positiva para esta firma.
+   // Una fecha estimada de una sesión antigua nunca da acceso después de su vencimiento.
+   const confirmedAdmin=scope==='admin'&&raw!==null&&last>0&&last<until;
+   const localEnd=confirmedAdmin?last+offlineLimit+1:Math.min(until,last+offlineLimit+1);
+   if(!(last>0)||last>now||now>=localEnd){
     if(raw!=='0')localStorage.setItem(key(token),'0');
     return 0;
    }
-   return Math.min(until,last+offlineLimit+1);
+   return localEnd;
   }
   function allows(token){return Boolean(deadline(token));}
+  function onlineSessionValid(token){return allows(token)&&end(token)>Date.now();}
   function check(){
    const token=current();
    const next=deadline(token);
@@ -86,7 +91,8 @@
    if(!token||token!==current()||!check())throw new Error(loginMessage);
   }
   function signedIn(token){
-   if(!(end(token)>Date.now()))throw new Error(loginMessage);
+   const until=end(token);
+   if(!Number.isFinite(until)||until<=Date.now()||(scope==='admin'&&localStorage.getItem(key(token))==='0'))throw new Error(loginMessage);
    localStorage.setItem(key(token),String(Date.now()));
    sessionStorage.removeItem(notice);
    announced=token;lastSignal=Date.now();
@@ -99,12 +105,16 @@
    }
   }
   function synced(token){
-   if(token&&token===current()&&check()){
+   if(token&&token===current()&&check()&&end(token)>Date.now()){
     localStorage.setItem(key(token),String(Date.now()));check();
    }
   }
-  function reject(token){
-   if(token&&token===current()){localStorage.setItem(key(token),'0');check();}
+  function reject(token,savedLogin=false){
+   if(!token)return;
+   const active=token===current();
+   if(!active&&!(scope==='admin'&&savedLogin&&end(token)>0))return;
+   localStorage.setItem(key(token),'0');
+   if(active)check();
   }
   function guardEvent(event){
    if(current()&&!check()){event.preventDefault();event.stopImmediatePropagation();}
@@ -112,7 +122,7 @@
   for(const name of ['focus','pageshow','online','storage'])window.addEventListener(name,check);
   document.addEventListener('visibilitychange',check);
   for(const name of ['submit','click'])window.addEventListener(name,guardEvent,true);
-  return {allows,check,signedIn,signedOut,synced,reject,requireActive,loginMessage,notice:()=>sessionStorage.getItem(notice)?loginMessage:''};
+  return {allows,onlineSessionValid,check,signedIn,signedOut,synced,reject,requireActive,loginMessage,notice:()=>sessionStorage.getItem(notice)?loginMessage:''};
  }
  const rejected=message=>/sesi[oó]n.*(?:venci[oó]|vencida|no v[aá]lida|revocada)|inicia sesi[oó]n|(?:cuenta|equipo).*no tiene acceso/i.test(String(message||''));
  window.SKEntry={sessionPolicy,rejected};

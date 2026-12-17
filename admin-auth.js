@@ -14,7 +14,14 @@ function createDeviceAccess(namespace) {
     const hex = (bytes) => Array.from(bytes, b => b.toString(16).padStart(2, '0')).join('');
     async function hash(password, salt) { const material = await crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveBits']); return hex(new Uint8Array(await crypto.subtle.deriveBits({ name: 'PBKDF2', salt: new TextEncoder().encode(salt), iterations: 150000, hash: 'SHA-256' }, material, 256))); }
     return {
-        async remember(username, password, session) { const salt = hex(crypto.getRandomValues(new Uint8Array(16))), derived = await hash(password, salt), rows = read(); rows[id(username)] = { salt, hash: derived, session, confirmedAt: new Date().toISOString() }; write(rows); },
+        async remember(username, password, session, stillCurrent) {
+            const salt = hex(crypto.getRandomValues(new Uint8Array(16)));
+            const derived = await hash(password, salt);
+            if (!stillCurrent()) return;
+            const rows = read();
+            rows[id(username)] = { salt, hash: derived, session, confirmedAt: new Date().toISOString() };
+            write(rows);
+        },
         async verify(username, password) { const row = read()[id(username)]; if (!row || await hash(password, row.salt) !== row.hash)
             return null; return row.session; },
         byToken(token) { return Object.values(read()).find(row => row.session?.token === token)?.session || null; },
@@ -23,7 +30,6 @@ function createDeviceAccess(namespace) {
                 row.session = session;
                 row.confirmedAt = new Date().toISOString();
             } write(rows); },
-        remove(username) { const rows = read(); delete rows[id(username)]; write(rows); },
         revokeToken(token) { const rows = read(); for (const name of Object.keys(rows))
             if (rows[name].session?.token === token)
                 delete rows[name]; write(rows); }
@@ -49,17 +55,35 @@ function validUser(value){return Boolean(value&&typeof value==='object'&&typeof 
 function checkSession(result,sessionToken){if(typeof sessionToken!=='string'||!sessionToken.trim()||!validUser(result?.user))throw new Error('El servidor no devolvió una sesión completa. Reintenta la comprobación de acceso.');return {...result.user,name:result.user.name||result.user.username}}
 const assistantViews=new Set(['home','queries','inventoryStockQuery','assetQuery','assetOverview','assetNoveltyQuery','documentQuery','personQuery','plazaMovements','productionMovements','personal','assets','novelties','actas','optionCatalog']);
 const api=()=>window.SK_SYNC_CONFIG?.apiUrl||'';
+class AccessConnectionError extends Error{}
+function rejectedCredentials(error){
+ return error.centralResponse&&/contraseña|credenciales|desactiv|no (?:está habilitad|tiene acceso)|no autorizado|usuario.*incorrect/i.test(error.message);
+}
+const reconnectMessage='Acceso local activo. Para usar la base central, cierra sesión y vuelve a ingresar con internet. Tus pendientes siguen guardados.';
+function requireOnlineSession(){
+ if(token&&!sessionPolicy.onlineSessionValid(token))throw new Error(reconnectMessage);
+}
 async function request(action,body={},withKey=false){
  if(!api())throw new Error('El servicio central no está configurado');
- const payload={action,...body};if(token)payload.token=token;if(withKey)payload.key=window.SK_SYNC_CONFIG?.apiKey||'';
+ const payload={action,...body};
+ if(token&&!['adminLogin','adminBootstrap','adminStatus'].includes(action)){requireOnlineSession();payload.token=token}
+ if(withKey)payload.key=window.SK_SYNC_CONFIG?.apiKey||'';
  const controller=new AbortController();let timer;
- const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(new Error('El servicio no respondió en 30 segundos. Reintenta la conexión; los registros locales se conservan.'));controller.abort()},30000)});
+ const expired=new Promise((_,reject)=>{timer=setTimeout(()=>{reject(new AccessConnectionError('El servicio no respondió en 30 segundos. Reintenta la conexión; los registros locales se conservan.'));controller.abort()},30000)});
  try{
   const exchange=(async()=>{
-   const response=await fetch(api(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
-   if(!response.ok)throw new Error('El servicio respondió '+response.status+'. Reintenta la conexión.');
-   const text=await response.text();let result;try{result=JSON.parse(text)}catch(_){throw new Error('El servidor no devolvió una respuesta válida. Reintenta la conexión.');}
-   if(!result?.ok){if(action!=='adminLogin'&&window.SKEntry.rejected(result?.error))sessionPolicy.reject(payload.token);throw new Error(result?.error||'Solicitud rechazada');}return result;
+   let response,text;
+   try{
+    response=await fetch(api(),{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(payload),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
+    if(response.ok)text=await response.text();
+   }catch{throw new AccessConnectionError('No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.');}
+   if(!response.ok){
+    const message='El servicio respondió '+response.status+'. Reintenta la conexión.';
+    if([502,503,504].includes(response.status))throw new AccessConnectionError(message);
+    throw new Error(message);
+   }
+   let result;try{result=JSON.parse(text)}catch(_){throw new Error('El servidor no devolvió una respuesta válida. Reintenta la conexión.');}
+   if(!result?.ok){if(action!=='adminLogin'&&window.SKEntry.rejected(result?.error))sessionPolicy.reject(payload.token);throw Object.assign(new Error(result?.error||'Solicitud rechazada'),{centralResponse:true});}return result;
   })();
   return await Promise.race([exchange,expired]);
  }finally{clearTimeout(timer)}
@@ -73,8 +97,45 @@ function requireAssetOperation(asset){
 }
 function canManageAssets(){return ready()}
 function canView(view){return view!=='consumption'&&view!=='inventoryStockAdmin'&&ready()&&(isAdmin()||assistantViews.has(view))}
-function saveSession(result,online=true){const nextUser=checkSession(result,result.token);if(online)sessionPolicy.signedIn(result.token);else if(!sessionPolicy.allows(result.token))throw new Error(sessionPolicy.loginMessage);token=result.token;user=nextUser;validated=true;sessionStorage.setItem('skAdminToken',token);sessionStorage.setItem('skAdminUser',JSON.stringify(user));applyPermissions();hideGate();window.dispatchEvent(new CustomEvent('skadmin-authenticated',{detail:{user}}));window.skSyncApi?.sync?.({silent:true})}
-async function renewLogin(username,password,previousToken){try{const result=await request('adminLogin',{username,password});if(token!==previousToken)return;saveSession(result);await deviceAccess.remember(username,password,result)}catch(error){if(/contraseña|credenciales|desactiv|no tiene acceso|no autorizado|usuario.*incorrect/i.test(error.message)&&token===previousToken){deviceAccess.remove(username);logout()}}}
+function openSession(result){
+ const nextUser=checkSession(result,result.token);
+ if(!sessionPolicy.allows(result.token))throw new Error(sessionPolicy.loginMessage);
+ sessionStorage.setItem('skAdminToken',result.token);sessionStorage.setItem('skAdminUser',JSON.stringify(nextUser));
+ token=result.token;user=nextUser;validated=true;
+ applyPermissions();hideGate();
+ window.dispatchEvent(new CustomEvent('skadmin-authenticated',{detail:{user}}));
+ window.skSyncApi?.sync?.({silent:true});
+}
+async function confirmOnlineLogin(username,password,result,previousToken=token){
+ checkSession(result,result.token);
+ try{sessionPolicy.signedIn(result.token)}catch(error){
+  if(error.message===sessionPolicy.loginMessage)throw error;
+  throw new Error('El dispositivo no pudo guardar la sesión. Revisa el espacio disponible y vuelve a ingresar.');
+ }
+ const stillCurrent=()=>token===previousToken;
+ let stored=true;
+ try{await deviceAccess.remember(username,password,result,stillCurrent)}catch{stored=false}
+ if(!stillCurrent())return;
+ openSession(result);
+ let warning=$('#adminOfflineLoginWarning');
+ if(stored){warning?.remove();return;}
+ if(!warning){
+  warning=document.createElement('p');warning.id='adminOfflineLoginWarning';warning.setAttribute('role','status');
+  $('#adminHomeUser')?.after(warning);
+ }
+ warning.textContent='Ingresaste con conexión. El dispositivo no pudo guardar tu acceso sin internet. Revisa el espacio disponible y vuelve a ingresar con conexión.';
+}
+function revokeSavedLogin(rejectedToken){
+ try{deviceAccess.revokeToken(rejectedToken)}finally{sessionPolicy.reject(rejectedToken,true)}
+}
+async function renewLogin(username,password,previousToken){
+ try{
+  const result=await request('adminLogin',{username,password});
+  if(token===previousToken)await confirmOnlineLogin(username,password,result,previousToken);
+ }catch(error){
+  if(rejectedCredentials(error))revokeSavedLogin(previousToken);
+ }
+}
 function logout(){sessionStorage.removeItem('skAdminToken');sessionStorage.removeItem('skAdminUser');token='';user=null;validated=false;location.reload()}
 document.addEventListener('click',event=>{
  if(event.target.closest('#adminHomeLogout')){sessionPolicy.signedOut?.();logout()}
@@ -133,10 +194,48 @@ function gate(){
   if(new URLSearchParams(location.search).has('appUpdate'))$('#adminAuthIntro').textContent='Actualizando…';
   return box
 }
-function accessErrorMessage(error){const message=String(error?.message||error||'');if(message===sessionPolicy.loginMessage)return message;return /load failed|failed to fetch|networkerror|network request failed|fetch failed|internet|conexión/i.test(message)?'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.':message||'No se pudo completar la solicitud. Inténtalo de nuevo.'}
+function accessErrorMessage(error){const message=String(error?.message||error||'');return /load failed|failed to fetch|networkerror|network request failed|fetch failed/i.test(message)?'No se pudo conectar con el servidor. Revisa tu conexión e inténtalo de nuevo.':message||'No se pudo completar la solicitud. Inténtalo de nuevo.'}
 function showAccessRetry(error){$('#adminAuthIntro').textContent='No fue posible comprobar el acceso.';$('#adminAuthStatus').textContent=accessErrorMessage(error);$('#adminAuthBody').innerHTML='<div class="adminAuthRecovery"><button type="button" id="adminAuthRetry">REINTENTAR</button><button type="button" id="adminAuthOtherUser">INGRESAR DE NUEVO</button></div>';$('#adminAuthRetry').addEventListener('click',()=>{$('#adminAuthIntro').textContent='Comprobando acceso…';$('#adminAuthStatus').textContent='';$('#adminAuthRetry').disabled=true;init()});$('#adminAuthOtherUser').addEventListener('click',()=>{sessionStorage.removeItem('skAdminToken');sessionStorage.removeItem('skAdminUser');token='';user=null;validated=false;init()})}
-function loginForm(){const box=gate();$('#adminAuthIntro').textContent='INICIAR SESIÓN';$('#adminAuthBody').innerHTML='<form id="adminLoginForm"><label>Usuario<input name="username" autocomplete="username" autocapitalize="none" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label><button>Ingresar</button></form>';$('#adminLoginForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.currentTarget.querySelector('button'),fields=new FormData(event.currentTarget);button.disabled=true;$('#adminAuthStatus').textContent='Verificando…';try{const username=String(fields.get('username')),password=String(fields.get('password')||''),cached=await deviceAccess.verify(username,password);if(cached&&sessionPolicy.allows(cached.token)&&!(navigator.onLine&&username.trim().toLowerCase()==='admin')){saveSession(cached,false);if(navigator.onLine)startLoginRenewal(username,password,cached.token);}else{if(cached&&!navigator.onLine)throw new Error(sessionPolicy.loginMessage);if(!navigator.onLine)throw new Error('El primer acceso de esta cuenta en este dispositivo requiere conexión.');const result=await request('adminLogin',{username,password});saveSession(result);await deviceAccess.remember(username,password,result)}}catch(error){$('#adminAuthStatus').textContent=accessErrorMessage(error)}finally{button.disabled=false}})}
-function bootstrapForm(){const box=gate();$('#adminAuthIntro').textContent='Crea tu cuenta de Administrador principal. Este paso se realiza una sola vez.';$('#adminAuthBody').innerHTML='<form id="adminBootstrapForm"><label>NOMBRE<input name="name" autocomplete="name" required></label><label>USUARIO<input name="username" minlength="4" autocomplete="username" autocapitalize="none" required></label><label>CONTRASEÑA<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><label>CONFIRMAR CONTRASEÑA<input name="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></label><button>CREAR ADMINISTRADOR PRINCIPAL</button></form>';$('#adminBootstrapForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.currentTarget.querySelector('button'),fields=new FormData(event.currentTarget),password=String(fields.get('password'));if(password!==String(fields.get('confirmPassword')))return $('#adminAuthStatus').textContent='Las contraseñas no coinciden.';button.disabled=true;$('#adminAuthStatus').textContent='Creando acceso seguro…';try{const result=await request('adminBootstrap',{name:fields.get('name'),username:fields.get('username'),password},true);saveSession(result);await deviceAccess.remember(String(fields.get('username')),password,result)}catch(error){$('#adminAuthStatus').textContent=error.message}finally{button.disabled=false}})}
+async function login(username,password){
+ const cached=await deviceAccess.verify(username,password);
+ const available=cached&&sessionPolicy.allows(cached.token);
+ if(!navigator.onLine){
+  if(available)return openSession(cached);
+  throw new Error(cached?sessionPolicy.loginMessage:'Acceso local no disponible. Verifica el usuario y la contraseña o ingresa primero con conexión en este dispositivo.');
+ }
+ if(available&&sessionPolicy.onlineSessionValid(cached.token)&&username.trim().toLowerCase()!=='admin'){
+  openSession(cached);
+  startLoginRenewal(username,password,cached.token);
+  return;
+ }
+ let result;
+ try{
+  result=await request('adminLogin',{username,password});
+ }catch(error){
+  if(error instanceof AccessConnectionError&&cached){
+   if(sessionPolicy.allows(cached.token))return openSession(cached);
+   throw new Error(sessionPolicy.loginMessage);
+  }
+  if(cached&&rejectedCredentials(error))revokeSavedLogin(cached.token);
+  throw error;
+ }
+ await confirmOnlineLogin(username,password,result);
+}
+function loginForm(){
+ gate();
+ $('#adminAuthIntro').textContent='INICIAR SESIÓN';
+ $('#adminAuthBody').innerHTML='<form id="adminLoginForm"><label>Usuario<input name="username" autocomplete="username" autocapitalize="none" required></label><label>Contraseña<input name="password" type="password" autocomplete="current-password" required></label><button>Ingresar</button></form>';
+ $('#adminLoginForm').addEventListener('submit',async event=>{
+  event.preventDefault();
+  const button=event.currentTarget.querySelector('button'),fields=new FormData(event.currentTarget);
+  if(button.disabled)return;
+  button.disabled=true;$('#adminAuthStatus').textContent='Verificando…';
+  try{await login(String(fields.get('username')),String(fields.get('password')||''))}
+  catch(error){$('#adminAuthStatus').textContent=accessErrorMessage(error)}
+  finally{button.disabled=false}
+ });
+}
+function bootstrapForm(){const box=gate();$('#adminAuthIntro').textContent='Crea tu cuenta de Administrador principal. Este paso se realiza una sola vez.';$('#adminAuthBody').innerHTML='<form id="adminBootstrapForm"><label>NOMBRE<input name="name" autocomplete="name" required></label><label>USUARIO<input name="username" minlength="4" autocomplete="username" autocapitalize="none" required></label><label>CONTRASEÑA<input name="password" type="password" minlength="8" autocomplete="new-password" required></label><label>CONFIRMAR CONTRASEÑA<input name="confirmPassword" type="password" minlength="8" autocomplete="new-password" required></label><button>CREAR ADMINISTRADOR PRINCIPAL</button></form>';$('#adminBootstrapForm').addEventListener('submit',async event=>{event.preventDefault();const button=event.currentTarget.querySelector('button'),fields=new FormData(event.currentTarget),password=String(fields.get('password'));if(password!==String(fields.get('confirmPassword')))return $('#adminAuthStatus').textContent='Las contraseñas no coinciden.';button.disabled=true;$('#adminAuthStatus').textContent='Creando acceso seguro…';try{const result=await request('adminBootstrap',{name:fields.get('name'),username:fields.get('username'),password},true);try{await confirmOnlineLogin(String(fields.get('username')),password,result)}catch(error){loginForm();throw error}}catch(error){$('#adminAuthStatus').textContent=error.message}finally{button.disabled=false}})}
 function hideGate(){$('#adminAuthGate')?.setAttribute('hidden','')}
 function applyPermissions(){document.body.dataset.adminRole=ready()?user.role:'';const home=$('#home .homeAccess');if(home&&isAdmin()&&!$('#adminUsersBtn')){const button=document.createElement('button');button.id='adminUsersBtn';button.type='button';button.className='homeAccessBtn adminUsersBtn';button.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS WEB ADMIN</span><img class="adminAccessLogo" src="icons/sk-admin-win-256.png" width="34" height="34" alt="">';button.addEventListener('click',openUsers);
  const row=home.querySelector('.adminAccessRow')||home;
@@ -179,7 +278,12 @@ async function openUsers(){
  overlay.hidden=false;resetUserForm();$('#adminUsersStatus').textContent='Cargando personal y accesos…';
  try{const results=await Promise.all([loadUsers(),all('personal')]);adminPeople=results[1]||[];renderAdminPeople();$('#adminUsersStatus').textContent=''}catch(error){$('#adminUsersStatus').textContent=error.message}
 }
-async function refreshAccess(){if(!token||!sessionPolicy.check()||!navigator.onLine)return;const previousToken=token;try{const result=await request('adminWhoAmI');if(token!==previousToken)return;const current=checkSession(result,token);user=current;validated=true;sessionStorage.setItem('skAdminUser',JSON.stringify(user));deviceAccess.refresh(token,{token,user});applyPermissions();}catch(error){if(token!==previousToken)return;if(/cuenta.*no tiene acceso|acceso no autorizado|desactiv/i.test(error.message)){deviceAccess.revokeToken(token);logout();}else if(/sesión.*venció|inicia sesión/i.test(error.message)){const status=$('#syncStatus');if(status)status.textContent='Acceso local · vuelve a ingresar para renovar la sincronización';}}}
+async function refreshAccess(){if(!token||!sessionPolicy.check()||!navigator.onLine)return;
+ if(!sessionPolicy.onlineSessionValid(token)){
+  const status=$('#syncStatus');if(status)status.textContent=reconnectMessage;
+  return;
+ }
+ const previousToken=token;try{const result=await request('adminWhoAmI');if(token!==previousToken)return;const current=checkSession(result,token);user=current;validated=true;sessionStorage.setItem('skAdminUser',JSON.stringify(user));deviceAccess.refresh(token,{token,user});applyPermissions();}catch(error){if(token!==previousToken)return;if(/cuenta.*no tiene acceso|acceso no autorizado|desactiv/i.test(error.message)){deviceAccess.revokeToken(token);logout();}else if(/sesión.*venció|inicia sesión/i.test(error.message)){const status=$('#syncStatus');if(status)status.textContent='Acceso local · vuelve a ingresar para renovar la sincronización';}}}
 async function init(){gate().hidden=false;validated=false;applyPermissions();if(token&&!sessionPolicy.check())return;if(token&&validUser(user)){validated=true;applyPermissions();hideGate();window.dispatchEvent(new CustomEvent('skadmin-authenticated',{detail:{user}}));if(navigator.onLine)void refreshAccess();return;}if(token){try{const current=await request('adminWhoAmI');user=checkSession(current,token);validated=true;sessionStorage.setItem('skAdminUser',JSON.stringify(user));applyPermissions();hideGate();return;}catch{token='';user=null;sessionStorage.removeItem('skAdminToken');sessionStorage.removeItem('skAdminUser');}}
 loginForm();$('#adminAuthStatus').textContent=sessionPolicy.notice();if(new URLSearchParams(location.search).get('setupAdmin')==='1'){try{const status=await request('adminStatus');if(status.configured===false&&!ready())bootstrapForm()}catch(error){if(!ready())$('#adminAuthStatus').textContent=accessErrorMessage(error)}}}
 window.addEventListener('online',()=>void refreshAccess());window.addEventListener('skweb-synced',()=>void refreshAccess());
@@ -189,7 +293,7 @@ window.addEventListener('skadmin-permissions',polishAdminUsersButton);
 document.addEventListener('click',event=>{const button=event.target.closest?.('[data-view],[data-home-view],[data-open]');if(!button)return;const view=button.dataset.view||button.dataset.homeView||button.dataset.open;if(button.classList.contains('homeAccessRegister'))return;if(view&&!canView(view)){event.preventDefault();event.stopImmediatePropagation()}},true);
 document.addEventListener('submit',event=>{const view=event.target.closest?.('main .view');if(view&&!canView(view.id)){event.preventDefault();event.stopImmediatePropagation()}},true);
 
-window.SKAdminAuth={waitForLoginRenewal,requireActive:()=>sessionPolicy.requireActive(token),sessionRejected:sessionPolicy.reject,synced:sessionPolicy.synced,token:()=>token,user:()=>user,ready,isOwner,isAdmin,retiredReadOnly,requireAssetOperation,canManageAssets,canView,request,logout,openUsers};
+window.SKAdminAuth={requireOnlineSession,waitForLoginRenewal,requireActive:()=>sessionPolicy.requireActive(token),sessionRejected:sessionPolicy.reject,synced:sessionPolicy.synced,token:()=>token,user:()=>user,ready,isOwner,isAdmin,retiredReadOnly,requireAssetOperation,canManageAssets,canView,request,logout,openUsers};
  function mountSettings(){
   const auth=window.SKAdminAuth,host=document.querySelector('#adminUserManagement .adminAccessRow');
   if(!host||!auth)return;

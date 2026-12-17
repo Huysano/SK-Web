@@ -16,7 +16,7 @@ const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=2026
  "../produccion/warehouse.css?v=20261216-130434",
  "../desmin/app.css?v=20261212-125457",
  "../sync-config.js",
- "../app-entry.js?v=20261213-100906",
+ "../app-entry.js?v=20261217-150303",
  "../record-text-limits.js?v=obras-20261211",
  "../movement-time.js?v=obras-20261211",
  "../inventory-reference.js?v=obras-20261211",

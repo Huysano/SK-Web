@@ -127,6 +127,7 @@
   async function send(snapshot,forceFull=false,versions){
     let lastError;
     for(let attempt=1;attempt<=2;attempt++){
+      window.SKAdminAuth?.requireOnlineSession?.();
       const sentToken=window.SKAdminAuth?.token?.()||'';
       try{return await sendOnce(snapshot,attempt,forceFull,versions)}catch(error){
         lastError=error;
@@ -458,6 +459,10 @@
     else if(!window.SKAdminAuth?.ready?.())unavailable='Inicia sesión con internet para sincronizar SK Admin.';
     if(unavailable){
       if(!options.silent)syncIncomplete(unavailable);
+      return Promise.resolve(false);
+    }
+    try{window.SKAdminAuth.requireOnlineSession?.()}catch(error){
+      syncIncomplete(error.message,'idle');
       return Promise.resolve(false);
     }
     if(activePromise){queued=true;return activePromise}

@@ -20,7 +20,7 @@ function fixture(scope='plaza'){
  }
  return {policy,device,session,listeners,active:t=>{token=t;},login(t){policy.signedIn(t);token=t;policy.check();},advance:h=>{now+=h*hour;},tick:ms=>{now+=ms;},timer:()=>deadline,get locks(){return locks;}};
 }
-for(const scope of ['admin','plaza','production','labor']){
+for(const scope of ['plaza','production','labor','desmin','obras','selectivos']){
  test(scope+' acepta sesiones anteriores vigentes y respeta su vencimiento aunque sincronice antes',()=>{
   for(const principal of [false,true]){
    const c=fixture(scope),t=c.session(12,principal);
@@ -31,6 +31,32 @@ for(const scope of ['admin','plaza','production','labor']){
   }
  });
 }
+test('SK Web conserva 36 horas locales desde la confirmación e impide usar el token central vencido',()=>{
+ for(const principal of [false,true]){
+  const c=fixture('admin'),t=c.session(12,principal);c.login(t);
+  c.advance(11);c.policy.synced(t);assert.equal(c.policy.onlineSessionValid(t),true);
+  c.advance(1);assert.equal(c.policy.onlineSessionValid(t),false);c.policy.requireActive(t);
+  c.advance(10);c.policy.synced(t);c.listeners.pageshow();c.listeners.online();c.policy.signedOut();
+  c.advance(25);assert.equal(c.policy.check(),true);
+  c.tick(1);c.timer().fn();assert.equal(c.locks,1);assert.equal(c.policy.allows(t),false);
+ }
+});
+test('SK Web exige una confirmación real y vigente para ampliar el acceso local',()=>{
+ const c=fixture('admin'),t=c.session(12);c.active(t);
+ assert.equal(c.policy.check(),true); // Sesión antigua sin comprobante en este dispositivo.
+ c.advance(12);assert.equal(c.policy.check(),false);
+ assert.throws(()=>c.policy.signedIn(t),/Sesión vencida/);
+ const confirmed=c.session(12,true);c.login(confirmed);
+ c.advance(14);assert.equal(c.policy.allows(confirmed),true);
+ c.policy.reject(confirmed);assert.equal(c.policy.allows(confirmed),false);
+ c.policy.synced(confirmed);assert.equal(c.policy.allows(confirmed),false);
+});
+test('SK Web no admite una supuesta confirmación posterior al vencimiento central',()=>{
+ const c=fixture('admin'),t=c.session(12);c.active(t);c.advance(14);
+ const prefix='sk:offline-session:v1:admin:';
+ c.device.setItem(prefix+t.split('.').at(-1),String(Date.UTC(2026,10,25)+13*hour));
+ assert.equal(c.policy.check(),false);
+});
 test('la última sincronización confirmada mueve la ventana de 36 horas sin exceder la vigencia',()=>{
  const c=fixture(),t=c.session(100);c.login(t);
  c.advance(24);c.policy.synced(t);
