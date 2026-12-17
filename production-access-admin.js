@@ -12,7 +12,7 @@ function mount(){
  desmin.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE DESMIN</span><img class="adminAccessLogo" src="desmin/icon-192.png?v=20261212-114858" width="34" height="34" alt="">';
  const obras=document.createElement('button');
  obras.type='button';obras.id='obrasUsersBtn';obras.className='homeAccessBtn';
- obras.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE OBRAS CIVILES</span><img class="adminAccessLogo" src="obras-civiles/icon-192.png?v=20261212-101602" width="34" height="34" alt="">';
+ obras.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE SOSTENIMIENTO</span><img class="adminAccessLogo" src="obras-civiles/icon-192.png?v=20261212-101602" width="34" height="34" alt="">';
  const selectivos=document.createElement('button');
  selectivos.type='button';selectivos.id='selectivosUsersBtn';selectivos.className='homeAccessBtn';
  selectivos.innerHTML='<span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE SELECTIVOS</span><img class="adminAccessLogo" src="selectivos/icon-192.png?v=20261212-182716" width="34" height="34" alt="">';
@@ -26,7 +26,7 @@ const apps={
  admin:{name:'SK Web Admin',roles:{assistant:'Auxiliar administrativo',admin:'Administrador'}},
  plaza:{name:'Plaza Blending',roles:{assistant:'Auxiliar',operator:'Bodeguero/a',admin:'Administrador',supervisor:'Supervisor/a'}},
  selectivos:{name:'Selectivos',roles:{warehouse:'Bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}},
- obras:{name:'Obras Civiles',roles:{warehouse:'Bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}},
+ obras:{name:'Sostenimiento',roles:{warehouse:'Bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}},
  desmin:{name:'DESMIN',roles:{warehouse:'Bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}},
  production:{name:'Producción',roles:{mechanic:'Mecánico',warehouse:'Bodeguero/a',mechanic_warehouse:'Mecánico y bodeguero/a',assistant:'Auxiliar',admin:'Administrador'}}
 };

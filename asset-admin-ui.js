@@ -243,7 +243,7 @@ window.SKAssetListLabel=cleanLabel;
 function installAssetList(){window.assetLabel=window.SKAssetOwnership.label;window.renderAssetList=window.SKAssetOwnership.render}
 function fillAssignedArea(value){
  const control=document.querySelector('#assetForm')?.elements.areaInicial;if(!control)return;
- const current=value??control.value,areas=window.SKAssetRules.custodyAreas();
+ const current=window.SKAssetRules.custodyAreaName(value??control.value),areas=window.SKAssetRules.custodyAreas();
  control.replaceChildren(new Option('Seleccionar área…',''),...areas.map(area=>new Option(area,area)));
  if(current&&!areas.includes(current))control.add(new Option(current,current));
  control.value=current;

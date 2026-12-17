@@ -24,11 +24,11 @@ test('Novedades conserva el origen al corregir, anular y sincronizar una revista
  const later=event('dos','10:00',{areaActual:'Obras Civiles',mina:'El Silencio',areaInicial:'DESMIN',ubicacion:'Socavón, Nivel 4, Corte 370'});
  const ack=s.sync([later]);
  assert.equal(ack.capabilities.assetCustodyV1,true);
- assertPlacement(s.book.assets[0],'Sandra K','Obras Civiles');
+ assertPlacement(s.book.assets[0],'Sandra K','Sostenimiento');
  const saved=s.book.novelties[0];assert.equal(saved.areaInicial,undefined);assert.equal(saved.mina,undefined);
  s.sync([event('uno','09:00',{minaActual:'El Silencio',areaActual:'DESMIN'})]);
  assert.equal(s.book.novelties.find(row=>row.id==='uno').historyOnly,true);
- assertPlacement(s.book.assets[0],'Sandra K','Obras Civiles');
+ assertPlacement(s.book.assets[0],'Sandra K','Sostenimiento');
  const result=s.edit(saved,{minaActual:'Providencia',areaActual:'Producción',areaInicial:'DESMIN',mina:'Sandra K'});
  assertPlacement(result.asset,'Providencia','Producción');
  s.sync([{...result.novelty,syncState:'pending',noveltyAction:{id:'anular-custodia-01',kind:'revert',status:'pending'}}]);
@@ -58,8 +58,8 @@ test('Se puede completar una sola vez un área inicial que faltaba y se valida e
 test('La consulta separa los tres datos y no deduce el área inicial del funcionario',()=>{
  const window={};vm.runInNewContext(read('asset-record-rules.js'),{window});
  const {custody,custodyAreas}=window.SKAssetRules;
- assert.deepEqual(Array.from(custodyAreas()),['Plaza Blending','Producción','DESMIN','Obras Civiles','Selectivos']);
- assert.equal(custody({...base,areaActual:'Obras Civiles'}).location,'Sandra K · Obras Civiles');
+ assert.deepEqual(Array.from(custodyAreas()),['Plaza Blending','Producción','DESMIN','Sostenimiento','Selectivos']);
+ assert.equal(custody({...base,areaActual:'Obras Civiles'}).location,'Sandra K · Sostenimiento');
  assert.equal(custody({ubicacion:'Bodega Selectivos',areaActual:''}).location,'Sandra K · Selectivos');
  assert.equal(custody({ubicacion:'Inventario de Producción',areaAsignada:'Producción'}).area,'');
  assert.equal(custody({mina:'Providencia',areaAsignada:'Selectivos'}).initial,'');

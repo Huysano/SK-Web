@@ -4,8 +4,8 @@ const fs=require('node:fs');
 const vm=require('node:vm');
 const {webcrypto}=require('node:crypto');
 const spareGroups=fs.readFileSync('spare-groups.js','utf8');
-const source=fs.readFileSync('warehouse-inventory-admin.js','utf8').replace('window.SKWarehouseInventory={mount,open};',
- 'window.SKWarehouseInventory={mount,open,parseCount,requestRows,prepareRequest,acknowledged,save,loadSnapshot,restore,key,state:()=>({draft,report,busy})};');
+const source=fs.readFileSync('warehouse-inventory-admin.js','utf8').replace('window.SKWarehouseInventory={mount,open,warehouses};',
+ 'window.SKWarehouseInventory={mount,open,warehouses,parseCount,requestRows,prepareRequest,acknowledged,save,loadSnapshot,restore,key,state:()=>({draft,report,busy})};');
 const plain=value=>JSON.parse(JSON.stringify(value));
 const protocol='warehouse-inventory-v1';
 const sample={itemId:'item-1',name:'Brocas',unit:'Unidad',quantity:8,stockRevision:'revision-1',integerOnly:true};

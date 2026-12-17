@@ -10,7 +10,7 @@ const apps=[
   ['produccion/','PRODUCCIÓN','document','password'],
   ['desmin/','DESMIN','document','password'],
   ['selectivos/','SELECTIVOS','document','password'],
-  ['obras-civiles/','OBRAS CIVILES','document','password'],
+  ['obras-civiles/','SOSTENIMIENTO','document','password'],
   ['frentes/','LABOR','identity','password']
 ];
 for(const [dir,name,user,password] of apps)test(name+' conserva sus credenciales y puede cargar los logos sin red',()=>{

@@ -1,4 +1,4 @@
-/* Las reglas se aplican únicamente mientras Obras Civiles muestra Entregas. */
+/* Las reglas se aplican únicamente mientras Sostenimiento muestra Entregas. */
 html[data-warehouse="obras"] #warehousePanel.obrasDelivery{
  box-sizing:border-box;width:100%;max-width:760px;margin-inline:auto;
  padding:clamp(14px,2.6vw,22px);border-color:#dce3e8;border-radius:14px;background:#fff;

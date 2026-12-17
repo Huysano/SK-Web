@@ -40,7 +40,7 @@
   if(rescuer)types.push(visor);
   const type=choices('Novedad','descripcion',types,description(original.descripcion),'Seleccionar novedad…');type.required=true;
   choices('Mina actual','minaActual',options('asset.owner'),original.minaActual);
-  choices('Área actual','areaActual',window.SKAssetRules.custodyAreas(),original.areaActual);
+  choices('Área actual','areaActual',window.SKAssetRules.custodyAreas(),window.SKAssetRules.custodyAreaName(original.areaActual));
   const peopleList=document.createElement('datalist');peopleList.id='noveltyEditPeople';form.append(peopleList);
   const byLabel=new Map();
   for(const person of people.filter(p=>p.id&&!p.deleted).sort((a,b)=>clean(a.nombre).localeCompare(clean(b.nombre),'es'))){

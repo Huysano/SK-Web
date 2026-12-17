@@ -5,7 +5,7 @@ const warehouses={
  plaza:{name:'Plaza Blending',logo:'plaza/icon-volqueta.svg'},
  production:{name:'Producción',logo:'produccion/produccion-perforadora-512.png'},
  desmin:{name:'DESMIN',logo:'desmin/icon-192.png?v=20261212-114858'},
- obras:{name:'Obras Civiles',logo:'obras-civiles/icon-192.png?v=20261212-101602'},
+ obras:{name:'Sostenimiento',logo:'obras-civiles/icon-192.png?v=20261212-101602'},
  selectivos:{name:'Selectivos',logo:'selectivos/icon-192.png?v=20261212-182716'}
 };
 const protocol='warehouse-inventory-v1';
@@ -417,5 +417,5 @@ async function loadHistory(id=''){
  }catch(error){if(current(version,username,target))message(error.message)}
  finally{busy=false;controls()}
 }
-window.SKWarehouseInventory={mount,open};
+window.SKWarehouseInventory={mount,open,warehouses};
 })();

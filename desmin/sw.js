@@ -1,4 +1,4 @@
-const CACHE='sk-desmin-shell-20261216-130434';
+const CACHE='sk-desmin-shell-20261217-065314';
 const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=20261216-105438','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
@@ -19,17 +19,17 @@ const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=2026
  "../record-text-limits.js?v=desmin-20261211-094057",
  "../movement-time.js?v=desmin-20261211-094057",
  "../inventory-reference.js?v=desmin-20261211-094057",
- "../asset-record-rules.js?v=20261216-114532",
+ "../asset-record-rules.js?v=20261217-065314",
  "../asset-field-compat.js?v=desmin-20261211-094057",
  "../asset-search.js?v=20261216-033740",
  "../spare-groups.js?v=desmin-20261211-094057",
  "../plaza/spare-picker.js?v=desmin-20261211-094057",
  "../date-calendar.js?v=desmin-20261211-094057",
  "../consumption-query-v2.js?v=desmin-20261211-094057",
- "app.js?v=20261213-100906",
- "../produccion/warehouse-store.js?v=20261213-170506",
- "../produccion/warehouse.js?v=20261216-114532",
- "../produccion/install-ui.js?v=obras-20261211"
+ "app.js?v=20261217-065314",
+ "../produccion/warehouse-store.js?v=20261217-065314",
+ "../produccion/warehouse.js?v=20261217-065314",
+ "../produccion/install-ui.js?v=20261217-065314"
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);

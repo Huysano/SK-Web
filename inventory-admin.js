@@ -19,7 +19,7 @@ const inventoryUnitValues=()=>{const units=window.SKFormOptions?.values('invento
 const INVENTORY_UNITS={map:callback=>inventoryUnitValues().map(callback),find:callback=>inventoryUnitValues().find(callback)};
 const boolFields=['allowAccessories','isYtSpare','isFixedAsset','usesSerial','usesLength','usesModel','usesManufacturer','requiresInternalMark','isEpp','allowAssignment','allowLoan','allowTransfer','allowRemission','fractionable'];
 let catalogKind='common';
-const warehouseNames=Object.freeze({plaza:'Plaza Blending',production:'Producción',desmin:'DESMIN',obras:'Obras Civiles',selectivos:'Selectivos'});
+const warehouseNames=Object.freeze({plaza:'Plaza Blending',production:'Producción',desmin:'DESMIN',obras:'Sostenimiento',selectivos:'Selectivos'});
 const warehouseIcons={plaza:'plaza/icon-volqueta.svg',production:'produccion/produccion-perforadora-512.png',
  desmin:'desmin/icon-192.png?v=20261212-114858',obras:'obras-civiles/icon-192.png?v=20261212-101602',selectivos:'selectivos/icon-192.png?v=20261212-182716'};
 const isSatellite=warehouse=>Object.hasOwn(satelliteQuantityCaches,warehouse);
@@ -469,12 +469,8 @@ async function availableFixedQuantity(item,warehouse,assets){
   const history=histories[i];
   // Estado vigente del activo
   const profile=history&&!window.SKHistoryClient?.state?.()?window.SKAssetHistory.project(asset,{...history,personal:people}).asset:asset;
-  const location=norm(profile.ubicacion),state=norm(profile.estado);
-  const inWarehouse=warehouse==='plaza'?location==='bodega de superficie':
-   isSatellite(warehouse)?location===norm('Bodega '+warehouseNames[warehouse]):
-   ['produccion','inventario de produccion','bodega de produccion'].includes(location)||
-   /^bodega de produccion\s*[-–—]?\s*(?:n\.?|nivel)\s*4$/.test(location);
-  if(inWarehouse&&!['no','false','0'].includes(norm(String(asset.disponibleEntrega??'')))&&
+  const state=norm(profile.estado);
+  if(stockLocation(profile.ubicacion)===warehouse&&!['no','false','0'].includes(norm(String(asset.disponibleEntrega??'')))&&
    (!state||/^operativ[oa](?:\/[oa])?$/.test(state)||state==='apto segun inspeccion'))count++;
  }
  return count;
@@ -490,6 +486,76 @@ function inventoryTransaction(tables,write){
 }
 const stockTable=warehouse=>!warehouse||warehouse==='plaza'?'inventoryStock':
  warehouse==='production'?productionQuantityCache:satelliteQuantityCaches[warehouse];
+function stockLocation(value){
+ const location=norm(value);
+ if(location==='bodega de superficie')return 'plaza';
+ if(['produccion','inventario de produccion','bodega de produccion'].includes(location)||
+  /^bodega de produccion\s*[-–—]?\s*(?:n\.?|nivel)\s*4$/.test(location))return 'production';
+ if(['bodega obras civiles','bodega sostenimiento','bodega de sostenimiento'].includes(location))return 'obras';
+ return Object.keys(satelliteQuantityCaches).find(id=>location===norm('Bodega '+warehouseNames[id]))||'';
+}
+// El último movimiento de custodia manda. Estar asignado a un área o tener un préstamo allí no es ingresar a su bodega.
+function warehouseOfLastReceipt(asset,events){
+ const receipt=asset.warehouseReceipt,marker=asset.warehouseLastMovement;
+ const movement=events.find(event=>event.kind!=='novelty'&&!event.reversed&&!event.raw.reversalOf&&
+  !event.raw.syncRejected&&!event.raw.syncError&&!event.raw.bridgePending&&!event.raw.historyOnly&&event.raw._historyConfirmed!==false&&
+  norm(event.raw.movementType)!=='reversion'&&![event.raw.status,event.raw.syncState].some(status=>['rejected','conflict'].includes(status)));
+ let at=movement?.epoch||0,warehouse='';
+ if(movement){
+  if(['income','return'].includes(movement.kind))warehouse='plaza';
+  else if(movement.kind==='transfer')warehouse=movement.raw.destinationWarehouseId||stockLocation(movement.location);
+ }
+ if(receipt&&Date.parse(receipt.at)>at&&!events.some(event=>event.raw.id===receipt.movementId)){
+  warehouse=receipt.warehouseId;at=Date.parse(receipt.at);
+ }
+ if(marker&&Date.parse(marker.at)>=at){
+  if(marker.kind==='transfer_out')return 'plaza';
+  return ['income','return','transfer_in'].includes(marker.kind)?marker.warehouseId:'';
+ }
+ return warehouse;
+}
+async function stockForQuery(warehouse){
+ if(!Object.hasOwn(warehouseNames,warehouse))throw new Error('Bodega desconocida.');
+ const external=warehouse!=='plaza',table=stockTable(warehouse);
+ let warning='';
+ if(external&&navigator.onLine){
+  try{await pullWarehouse(warehouse);}
+  catch(error){warning='No se pudieron actualizar los saldos de '+warehouseNames[warehouse]+'. '+error.message;}
+ }
+ const [catalog,stocks,adjustments,assets,novelties,blendingIncomes,blendingDeliveries]=await Promise.all(
+  ['inventoryCriteria',table,quantityAdjustments,'assets','novelties','blendingIncomes','blendingDeliveries'].map(all)
+ );
+ const meta=stocks.find(row=>!row.itemId),byId=new Map(stocks.filter(row=>row.itemId).map(row=>[row.itemId,row]));
+ const known=!external||meta?.enabled===true;
+ if(external&&!known&&!warning)warning=meta?.enabled===false?'La bodega aún no está activada.':'Aún no hay saldos descargados para esta bodega.';
+ const pending=new Map(adjustments.filter(row=>!row.syncError&&(row.warehouse||'plaza')===warehouse).map(row=>[row.itemId,row.quantity]));
+ const items=[],fixedById=new Map(),fixedByName=new Map();
+ for(const criterion of catalog){
+  if(!criterion.id||criterion.deleted||criterion.active===false||criterion.recordType==='formOptions'||criterion.id==='SYSTEM-FORM-OPTIONS-V1'||
+    quantityRestriction(criterion,byId.get(criterion.id),warehouse))continue;
+  const item={...criterion,name:itemName(criterion)||'Sin nombre',unit:itemUnit(criterion)};
+  if(fixedCriterion(criterion)){
+   item.assets=[];item.quantity=0;fixedById.set(item.id,item);
+   for(const alias of [item.name,itemSecondary(item),itemTertiary(item)]){
+    const name=norm(alias);if(name&&!fixedByName.has(name))fixedByName.set(name,item);
+   }
+  }else item.quantity=pending.get(item.id)??byId.get(item.id)?.quantity??(known&&!(warehouse==='production'&&quantityFlag(item.isYtSpare))?0:null);
+  items.push(item);
+ }
+ const rules=window.SKAssetHistory,project=rules.batchProjector({novelties,blendingIncomes,blendingDeliveries});
+ const compacted=Boolean(window.SKHistoryClient?.state?.());
+ for(const asset of assets){
+  if(!asset.id||asset.deleted||asset.active===false)continue;
+  const item=asset.criteriaId?fixedById.get(asset.criteriaId):fixedByName.get(norm(asset.clase));
+  if(!item)continue;
+  const projected=project(asset);
+  const profile=compacted||!asset.warehouseLastMovement&&(asset.productionMovementRevision||Object.keys(satelliteQuantityCaches).some(key=>asset[key+'MovementRevision']))?asset:projected.asset;
+  if(rules.isRetired(profile)||rules.isLost(profile)||stockLocation(profile.ubicacion)!==warehouse)continue;
+  if(warehouseOfLastReceipt(asset,projected.events)!==warehouse)continue;
+  item.assets.push(profile);item.quantity=item.assets.length;
+ }
+ return {items,sampledAt:external?meta?.sampledAt||'':localStorage.getItem('skWebServerUpdatedAt')||'',warning};
+}
 // Consulta de saldos
 async function pullWarehouse(warehouse){
  const snapshot=await window.SKAdminAuth.request('adminWarehouseQuantityV1',{mode:'list',warehouse});
@@ -941,6 +1007,6 @@ async function openQuantities(options={}){
   if(document.activeElement===document.body&&section.classList.contains('active'))warehouseSwitch.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
  };
 }
-window.SKInventoryAdmin={mount,warehouseNames,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity};window.addEventListener('load',()=>setTimeout(mount,120));
+window.SKInventoryAdmin={mount,warehouseNames,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity,stockForQuery};window.addEventListener('load',()=>setTimeout(mount,120));
 })();
 

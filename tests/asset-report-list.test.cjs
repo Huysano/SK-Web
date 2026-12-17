@@ -48,7 +48,7 @@ test('Una novedad sin observación o un traslado posterior no heredan notas ni c
  assert.equal(rules.custody(current,events).location,'Sandra K · Producción · Socavón');
  const moved={...asset,areaActual:'Obras Civiles',ubicacion:'Bodega Obras Civiles',fechaNovedad:'2026-12-16',currentNoveltyId:''};
  const [row]=server.warehouseAssetDirectory_(data,[moved]);
- assert.equal(rules.custody(row).location,'Sandra K · Obras Civiles');
+ assert.equal(rules.custody(row).location,'Sandra K · Sostenimiento');
  assert.equal(rules.observations(row),'Marcación legible');
  assert.equal(rules.observations({observaciones:'Única',observacionesNovedad:'Única'}),'Única');
 });

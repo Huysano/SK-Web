@@ -112,8 +112,8 @@
 #deliveryForm .recipientCompany label{flex-direction:row;justify-content:center;min-width:0;min-height:44px;padding:8px 12px;gap:8px}
 #deliveryForm .recipientCompany input[type="radio"]{flex:0 0 18px;width:18px;height:18px;min-height:0;margin:0;padding:0;accent-color:#173d59;cursor:pointer}
 #deliveryForm .recipientCompany label:has(input:focus-visible){outline:3px solid #397497;outline-offset:2px}
-#deliveryDraft .draftQuantity{display:flex;flex-direction:row;align-items:center;gap:.5rem;color:#526475;font-size:.85rem}
-#deliveryDraft .draftQuantity input{width:6rem;max-width:100%;min-height:2.25rem;padding:.3rem .5rem}
+:is(#deliveryDraft,#incomeDraft) .draftQuantity{display:flex;flex-direction:row;align-items:center;gap:.5rem;color:#526475;font-size:.85rem}
+:is(#deliveryDraft,#incomeDraft) .draftQuantity input{width:6rem;max-width:100%;min-height:2.25rem;padding:.3rem .5rem}
 :is(#deliveryDraft,#incomeDraft):has(>.permission:only-child){border:0;border-radius:0;background:transparent;padding:0}
 :is(#deliveryDraft,#incomeDraft)>.permission:only-child{text-align:left;line-height:1.4}
 
@@ -366,7 +366,7 @@
 .view:has(form[data-asset-step="search"])>h2,
 form[data-asset-step="search"]>:not(.assetSearchBar,#deliveryAssetField,#assetNotFoundBtn,#incomeAssetPanel),
 #incomeForm[data-asset-step="search"] #incomeAssetPanel>:not(.incomeAssetMode,.incomeAssetSearchField,#incomeAssetSearchStatus,#incomeAssetResults),
-form[data-asset-step="selected"]>:is(#deliveryItemField,#deliveryAssetField,#incomeItemField,.spareItemField),
+#deliveryForm[data-asset-step="selected"]>:is(#deliveryItemField,#deliveryAssetField,.spareItemField),
 #incomeForm[data-asset-step="selected"] #incomeAssetPanel>:is(h3,.incomeAssetMode,.incomeAssetSearchField),
 form[data-asset-step="selected"] :is(#incomeDraft,#deliveryDraft):has(>.permission:only-child),
 #incomeForm[data-asset-step="selected"] #incomeDraft>.permission{display:none!important}
@@ -408,19 +408,48 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryRecipientCard .recipientInfo input{margin-block-start:auto}
 #deliveryRecipientCard>.recipientCompany{border:0;padding:0}
 #deliveryRecipientCard>.recipientCompany legend{padding:0;margin:0 0 6px}
-#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField{
+:is(#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField,#incomeItemField){
  gap:8px;padding:12px 14px;border:2px solid #aa771e;border-radius:10px;background:#fff5d8;cursor:pointer;
 }
-#deliveryForm[data-delivery-mode="assignment"] .deliveryPickerCaption{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .deliveryPickerCaption{
  display:flex;align-items:center;gap:8px;text-align:start;color:#493410;
 }
-#deliveryForm[data-delivery-mode="assignment"] .deliveryPickerCaption::before{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .deliveryPickerCaption::before{
  content:"+" / "";display:grid;place-items:center;flex:0 0 24px;height:24px;
  border-radius:6px;background:#674a13;color:white;font-size:1.15rem;line-height:1;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField:focus-within{
+:is(#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField,#incomeItemField):focus-within{
  outline:2px solid #674a13;outline-offset:2px;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField>.itemSearchInput{
+:is(#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField,#incomeItemField)>.itemSearchInput{
  border-color:#ad883f;background:white;text-align:start;
+}
+
+#incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#incomeDraft[hidden],#incomeForm #incomeNotesField[hidden]{display:none}
+#incomeDraft{border:0;padding:0;background:transparent;gap:6px}
+#incomeDraft .incomeSelectionCard{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;
+ padding:7px 10px;border:1px solid #9dbda9;border-inline-start:4px solid #38714f;border-radius:8px;background:#f2f8f3;
+}
+#incomeDraft .incomeCardDetails{min-width:0;overflow-wrap:anywhere}
+#incomeDraft h3{margin:0;font-size:1rem}
+#incomeDraft .incomeSelectionCard button{grid-column:2;grid-row:1}
+#incomeDraft .incomeSelectionCard:focus-visible{outline:2px solid #397497;outline-offset:1px}
+#deliveryDraft .deliverySelectionCard{padding:7px 10px;gap:4px 12px}
+
+@media(min-width:800px){
+ #app :is(#income,#delivery).view.active{max-width:1160px}
+ #incomeDraft .incomeSelectionCard{grid-template-columns:minmax(0,1fr) auto auto}
+ #incomeDraft .incomeSelectionCard button{grid-column:3}
+ #deliveryDraft .deliverySelectionCard{
+  grid-template-columns:minmax(10rem,1fr) auto auto;align-items:center;
+  grid-template-areas:"title quantity remove" "balance quantity remove" "replacement replacement replacement";
+ }
+ #deliveryDraft .deliveryCardHead{display:contents}
+ #deliveryDraft .deliveryCardHead h3{grid-area:title}
+ #deliveryDraft .deliveryCardHead button{grid-area:remove}
+ #deliveryDraft .deliverySelectionCard>small{grid-area:balance}
+ #deliveryDraft .draftQuantity{grid-area:quantity}
+ #deliveryDraft .cardReplacement{grid-area:replacement;max-width:40rem}
 }

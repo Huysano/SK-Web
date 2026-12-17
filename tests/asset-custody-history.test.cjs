@@ -31,14 +31,14 @@ test('Plaza, reparación en Segovia, retorno y traslado a otra área conservan l
  check(view(),'Sandra K','Plaza Blending');
  assert.equal(view().estado,'Operativo/a');
  data.blendingDeliveries.push(movement('traslado',14,{exitKind:'warehouse',destinationWarehouseId:'obras',destination:'Bodega Obras Civiles'}));
- check(view(),'Sandra K','Obras Civiles');
+ check(view(),'Sandra K','Sostenimiento');
  assert.equal(history.timeline(data).length,4);
  check(asset,'Providencia','Selectivos');
 });
 
 test('traslados a cada bodega, entregas y devoluciones separan custodia del área del funcionario',()=>{
  const delivery=fields=>history.project(asset,{blendingDeliveries:[movement('salida',11,fields)]}).asset;
- for(const [id,area] of Object.entries({production:'Producción',desmin:'DESMIN',obras:'Obras Civiles',selectivos:'Selectivos'})){
+ for(const [id,area] of Object.entries({production:'Producción',desmin:'DESMIN',obras:'Sostenimiento',selectivos:'Selectivos'})){
   check(delivery({exitKind:'warehouse',destinationWarehouseId:id}),'Sandra K',area);
   check(delivery({exitKind:'warehouse',destination:'Bodega '+area}),'Sandra K',area);
  }
@@ -82,7 +82,7 @@ test('editar datos generales, corregir la última novedad y anularla conservan l
  const before=history.restoreNovelty(stored,original,{novelties:[original]});
  const corrected={...original,areaActual:'Obras Civiles'};
  const newest=record(before,corrected);
- check(newest,'Sandra K','Obras Civiles');
+ check(newest,'Sandra K','Sostenimiento');
  corrected.syncState='pending';
  corrected.reversed=true;
  corrected.noveltyAction={id:'deshacer',status:'pending'};

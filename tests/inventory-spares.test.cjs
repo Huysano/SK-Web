@@ -483,3 +483,55 @@ test('las cantidades de DESMIN, Obras Civiles y Selectivos se descargan por sepa
  w.SKAdminAuth.request=async()=>({warehouse:'obras',enabled:true,protocol:'obras-balances-v1',sampledAt,rows:[],count:0});
  await assert.rejects(api.pullWarehouse('selectivos'),/no confirmó/);
 });
+
+test('consulta existencias según el último ingreso, traslado o devolución válido de cada ficha',async()=>{
+ const h=await harness(),w=h.ctx.window;
+ vm.runInContext(fs.readFileSync('asset-history.js','utf8'),h.ctx);
+ h.ctx.navigator={onLine:false};h.ctx.localStorage={getItem:()=>''};
+ const put=h.ctx.put,surface='Bodega de Superficie',start='2026-11-20T13:00:00Z',end='2026-11-21T13:00:00Z';
+ const fixed={id:'cal',name:'Calibrador',secondaryName:'Comparador',isFixedAsset:true};
+ await put('inventoryCriteria',fixed);
+ for(const id of ['averiado','prestado','devuelto','trasladado','solo-ficha','rechazado','reversado','extraviado']){
+  await put('assets',{id,clase:'Comparador',serial:id,ubicacion:surface,...(id==='extraviado'?{estado:'Extraviado',fechaNovedad:'2026-11-22'}:{})});
+  if(id!=='solo-ficha')await put('blendingIncomes',{id:'in-'+id,assetId:id,createdAt:start,receivedState:'Averiado/a',
+   ...(id==='rechazado'?{syncRejected:true}:{}),...(id==='reversado'?{reversed:true}:{})});
+ }
+ for(const id of ['prestado','devuelto']){
+  await put('blendingDeliveries',{id:'out-'+id,assetId:id,createdAt:'2026-11-20T14:00:00Z',deliveryType:'PRÉSTAMO',destination:'Inventario de Producción'});
+ }
+ await put('blendingDeliveries',{id:'ret',assetId:'devuelto',returnedAt:end,movementType:'DEVOLUCIÓN'});
+ await put('blendingDeliveries',{id:'out',assetId:'trasladado',createdAt:end,exitKind:'warehouse',destinationWarehouseId:'obras',destination:'Bodega Obras Civiles'});
+ await put('assets',{id:'satellite',criteriaId:'cal',ubicacion:'Bodega Sostenimiento',estado:'En reparación',
+  warehouseLastMovement:{kind:'income',warehouseId:'obras',at:end,location:'Bodega Sostenimiento'}});
+ await put('assets',{id:'back',criteriaId:'cal',ubicacion:surface,warehouseReceipt:{warehouseId:'obras',at:start},warehouseLastMovement:{kind:'transfer_out',warehouseId:'obras',at:end,location:surface}});
+ await put('inventoryStock',{id:'obsolete',itemId:'cal',quantity:99});
+ const contents=async warehouse=>{
+  const row=(await h.api.stockForQuery(warehouse)).items.find(row=>row.id==='cal');
+  assert.equal(row.quantity,row.assets.length);return Array.from(row.assets,asset=>asset.id).sort();
+ };
+ assert.deepEqual(await contents('plaza'),['averiado','back','devuelto']);
+ assert.deepEqual(await contents('obras'),['satellite','trasladado']);
+ assert.deepEqual(await contents('production'),[]);
+});
+
+test('consulta saldos independientes, catálogo de cada bodega y última copia disponible sin conexión',async()=>{
+ const h=await harness(),w=h.ctx.window;
+ vm.runInContext(fs.readFileSync('asset-history.js','utf8'),h.ctx);
+ h.ctx.navigator={onLine:false};h.ctx.localStorage={getItem:()=>''};
+ for(const item of [{id:'c',name:'Clavos'},{id:'epp',name:'Guantes',isEpp:true},{id:'yt',name:'Pin',isYtSpare:true,spareEquipment:'YT 29'}])await h.ctx.put('inventoryCriteria',item);
+ await h.ctx.put('inventoryStock',{id:'stock-c',itemId:'c',quantity:13});
+ await h.ctx.put('inventoryQuantityAdjustments',{id:['production','c'],warehouse:'production',itemId:'c',quantity:9});
+ const rows=async wh=>Object.fromEntries((await h.api.stockForQuery(wh)).items.map(row=>[row.id,row.quantity]));
+ assert.deepEqual(await rows('obras'),{c:null});
+ assert.deepEqual(await rows('plaza'),{c:13,epp:0,yt:0});
+ assert.deepEqual(await rows('production'),{c:9,yt:null});
+ h.ctx.navigator.onLine=true;
+ w.SKAdminAuth={request:async(action,{warehouse,mode})=>{
+  assert.equal(action,'adminWarehouseQuantityV1');assert.equal(mode,'list');assert.equal(warehouse,'desmin');
+  return {warehouse,enabled:true,sampledAt:'2026-11-22T13:00:00Z',protocol:'desmin-balances-v1',count:1,rows:[{itemId:'c',quantity:7,updatedAt:'1|7'}]};
+ }};
+ assert.deepEqual(await rows('desmin'),{c:7});
+ h.ctx.navigator.onLine=false;
+ const snapshot=await h.api.stockForQuery('desmin');
+ assert.equal(snapshot.sampledAt,'2026-11-22T13:00:00Z');assert.equal(snapshot.items[0].quantity,7);
+});

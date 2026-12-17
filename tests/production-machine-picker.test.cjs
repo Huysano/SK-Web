@@ -35,7 +35,7 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  assert.deepEqual(rows.map(cells),[
   ['2','YT','29','II','50','00001234','SK 3.7','','','Averiado/a',''],
   ['19','YT','28','','','','','','Desechado/a','Dado/a de baja',''],
-  ['1','YT','29','','','','Providencia','Selectivos','Sandra K · Obras Civiles · Socavón, Nivel 4, Corte 374','','Revisar aceite (ficha) · Fuga hidráulica (novedad)']
+  ['1','YT','29','','','','Providencia','Selectivos','Sandra K · Sostenimiento · Socavón, Nivel 4, Corte 374','','Revisar aceite (ficha) · Fuga hidráulica (novedad)']
  ]);
  assert.doesNotMatch(rows[0].innerHTML,/assetExternalMine/);
  assert.match(rows[2].innerHTML,/<span class="assetExternalMine">Providencia<\/span>/);
@@ -44,7 +44,7 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  assert.equal(search('aceite hidraulica 374').length,1);
  assert.equal(count.textContent,'1 activo');
  assert.equal(search('externa nivel 4 corte 374').length,1);
- assert.equal(search('providencia selectivos sandra obras').length,1);
+ assert.equal(search('providencia selectivos sandra sostenimiento').length,1);
  const order=vm.runInContext('machineOrder',c);
  retired.observaciones='Revisar';order.change('observations');
  assert.deepEqual(search('').map(row=>cells(row)[0]),['19','2','1']);

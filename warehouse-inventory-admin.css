@@ -75,3 +75,28 @@
 #warehouseInventory .status:empty{display:none}
 @media(max-width:800px){#warehouseInventory .warehouseInventoryToolbar{grid-template-columns:repeat(2,minmax(0,1fr))}#warehouseInventory .warehouseInventoryActions{gap:7px}#warehouseInventory .warehouseInventoryActions button{flex-basis:130px;font-size:.87rem}}
 @media(max-width:420px){#warehouseInventory .warehouseInventoryToolbar{grid-template-columns:minmax(0,1fr)}#warehouseInventory .warehouseInventoryTable{max-height:60vh}}
+
+#stockQueryWarehouses{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.5rem;margin:.75rem 0}
+#stockQueryWarehouses button{display:flex;align-items:center;justify-content:center;gap:.5rem;line-height:1.2;background:#edf4f8;border:1px solid #aebfcb;color:#173d59}
+#stockQueryWarehouses img{width:2.5rem;height:2.5rem;object-fit:contain;flex:none}
+#stockQueryWarehouses [aria-pressed="true"]{background:#173d59;border-color:#91d7eb;color:white}
+#inventoryStockQuery [hidden]{display:none!important}
+#stockQueryContent h3{margin:.8rem 0}
+#stockQueryContent label{display:block;margin:.4rem 0}
+#stockQuerySearch{width:100%;padding:.55rem .7rem}
+#stockQueryStatus{margin:.35rem 0;font-size:.88rem}
+#stockQueryContent .tableWrap{margin-top:.5rem}
+#stockQueryContent table{width:100%;min-width:0}
+#stockQueryContent td,#stockQueryContent th{padding:.4rem .5rem;text-align:left;white-space:normal}
+#stockQueryContent td:first-child{overflow-wrap:anywhere}
+#stockQueryContent td:nth-child(3){font-variant-numeric:tabular-nums}
+#stockQueryContent td small{display:block}
+#stockQueryContent [data-asset-group]{cursor:pointer}
+#stockQueryContent :is([data-toggle-assets],[data-folder]){font:inherit;font-weight:650;text-align:left;color:#173d59}
+#stockQueryContent [data-toggle-assets]{padding:.25rem 0;background:transparent}
+#stockQueryContent [data-toggle-assets]::before{content:"▸ ";color:#286181}
+#stockQueryContent [aria-expanded="true"]::before{content:"▾ "}
+#stockQueryContent [data-folder]{width:100%;padding:.45rem .55rem;background:#e1edf4}
+#stockQueryContent [data-folder]::before{content:"📂 ";font-size:.95rem}
+.stockQueryFolderPath{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
+.stockAssetList{margin:0;padding:.2rem .5rem .2rem 1.5rem;color:#173d59;line-height:1.5}

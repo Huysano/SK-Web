@@ -1,7 +1,7 @@
 (()=>{
  'use strict';
  const store=window.SKProductionWarehouseStore;
- const satellite={desmin:'DESMIN',obras:'Obras Civiles',selectivos:'Selectivos'}[window.SKWarehouseScope];
+ const satellite={desmin:'DESMIN',obras:'Sostenimiento',selectivos:'Selectivos'}[window.SKWarehouseScope];
  const scope=satellite?window.SKWarehouseScope:'production',name=satellite||'Producción';
  const headingText=satellite?'BODEGA '+name.toUpperCase():'BODEGA DE PRODUCCIÓN';
  let account='',snapshot={},view='home',warehouseDirty=false,busy=false,savingMovement=false,module='',exportRows=[],timer,activeSync;

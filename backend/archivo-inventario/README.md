@@ -15,7 +15,7 @@ Si una ronda alcanza su presupuesto de ejecución, guarda las fuentes pendientes
 
 ## Archivos y consultas
 
-Cada fuente tiene su archivo SQLite: central, Producción, DESMIN, Obras Civiles y Selectivos. La carpeta privada de salida se llama **SK - Histórico operativo**. Las propiedades `SK_HISTORY_SQL_<fuente>` identifican la versión vigente y su huella SHA-256.
+Cada fuente tiene su archivo SQLite: central, Producción, DESMIN, Sostenimiento y Selectivos. La carpeta privada de salida se llama **SK - Histórico operativo**. Las propiedades `SK_HISTORY_SQL_<fuente>` identifican la versión vigente y su huella SHA-256.
 
 El proceso copia las filas presentes en el snapshot, incluso las antiguas sin estado de confirmación. Conserva el contenido completo de cada registro. Después comprueba las filas, la integridad SQLite y la lectura del archivo guardado en Drive. Solo entonces solicita al servicio central el recorte de los registros que cumplen sus reglas de confirmación y conservación. Una fila que cambió después del snapshot no se recorta con un recibo anterior.
 

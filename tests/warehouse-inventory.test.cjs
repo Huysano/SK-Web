@@ -190,3 +190,13 @@ test('solo un conteo completo de repuestos crea un corte de informe, sin reinici
  assert.equal(r.quantity('production','spare').quantity,6);assert.equal(r.quantity('production','spare2').quantity,0);
  assert.equal(r.inventory(r.request(r.snapshot('production'),{common:12})).inventory.referenceCuts.length,0);
 });
+
+test('el auxiliar consulta los saldos de cada bodega con su sesión SK Web y no puede modificarlos',()=>{
+ const r=service();
+ const call=(warehouse,mode,token='assistant')=>r.c.doPost({postData:{contents:JSON.stringify({action:'adminWarehouseQuantityV1',warehouse,mode,token})}});
+ for(const warehouse of ['production','obras','desmin','selectivos']){
+  assert.equal(call(warehouse,'list').ok,true);
+  assert.match(call(warehouse,'set').error,/rol/);
+  assert.match(call(warehouse,'list','production').error,/Sesión/);
+ }
+});

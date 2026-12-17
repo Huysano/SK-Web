@@ -172,7 +172,7 @@ test('la consulta incluye todos los estados y clases, con ubicación, mina y res
  const before=clone(data),h=harness(data),rows=h.api.rows();
  assert.equal(rows.length,9);assert.equal(rows.some(row=>row.asset.id==='deleted'),false);
  const byId=new Map(rows.map(row=>[row.asset.id,row.values]));
- assert.equal(byId.get('other').location,'Sandra K · Obras Civiles');assert.equal(byId.get('retired').state,'Dado/a de baja');
+ assert.equal(byId.get('other').location,'Sandra K · Sostenimiento');assert.equal(byId.get('retired').state,'Dado/a de baja');
  assert.equal(byId.get('assigned').area,'');assert.equal(byId.get('assigned').location,'Sandra K');assert.equal(byId.get('assigned').responsible,'Responsable ficticio · 123');
  assert.equal(byId.get('unknown').location,'');assert.equal(byId.get('unknown').owner,'Carla');
  assert.equal(h.api.available(data.assets[0]),true);
@@ -206,10 +206,10 @@ test('proyecta la ubicación de un movimiento válido, etiqueta pendientes y no 
 
 test('búsqueda global y exportación usan el mismo filtro, incluidos ubicación y marcas anteriores',async()=>{
  const data=seed();data.assets=[asset('one',{clase:'Clase fuera del catálogo',ubicacion:'Bodega Obras Civiles',marcaPrevia:'ANTIGUA-99'}),asset('two',{ubicacion:'Bodega DESMIN'})];
- const h=harness(data);h.node('#plazaAssetSearch').value='obras ANTIGUA-99';
+ const h=harness(data);h.node('#plazaAssetSearch').value='sostenimiento ANTIGUA-99';
  assert.deepEqual(Array.from(h.api.filtered().rows,row=>row.asset.id),['one']);
  h.api.excel();assert.equal(h.downloads.length,1);const xml=await h.downloads[0].blob.text();
- assert.match(xml,/Clase fuera del catálogo/);assert.match(xml,/Sandra K · Obras Civiles/);assert.doesNotMatch(xml,/DESMIN/);
+ assert.match(xml,/Clase fuera del catálogo/);assert.match(xml,/Sandra K · Sostenimiento/);assert.doesNotMatch(xml,/DESMIN/);
  assert.equal((xml.match(/<Row[ >]/g)||[]).length,2);assert.match(xml,/ss:Type="String"/);
  h.node('#plazaAssetSearch').value='sin coincidencias';h.api.excel();assert.equal(h.downloads.length,1);
 });
@@ -329,15 +329,15 @@ test('una YT de Providencia conserva sus datos de alta al consultar el traslado 
    minaActual:'Sandra K',areaActual:'Plaza Blending'})];
  data.blendingDeliveries=[{id:'deliver',assetId:'yt',createdAt:receivedAt,exitKind:'warehouse',
   destination:'Bodega Obras Civiles',destinationWarehouseId:'obras',recipientId:'person',areaActual:'Obras Civiles'}];
- const h=harness(data),before=clone(data),query=h.api.matcher('Providencia Selectivos Obras Civiles');
+ const h=harness(data),before=clone(data),query=h.api.matcher('Providencia Selectivos Sostenimiento');
  const [picker]=h.api.pickerRows(data.assets,query),[row]=h.api.rows();
  assert.deepEqual(picker.values,row.values);
  assert.equal(row.values.owner,'Providencia');
  assert.equal(row.values.area,'Selectivos');
- assert.equal(row.values.location,'Sandra K · Obras Civiles');
+ assert.equal(row.values.location,'Sandra K · Sostenimiento');
  h.api.excel();
  const xml=await h.downloads[0].blob.text();
- assert.match(xml,/>Providencia<.*>Selectivos<.*>Sandra K · Obras Civiles</);
+ assert.match(xml,/>Providencia<.*>Selectivos<.*>Sandra K · Sostenimiento</);
  assert.doesNotMatch(xml,/Área del funcionario|MINA DE ORIGEN/);
  assert.deepEqual(data,before);
 });

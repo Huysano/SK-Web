@@ -139,7 +139,7 @@ function createAssetSummary(id){
  return card;
 }
 // El paso de búsqueda conserva el mismo formulario, el borrador y sus controles de movimiento.
-function mountAssetSelection(form,card,search){
+function mountAssetSelection(form,card,search,clearCurrent){
  const bar=document.createElement('div');
  bar.className='assetSearchBar';bar.hidden=true;
  bar.innerHTML='<h2></h2><button type="button" class="secondaryAction">CANCELAR</button>';
@@ -151,7 +151,8 @@ function mountAssetSelection(form,card,search){
  function clear(){
   const item=form.elements.itemId,label=item.closest('label');
   label._clearItemSearch();form.elements.notes.value='';
-  item.dispatchEvent(new Event('change',{bubbles:true}));
+  if(clearCurrent)clearCurrent();
+  else item.dispatchEvent(new Event('change',{bubbles:true}));
   label.querySelector('.itemSearchInput')?.focus();
  }
  remove.addEventListener('click',clear);
@@ -299,9 +300,9 @@ function incomeFields(item,newAsset=false,assetContext=null){
 }
 function mountIncome(){
  const form=document.querySelector('#incomeForm');if(!form||document.querySelector('#incomeAssetPanel'))return;
- const quantityField=form.elements.quantity.closest('label'),panel=document.createElement('div');
- quantityField.id='incomeQuantityField';panel.id='incomeAssetPanel';panel.className='deliveryAssetDetails';panel.hidden=true;
- panel.innerHTML=`<h3>ACTIVO FIJO QUE INGRESA</h3>
+ const panel=document.createElement('div');
+ panel.id='incomeAssetPanel';panel.className='deliveryAssetDetails';panel.hidden=true;
+ panel.innerHTML=`<h3><span id="incomeActiveClass"></span><button type="button" id="removeNewIncomeAsset" class="secondaryAction" aria-label="Quitar activo nuevo">Quitar</button></h3>
  <div class="incomeAssetMode" role="group" aria-label="Estado del registro del activo"><button type="button" data-income-mode="new" aria-pressed="false">ACTIVO NUEVO</button><button type="button" data-income-mode="registered" aria-pressed="true">ACTIVO REGISTRADO</button></div>
  <p class="assetRegisterHint"></p>
  <select name="assetId" id="incomeAssetId" hidden aria-label="Activo seleccionado"><option value="">Seleccionar…</option></select>
@@ -315,14 +316,14 @@ function mountIncome(){
  <label class="assetClassNumberField" data-income-asset-field="numeroYT">NÚMERO DE CLASE<button type="button" class="assetFieldInfo" data-class-number-info aria-label="¿Qué es el número de clase?"></button><input data-income-asset-input="numeroYT" autocomplete="off"></label><label data-income-asset-field="fabricante">MARCA COMERCIAL<input data-income-asset-input="fabricante" autocomplete="off"></label><label data-income-asset-field="modelo">MODELO<input data-income-asset-input="modelo" autocomplete="off"></label><label data-income-asset-field="serial">SERIAL<input data-income-asset-input="serial" list="plazaNoRegistraOptions" placeholder="Serial o No registra" autocomplete="off"></label><label data-income-asset-field="largo">LARGO FT<input data-income-asset-input="largo" type="number" min="0" step="any"></label><label data-income-asset-field="marcaInterna">MARCA INTERNA<input data-income-asset-input="marcaInterna" list="plazaNoRegistraOptions" placeholder="Marca o No registra" autocomplete="off"></label>`;
  const summary=createAssetSummary('incomeAssetSummary');
  panel.querySelector('#incomeAssetResults').after(summary);
- quantityField.after(panel);
+ form.elements.notes.closest('label').before(panel);
  const style=document.createElement('style');style.textContent=`#incomeAssetPanel .incomeAssetMode,#incomeAssetPanel .incomeAssetSearchField,#incomeAssetSearchStatus,#incomeAssetResults{grid-column:1/-1}#incomeAssetPanel [hidden]{display:none!important}.incomeAssetMode{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e1e9ef;padding:4px;border-radius:12px}.incomeAssetMode button{min-width:0;padding:12px 8px;background:transparent;color:#36556c;border-radius:9px;font-size:.85rem;white-space:normal}.incomeAssetMode button[aria-pressed="true"]{background:#173d59;color:#fff;box-shadow:0 2px 5px #173d5926}.incomeAssetMode button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}#incomeAssetSearchStatus{margin:0;overflow-wrap:anywhere}#incomeAssetResults{max-height:260px;overflow:auto}#incomeAssetResults button:disabled{opacity:.75;cursor:default}#incomeAssetResults button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}`;document.head.append(style);
  const select=panel.querySelector('#incomeAssetId'),search=panel.querySelector('#incomeAssetSearch'),results=panel.querySelector('#incomeAssetResults'),status=panel.querySelector('#incomeAssetSearchStatus'),incomeType=panel.querySelector('#incomeType'),originMine=panel.querySelector('#incomeOriginMine'),originHint=panel.querySelector('#incomeOriginHint');
  const conditionField=panel.querySelector('#incomeConditionField'),conditions=Array.from(conditionField.querySelectorAll('input'));
  const clearCondition=()=>{for(const control of conditions){control.checked=false;control.setCustomValidity('');}};
- const updateSelection=mountAssetSelection(form,summary,search);
+ const updateSelection=mountAssetSelection(form,summary,search,()=>window.SKPlaza.clearIncomeAsset());
  let mode='registered',lastItemId='',newValues={},registeredId='';
- const input=name=>panel.querySelector(`[data-income-asset-input="${name}"]`),currentItem=()=>{const data=window.SKPlaza?.getData?.()||{};return(data.inventoryCriteria||[]).find(item=>item.id===form.elements.itemId.value)},selectedAsset=()=> (window.SKPlaza?.getData?.().assets||[]).find(row=>row.id===registeredId);
+ const input=name=>panel.querySelector(`[data-income-asset-input="${name}"]`),currentItem=()=>window.SKPlaza.getIncomeAssetItem(),selectedAsset=()=> (window.SKPlaza?.getData?.().assets||[]).find(row=>row.id===registeredId);
  const classAssets=item=>{const type=norm(itemName(item));return(window.SKPlaza?.getData?.().assets||[]).filter(asset=>!window.SKPlaza.incomeHasAsset(asset.id)&&!asset.deleted&&norm(asset.clase)===type)};
  const blockedReason=asset=>window.SKAssetHistory.isRetired(asset)&&window.SKPlaza.getUser()?.principal!==true?'Dado de baja · Solo consulta':!recovering(asset)&&asset.requiresWarehouseIncome!==true&&norm(asset.ubicacion)==='bodega de superficie'?'Este activo ya está en Bodega de Superficie. No necesita otro ingreso.':'';
  const matches=query=>window.SKPlaza.assetPickerRows(classAssets(currentItem()),query);
@@ -330,7 +331,8 @@ function mountIncome(){
  const rememberNew=()=>{if(mode==='new')newValues.areaInicial=input('areaInicial').value;if(mode==='new')for(const name of Object.keys(incomeFields(currentItem(),true,markingContext())))newValues[name]=input(name).value};
  const configure=()=>{
   const item=currentItem(),fixed=isFixed(item),isNew=mode==='new',asset=isNew?null:selectedAsset(),special=fixed&&isRepairClass(itemName(item))&&!returningFromIncident(asset),fields=incomeFields(item,isNew,markingContext());
-  panel.hidden=!fixed;quantityField.hidden=!!fixed;quantityField.style.display=fixed?'none':'';form.elements.quantity.disabled=!!fixed;form.elements.quantity.required=!fixed;if(fixed)form.elements.quantity.value='1';
+  panel.hidden=!fixed;
+  panel.querySelector('#incomeActiveClass').textContent=itemName(item);
   const choosePurpose=fixed&&(isNew||!!asset),forRepair=choosePurpose&&incomeType.value==='REPARACIÓN',chooseCondition=choosePurpose&&incomeType.value==='TRASLADO';
   incomeType.closest('label').hidden=!choosePurpose;incomeType.disabled=!choosePurpose;incomeType.required=choosePurpose;
   conditionField.hidden=!chooseCondition;conditionField.disabled=!chooseCondition;
@@ -387,8 +389,12 @@ function mountIncome(){
   if(!asset||blockedReason(asset)){button.focus();return;}
   choose(asset);
  });
- const refresh=()=>{const id=form.elements.itemId.value;if(id!==lastItemId){lastItemId=id;mode='registered';newValues={};registeredId='';search.value='';incomeType.value='';originMine.value='';clearCondition()}fillMineOptions(originMine);configure();if(!registeredId)renderSearch()};
+ const refresh=()=>{const id=currentItem()?.id||'';if(id!==lastItemId){lastItemId=id;mode='registered';newValues={};registeredId='';search.value='';incomeType.value='';originMine.value='';clearCondition()}fillMineOptions(originMine);configure();if(!registeredId)renderSearch()};
  panel.querySelector('[data-class-number-info]').addEventListener('click',()=>alert(CLASS_NUMBER_HELP));
+ panel.querySelector('#removeNewIncomeAsset').addEventListener('click',()=>{
+  window.SKPlaza.clearIncomeAsset();
+  form.querySelector('#incomeFormItemSearch')?.focus();
+ });
  panel.querySelectorAll('[data-income-mode]').forEach(button=>button.addEventListener('click',()=>{rememberNew();if(mode!==button.dataset.incomeMode){clearCondition();incomeType.value='';originMine.value=''}mode=button.dataset.incomeMode;configure();if(mode==='registered'&&!registeredId)renderSearch()}));
  search.addEventListener('input',()=>{
   if(registeredId){originMine.value='';incomeType.value='';clearCondition()}
@@ -397,7 +403,7 @@ function mountIncome(){
  search.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){const first=results.querySelector('button[data-income-asset]:not(:disabled)');if(first){event.preventDefault();first.focus()}}if(event.key==='Enter'){event.preventDefault();const rows=matches(window.SKPlaza.assetQueryMatcher(search.value)).filter(({original})=>!blockedReason(original));if(rows.length===1)choose(rows[0].original)}});
  for(const control of [incomeType,originMine])control.addEventListener('change',()=>{rememberNew();configure()});
  panel.addEventListener('focusin',event=>{if(event.target===input('fabricante'))recentManufacturerControl(event.target,itemName(currentItem()))});
- form.elements.itemId.addEventListener('change',refresh);
+ form.addEventListener('income-asset-change',refresh);
  form.addEventListener('reset',()=>setTimeout(()=>{lastItemId='__reset__';refresh()},0));
  window.addEventListener('skplaza-synced',()=>{rememberNew();refresh()});
  window.addEventListener('skweb-options-applied',()=>{rememberNew();refresh()});

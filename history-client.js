@@ -4,7 +4,7 @@
  const PAGE_SIZE=100,MAX_CACHE=24,TTL=30000;
  const seriesNames={novelties:'Novedad',blendingIncomes:'Ingreso',blendingDeliveries:'Entrega',warehouseMovements:'Movimiento',incomes:'Ingreso',incomeHistory:'Ingreso',consumptions:'Consumo',warehouseQuantityHistory:'Ajuste',actas:'Documento',inventoryCounts:'Inventario',warehouseInventories:'Inventario'};
  const localSeries=new Set(['novelties','blendingIncomes','blendingDeliveries','incomes','consumptions','warehouseQuantityHistory','actas']);
- const warehouses={plaza:'Plaza Blending',produccion:'Producción',desmin:'DESMIN',obras:'Obras civiles',selectivos:'Selectivos'};
+ const warehouses={plaza:'Plaza Blending',produccion:'Producción',desmin:'DESMIN',obras:'Sostenimiento',selectivos:'Selectivos'};
  const cache=new Map(),inflight=new Map(),legacyCache=new Map();let metadata=null,documentIndex=[],generation=0,cacheRevision=0,lastScope='',dialog=null,view=0;
  const copy=value=>JSON.parse(JSON.stringify(value));
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');

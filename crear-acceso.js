@@ -6,7 +6,7 @@
   ['plaza',{name:'Plaza Blending',href:'plaza/'}],
   ['labor',{name:'Labor',href:'frentes/'}],
   ['selectivos',{name:'Selectivos',href:'selectivos/'}],
-  ['obras',{name:'Obras Civiles',href:'obras-civiles/'}],
+  ['obras',{name:'Sostenimiento',href:'sostenimiento/'}],
   ['desmin',{name:'DESMIN',href:'desmin/'}],
   ['production',{name:'Producción',href:'produccion/'}]
  ]);

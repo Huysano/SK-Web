@@ -1,0 +1,16 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sostenimiento · Inventario SK 3.7</title>
+<script>
+  // La instalación existente conserva su alcance y los movimientos pendientes de cada equipo.
+  const destino = new URL('../obras-civiles/', location.href);
+  destino.search = location.search;
+  destino.hash = location.hash;
+  location.replace(destino.href);
+</script>
+</head>
+<body><a href="../obras-civiles/">Abrir Sostenimiento</a></body>
+</html>

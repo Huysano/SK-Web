@@ -82,9 +82,9 @@ test('Motosierra para reparación, salida a Segovia, regreso operativo y entrega
   assert.equal(arrival.disponibleEntrega,'Sí');
   assert.throws(()=>s.exit(delivery(5,{areaActual:'Otra área'})),/área de destino/);
   s.exit(delivery(6,{minaActual:'Providencia',areaActual:'Obras Civiles'}));
-  checkAsset(s.asset,'Obras Civiles','Operación');
+  checkAsset(s.asset,'Sostenimiento','Operación');
   assert.deepEqual(Array.from(s.history(),event=>[event.raw.minaActual,event.raw.areaActual]),[
-    ['Sandra K','Obras Civiles'],['Sandra K','Plaza Blending'],['Segovia',''],['Sandra K','Plaza Blending']
+    ['Sandra K','Sostenimiento'],['Sandra K','Plaza Blending'],['Segovia',''],['Sandra K','Plaza Blending']
   ]);
 });
 
@@ -151,7 +151,7 @@ test('El destino escrito de un préstamo personal antiguo no equivale a elegir l
 
 test('Plaza y las cuatro bodegas comparten custodia, saldos e historial sin duplicar traslados',()=>{
   for(const [id,label,location] of [['production','Producción','Producción'],['selectivos','Selectivos','Bodega Selectivos'],
-    ['obras','Obras Civiles','Bodega Obras Civiles'],['desmin','DESMIN','Bodega DESMIN']]){
+    ['obras','Sostenimiento','Bodega Sostenimiento'],['desmin','DESMIN','Bodega DESMIN']]){
     const s=service({...base,ubicacion:'Bodega de Superficie',areaActual:'Plaza Blending'});
     s.exit(delivery(1,{exitKind:'warehouse',deliveryType:'TRASLADO A BODEGAS',destinationWarehouseId:id}));
     checkAsset(s.asset,label,location);
@@ -196,5 +196,5 @@ test('Alta directa en bodega valida el área inicial y guarda la que se eligió,
   const old=service({...base,areaInicial:undefined,areaAsignada:'Cargo del responsable'});
   old.warehouse('obras',move(1,{kind:'income',assetAvailabilityVersion:1,receivedState:'Operativo/a'}));
   assert.equal(old.asset.areaInicial,undefined);
-  assert.equal(old.asset.areaActual,'Obras Civiles');
+  assert.equal(old.asset.areaActual,'Sostenimiento');
 });

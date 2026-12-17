@@ -14,7 +14,8 @@ function createAssetHistory(){
  const lossFields=()=>({estado:'Extraviado',ubicacion:'Extraviado',disponibleEntrega:'No'});
  const recoveryTitle='Ingreso a bodega · Recuperado tras extravío';
  const custodyFields=['minaActual','areaActual'];
- const warehouseAreas=new Map([['production','Producción'],['desmin','DESMIN'],['obras','Obras Civiles'],['selectivos','Selectivos']]);
+ const warehouseAreas=new Map([['production','Producción'],['desmin','DESMIN'],['obras','Sostenimiento'],['selectivos','Selectivos']]);
+ const currentArea=value=>norm(value)==='obras civiles'?'Sostenimiento':text(value);
  function incomeState(row){
   if(row.paraReparacion===true)return 'En reparación';
   return row.receivedState||(norm(row.incomeType)==='reparacion'?'En reparación':'');
@@ -24,13 +25,13 @@ function createAssetHistory(){
   const key=norm(location);
   if(key==='bodega de superficie')return 'Plaza Blending';
   const label=key.replace(/^bodega (?:de )?/,'').replace(/\s*-\s*n\.?\s*4$/,'');
-  return [...warehouseAreas.values()].find(area=>norm(area)===label)||'';
+  return [...warehouseAreas.values()].find(area=>norm(area)===norm(currentArea(label)))||'';
  }
  function custodyPatch(kind,row,before=row.assetBefore||{}){
   if(kind==='novelty'){
    const current=warehouseArea(row.ubicacion),previous=warehouseArea(before.ubicacion);
    const changes=current?{minaActual:'Sandra K',areaActual:current}:{};
-   for(const key of custodyFields)if(text(row[key]))changes[key]=text(row[key]);
+   for(const key of custodyFields)if(text(row[key]))changes[key]=key==='areaActual'?currentArea(row[key]):text(row[key]);
    // Una revista puede ubicar un activo fuera de la bodega sin registrar una nueva entrada.
    const leavesMine=changes.minaActual&&norm(changes.minaActual)!=='sandra k';
    if(previous&&!current&&(leavesMine||changes.areaActual&&changes.areaActual!==previous)){
@@ -43,9 +44,9 @@ function createAssetHistory(){
   if(kind==='income'||kind==='return')return {minaActual:'Sandra K',areaActual:'Plaza Blending'};
   if(kind==='mineExit')return {minaActual:text(row.destinationMine)||text(row.minaActual),areaActual:''};
   const destination=norm(row.destination).replace(/^(?:inventario de |bodega (?:de )?)/,'');
-  const area=warehouseAreas.get(row.destinationWarehouseId)||[...warehouseAreas.values()].find(label=>norm(label)===destination);
-  if(kind==='transfer')return {minaActual:'Sandra K',areaActual:area||text(row.areaActual)};
-  return {minaActual:text(row.minaActual)||'Sandra K',areaActual:text(row.areaActual)||warehouseAreas.get(row.destinationWarehouseId)||''};
+  const area=warehouseAreas.get(row.destinationWarehouseId)||[...warehouseAreas.values()].find(label=>norm(label)===norm(currentArea(destination)));
+  if(kind==='transfer')return {minaActual:'Sandra K',areaActual:area||currentArea(row.areaActual)};
+  return {minaActual:text(row.minaActual)||'Sandra K',areaActual:currentArea(row.areaActual)||warehouseAreas.get(row.destinationWarehouseId)||''};
  }
  // Las entregas de otras bodegas no siempre están en la porción del historial descargada.
  function warehouseTime(asset){
@@ -65,7 +66,7 @@ function createAssetHistory(){
   if(!['Operativo/a','Averiado/a','En reparación'].includes(state))throw new Error('Selecciona el estado al ingresar el activo recuperado.');
   const {date,time}=localTime(row.createdAt);
   const result={...asset,fechaNovedad:date,horaNovedad:time,descripcionNovedad:recoveryTitle,
-   estado:state,ubicacion:'Bodega de Superficie',minaActual:'Sandra K',areaActual:text(row.areaActual)||'Plaza Blending',asignadaId:'',areaAsignada:'',
+   estado:state,ubicacion:'Bodega de Superficie',minaActual:'Sandra K',areaActual:currentArea(row.areaActual)||'Plaza Blending',asignadaId:'',areaAsignada:'',
    nombreResponsable:row.broughtByName||'',documentoResponsable:row.broughtByDocument||'',
    nombreBodeguero:row.shiftKeeperName||'',documentoBodeguero:row.shiftKeeperDocument||''};
   delete result.currentNoveltyId;
@@ -209,6 +210,7 @@ function createAssetHistory(){
   return patch;
  }
  function sameField(key,a,b){
+  if(key==='areaActual'&&currentArea(a)===currentArea(b))return true;
   if(key==='estado'&&isLossNotice(a)&&isLossNotice(b))return true;
   return JSON.stringify(a)===JSON.stringify(b);
  }

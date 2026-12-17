@@ -207,7 +207,7 @@ function obrasFixture(){
  const send=(extra={})=>transfer({destinationWarehouseId:'obras',...extra});
  return {...r,obrasToken:token,syncObras:sync,send};
 }
-test('Obras Civiles recibe solo su traslado confirmado, una vez, con inventario aislado',()=>{
+test('Sostenimiento recibe solo su traslado confirmado, una vez, con inventario aislado',()=>{
  const r=obrasFixture(),row=r.send({quantity:2});
  const first=r.plaza(transfer(),row,transfer({destinationWarehouseId:'production',quantity:1}));
  assert.equal(first.capabilities.obrasWarehouseV1,true);
@@ -216,10 +216,10 @@ test('Obras Civiles recibe solo su traslado confirmado, una vez, con inventario 
  assert.equal(r.plaza(row).acknowledgements.blendingDeliveries[0].status,'already-applied');
  const next=r.syncObras();
  assert.equal(next.protocol,'obras-warehouse-v1');assert.equal(balance(next),2);assert.equal(next.rows.length,1);
- assert.equal(next.rows[0].destination,'Bodega Obras Civiles');assert.equal(next.rows[0].sourceDeliveryId,row.id);
+ assert.equal(next.rows[0].destination,'Bodega Sostenimiento');assert.equal(next.rows[0].sourceDeliveryId,row.id);
  assert.equal(r.syncObras([],{cursor:next.cursor}).rows.length,0);
  assert.equal(balance(r.sync()),4);assert.equal(balance(r.call('productionWarehouseSync',{token:r.prodToken})),1);
- assert.throws(()=>r.c.adminReverseMovement_({type:'delivery',id:row.id,movementId:row.id,reversalRequestedBy:'Prueba'}),/Obras Civiles/);
+ assert.throws(()=>r.c.adminReverseMovement_({type:'delivery',id:row.id,movementId:row.id,reversalRequestedBy:'Prueba'}),/Sostenimiento/);
  for(const itemId of ['gloves','yt','col']){
   assert.equal(r.plaza(r.send({itemId})).acknowledgements.blendingDeliveries[0].status,'rejected');
   assert.equal(r.syncObras([op('income',1,{itemId})]).receipts[0].status,'rejected');
@@ -232,20 +232,20 @@ test('Obras Civiles recibe solo su traslado confirmado, una vez, con inventario 
  assert.equal(cloud.inventoryStock[0].quantity,5);
  assert.equal(cloud.blendingIncomes.length,1);assert.equal(cloud.blendingIncomes[0].sourceWarehouseId,'obras');
 });
-test('Los activos de Obras Civiles conservan la ficha y las demás bodegas no pueden ingresarlos',()=>{
+test('Los activos de Sostenimiento conservan la ficha y las demás bodegas no pueden ingresarlos',()=>{
  const r=obrasFixture(),fixed={itemId:'fixed',assetId:'af',quantity:1};
  assert.equal(r.plaza(r.send(fixed)).acknowledgements.blendingDeliveries[0].status,'accepted');
  assert.equal(balance(r.syncObras(),'fixed'),1);assert.equal(balance(r.sync(),'fixed'),0);
  assert.match(r.sync([op('income',1,fixed)]).receipts[0].error,/otra bodega/);
  const cloud=r.files.get(central);
- assert.equal(cloud.assets[0].ubicacion,'Bodega Obras Civiles');
+ assert.equal(cloud.assets[0].ubicacion,'Bodega Sostenimiento');
  assert.throws(()=>r.c.receivePlazaAsset_({},cloud.assets[0],cloud),/ENVIAR A PLAZA/);
  assert.equal(balance(r.syncObras([op('transfer_out',1,fixed)]),'fixed'),0);
  const [asset]=r.files.get(central).assets;
  assert.equal(asset.ubicacion,'Bodega de Superficie');assert.equal(asset.obrasMovementRevision,2);
  assert.equal(asset.productionMovementRevision,91);assert.equal(r.files.get(central).assets.length,1);
 });
-test('Obras Civiles usa accesos aislados y conserva sus pendientes con un protocolo propio',async()=>{
+test('Sostenimiento usa accesos aislados y conserva sus pendientes con un protocolo propio',async()=>{
  const r=obrasFixture();
  assert.equal(r.syncObras([],{token:r.token}).ok,false);
  assert.equal(r.syncObras([],{token:r.prodToken}).ok,false);
@@ -268,7 +268,7 @@ test('Obras Civiles usa accesos aislados y conserva sus pendientes con un protoc
  assert.equal((await open('obras').read('100')).pending[0].id,pending.id);
  assert.equal((await a.read('100')).pending.length,1);
 });
-for(const [id,dir,name] of [['obras','obras-civiles/','Obras Civiles'],['selectivos','selectivos/','Selectivos']])
+for(const [id,dir,name] of [['obras','obras-civiles/','Sostenimiento'],['selectivos','selectivos/','Selectivos']])
 test(name+' tiene su propia identidad instalable y todos los recursos para abrir offline',()=>{
  const root=new URL('https://example.test/SK-Web/'+dir);
  const js=readFileSync(dir+'sw.js','utf8');
@@ -291,7 +291,17 @@ test(name+' tiene su propia identidad instalable y todos los recursos para abrir
   assert.equal(png.toString('ascii',1,4),'PNG');
   assert.equal(png.readUInt32BE(16)+'x'+png.readUInt32BE(20),sizes);
  }
- assert.ok(readFileSync('index.html','utf8').includes('href="'+dir+'"'));
+ const publicDir=id==='obras'?'sostenimiento/':dir;
+ assert.ok(readFileSync('index.html','utf8').includes('href="'+publicDir+'"'));
+ assert.equal(manifest.short_name,name);
+ if(publicDir!==dir){
+  const page=readFileSync(publicDir+'index.html','utf8');
+  const source=page.match(/<script>([\s\S]+?)<\/script>/)[1];
+  const url=new URL(publicDir+'?app=obras#inicio',new URL('../',root));
+  let opened;
+  vm.runInNewContext(source,{URL,location:{href:url.href,search:url.search,hash:url.hash,replace:value=>{opened=value;}}});
+  assert.equal(opened,new URL('?app=obras#inicio',root).href);
+ }
  assert.ok(readFileSync('plaza/index.html','utf8').includes('data-exit-view="'+id+'Transfer"'));
 });
 
@@ -392,7 +402,7 @@ test('Admin ajusta el mismo elemento en las cinco bodegas con revisión independ
   assert.equal(list.protocol,warehouse+'-balances-v1');
   assert.equal(list.rows.length,1);assert.equal(list.rows[0].quantity,req.quantity);
   assert.equal(list.rows[0].updatedAt,set.stock.updatedAt);
-  assert.throws(()=>quantity({warehouse,mode:'list'},{role:'assistant'}),/rol/);
+  assert.deepEqual(quantity({warehouse,mode:'list'},{role:'assistant'}).rows,list.rows);
   assert.throws(()=>quantity(req,{role:'assistant'}),/rol/);
   for(const itemId of ['gloves','yt','col'])assert.throws(()=>quantity({...req,itemId}),/no permite/);
   assert.throws(()=>quantity({...req,operationId:randomUUID(),quantity:2.5}),/entera/);

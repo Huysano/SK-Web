@@ -7,7 +7,7 @@
 | SK Admin | [Abrir SK Admin](https://controlesmineras.github.io/SK-Web/) |
 | Plaza Blending | [Abrir Plaza Blending](https://controlesmineras.github.io/SK-Web/plaza/) |
 | DESMIN | [Abrir DESMIN](https://controlesmineras.github.io/SK-Web/desmin/) |
-| Obras Civiles | [Abrir Obras Civiles](https://controlesmineras.github.io/SK-Web/obras-civiles/) |
+| Sostenimiento | [Abrir Sostenimiento](https://controlesmineras.github.io/SK-Web/sostenimiento/) |
 | Selectivos | [Abrir Selectivos](https://controlesmineras.github.io/SK-Web/selectivos/) |
 
 Sistema web de inventario y control de activos SK 3.7.
@@ -74,7 +74,7 @@ Validación: pruebas automatizadas con bases sintéticas, ediciones desde dos Pl
 ## Inventarios y ajustes de saldos
 
 Los inventarios y ajustes directos se realizan únicamente con rol Administrador en SK Web.
-Plaza Blending, Producción, DESMIN, Obras Civiles y Selectivos conservan sus movimientos y consultas.
+Plaza Blending, Producción, DESMIN, Sostenimiento y Selectivos conservan sus movimientos y consultas.
 
 - **Hacer registros → Inventario de bodega:** elegir bodega, consultar saldos y registrar la cantidad física o una diferencia positiva o negativa. Las filas vacías no se cuentan; cero sí es un conteo.
 - **Criterios de inventario → Bodega:** ajuste individual por cantidad física o diferencia.
@@ -141,7 +141,7 @@ GitHub Pages no despliega Apps Script. Si el servidor todavía no anuncia soport
 del nuevo rol, la interfaz muestra la instrucción de actualizar y no genera un
 enlace de administrador.
 
-## Bodega Obras Civiles
+## Bodega Sostenimiento
 
 Usa los mismos flujos de DESMIN, sin EPP ni repuestos de YT/Columna. Conserva su propio
 archivo (`sk-web-obras.json`), existencias, turnos, cuentas, caché y movimientos pendientes.
@@ -149,29 +149,29 @@ No se copian inventarios ni accesos de DESMIN. Comparte Personal, criterios y la
 
 1. Actualizar el proyecto central con `backend/apps-script/Code.gs` y publicar una nueva
    versión en la **misma implementación**. La app no activa traslados al detectar un servicio antiguo.
-2. Actualizar SK Admin y Plaza Blending sin borrar datos. En SK Admin → **Usuarios de Obras Civiles**,
+2. Actualizar SK Admin y Plaza Blending sin borrar datos. En SK Admin → **Usuarios de Sostenimiento**,
    generar los accesos necesarios (Bodeguero/a, Auxiliar o Administrador); el administrador principal
    puede iniciar sesión directamente. El primer ingreso necesita internet.
-3. En Plaza Blending → **Hacer registros → Traslado a bodegas → Obras Civiles**, registrar la salida.
-   Al sincronizar Obras Civiles, verificarla en **Consultar movimientos → Ingresos → Desde Plaza B**.
+3. En Plaza Blending → **Hacer registros → Traslado a bodegas → Sostenimiento**, registrar la salida.
+   Al sincronizar Sostenimiento, verificarla en **Consultar movimientos → Ingresos → Desde Plaza B**.
    No registrar un ingreso manual para ese mismo traslado.
-4. Usar **Enviar a Plaza** en Obras Civiles para devolver lo recibido. Los inventarios y ajustes
-   se realizan en SK Web → Hacer registros → Inventario de bodega → Obras Civiles.
+4. Usar **Enviar a Plaza** en Sostenimiento para devolver lo recibido. Los inventarios y ajustes
+   se realizan en SK Web → Hacer registros → Inventario de bodega → Sostenimiento.
 
 ## Selectivos y ajustes por bodega
 
-[Selectivos](https://controlesmineras.github.io/SK-Web/selectivos/) comparte los flujos de Obras Civiles y mantiene su inventario en `sk-web-selectivos.json`. Usa cuentas, turnos, movimientos, caché y pendientes propios. Comparte Personal, criterios y fichas de activos.
+[Selectivos](https://controlesmineras.github.io/SK-Web/selectivos/) comparte los flujos de Sostenimiento y mantiene su inventario en `sk-web-selectivos.json`. Usa cuentas, turnos, movimientos, caché y pendientes propios. Comparte Personal, criterios y fichas de activos.
 
 1. En la implementación central de Apps Script, publicar una nueva versión de [Code.gs](backend/apps-script/Code.gs) conservando la URL y las propiedades. Actualizar SK Web Admin y Plaza Blending con el engranaje y sincronizar Plaza. Conservar los datos locales.
 2. Desde **Usuarios de Selectivos**, generar los accesos de Administrador, Auxiliar o Bodeguero/a. El primer ingreso necesita internet.
 3. En Plaza Blending, elegir **Hacer registros → Traslado a bodegas** y el destino. La sincronización de la bodega recibe el movimiento una sola vez. Para devolverlo, usar **Enviar a Plaza** en la bodega de origen.
 4. En **Hacer registros → Inventario de bodega**, el administrador elige la bodega y registra cantidades físicas o diferencias. Los activos fijos se cuentan por ficha y ubicación. Los EPP se gestionan en Plaza y los repuestos YT/Columna en Plaza y Producción.
 
-Al abrir DESMIN, Obras Civiles o Selectivos en Cantidades, Admin pide solo los saldos de esa bodega. Tras la primera consulta se pueden guardar cambios sin conexión. La sincronización comprueba la revisión del saldo y evita repetir ajustes. Si otro movimiento cambió la cantidad, revisar el ajuste pendiente, consultar de nuevo la bodega y confirmar el conteo antes de volver a guardar.
+Al abrir DESMIN, Sostenimiento o Selectivos en Cantidades, Admin pide solo los saldos de esa bodega. Tras la primera consulta se pueden guardar cambios sin conexión. La sincronización comprueba la revisión del saldo y evita repetir ajustes. Si otro movimiento cambió la cantidad, revisar el ajuste pendiente, consultar de nuevo la bodega y confirmar el conteo antes de volver a guardar.
 
 ## Sesiones y accesos otorgados
 
-En el inicio de SK Admin, los administradores pueden tocar **En línea** para ver la actividad de SK Admin, Plaza Blending, Producción, DESMIN, Obras Civiles, Selectivos y Labor. El número cuenta personas distintas. Si alguien abre varias apps se muestra una fila por aplicación. Las horas corresponden a Colombia.
+En el inicio de SK Admin, los administradores pueden tocar **En línea** para ver la actividad de SK Admin, Plaza Blending, Producción, DESMIN, Sostenimiento, Selectivos y Labor. El número cuenta personas distintas. Si alguien abre varias apps se muestra una fila por aplicación. Las horas corresponden a Colombia.
 
 - **En línea** indica que llegó una señal en los últimos cinco minutos y la sesión sigue vigente. Una app visible con conexión envía una señal aproximadamente cada dos minutos. El contador del inicio se consulta cada minuto.
 - **Historial · 72 h** muestra los ingresos, la última señal o el cierre confirmado al pulsar Salir. Una pestaña cerrada, un equipo sin cobertura o una app en segundo plano pueden dejar de enviar señales. El historial describe la actividad confirmada por la central. Las señales no renuevan las credenciales ni intervienen en la sincronización de pendientes.
