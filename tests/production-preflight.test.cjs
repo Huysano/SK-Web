@@ -57,6 +57,29 @@ test('selecting the same spare twice keeps a single draft row and asks to increa
  select({...part,id:'p2'});assert.equal(draft.length,2);
 });
 
+test('Consumos permite copiar el código con ceros iniciales sin seleccionar el repuesto',async()=>{
+ const copied=[],manual=[],notice={};
+ const node=tag=>({tag,children:[],firstChild:{},classList:{add(){}},setAttribute(){},
+  append(...children){this.children.push(...children)}});
+ const c=vm.createContext({
+  document:{createElement:node},partLabel:p=>p.nombre,byId:()=>notice,
+  window:{SKInventoryReference:{searchResult:button=>button},prompt:(_,code)=>manual.push(code)},
+  navigator:{clipboard:{writeText:async code=>copied.push(code)}},clearTimeout(){},setTimeout(){}
+ });
+ vm.runInContext(app.slice(app.indexOf('let copyNoticeTimer'),app.indexOf('function paintPartCards(')),c);
+ const select=node('button');select.onclick=()=>assert.fail('No se debe agregar el repuesto');
+ assert.equal(c.partCodeButton({...part,sparePartCode:'  '}),null);
+ const row=c.consumptionOption(select,{...part,sparePartCode:'  000345  '});
+ assert.equal(row.children[0],select);
+ const copy=row.children[1];
+ assert.equal(copy.type,'button');
+ await copy.onclick();
+ assert.deepEqual(copied,['000345']);assert.match(notice.textContent,/000345/);
+ delete c.navigator.clipboard;
+ await copy.onclick();
+ assert.deepEqual(manual,['000345']);
+});
+
 test('consumption rejects duplicate aliases, unavailable parts and invalid origin before queueing',()=>{
  const r=mechanics(),current=snapshot();
  current.inventoryCriteria=[{id:'criterion-p1',isYtSpare:true,spareEquipment:'YT29',productionPartId:'p1',spareItemName:'O-ring',spareItemNumber:3}];

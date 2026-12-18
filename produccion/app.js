@@ -429,6 +429,38 @@ function paintStockLookup(){
  note.textContent=!available?'Sincroniza para consultar las existencias de este inventario.':!rows.length?'No hay repuestos que coincidan.':'';
  note.hidden=!note.textContent;
 }
+let copyNoticeTimer;
+function partCodeButton(part){
+ const code=String(part?.sparePartCode??'').trim();
+ if(!code)return null;
+ const button=document.createElement('button');
+ button.type='button';button.className='partCodeCopy';
+ button.title='Copiar código';
+ button.setAttribute('aria-label','Copiar código '+code+' de '+partLabel(part));
+ button.innerHTML='<span></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4a1 1 0 0 0-1-1H5a2 2 0 0 0-2 2v9a1 1 0 0 0 1 1h1"/></svg>';
+ button.firstChild.textContent=code;
+ button.onclick=async()=>{
+  try{await navigator.clipboard.writeText(code)}
+  catch{window.prompt('Copia el código del repuesto',code);return}
+  const notice=byId('partCopyNotice');
+  notice.textContent='Código copiado: '+code;
+  clearTimeout(copyNoticeTimer);
+  copyNoticeTimer=setTimeout(()=>{notice.textContent=''},1800);
+ };
+ return button;
+}
+function consumptionOption(button,part){
+ let line=window.SKInventoryReference.searchResult(button,part.referenceUrl,partLabel(part));
+ if(line===button){
+  line=document.createElement('div');
+  line.append(button);
+ }
+ line.classList.add('partResult');
+ button.className='selectPart';
+ const copy=partCodeButton(part);
+ if(copy)line.append(copy);
+ return line;
+}
 function paintPartCards(container,rows,origin,query,choose){
  container.replaceChildren(...rows.map(row=>{
   const button=document.createElement('button');
@@ -439,6 +471,7 @@ function paintPartCards(container,rows,origin,query,choose){
    quantity.textContent='Existencia: '+stockFor(row,origin);button.append(quantity);
   }
   button.onclick=()=>{if(!saving)choose(row)};
+  if(container===partCards)return consumptionOption(button,row);
   return window.SKInventoryReference.searchResult(button,row.referenceUrl,partLabel(row));
  }));
  if(!rows.length)container.textContent='No hay repuestos que coincidan.';
@@ -494,14 +527,17 @@ function paintDraft(){
  const parts=new Map((draft.length?catalog():[]).map(part=>[part.id,part]));
  list.replaceChildren(...draft.map((row,index)=>{
   const li=document.createElement('li'),button=document.createElement('button');
+  const part=parts.get(row.partId),detail=document.createElement('div');
   const identity=document.createElement('strong'),origin=document.createElement('small');
   identity.textContent=[row.noItem,row.nombreRepuesto].filter(Boolean).join(' · ');
   origin.textContent='Inventario '+row.origen;
-  identity.className='spareName';appendPartApplication(identity,parts.get(row.partId));
-  identity.append(origin);
+  identity.className='spareName';appendPartApplication(identity,part);
+  const copy=partCodeButton(part);
+  if(copy)origin.append(copy);
+  detail.className='draftDetail';detail.append(identity,origin);
   const quantityLabel=document.createElement('label'),quantity=document.createElement('input');
   quantity.id='partQuantity'+index;quantityLabel.htmlFor=quantity.id;
-  quantityLabel.textContent='Cantidad';
+  quantityLabel.innerHTML='<span>Cantidad</span><abbr title="Cantidad">Cant.</abbr>';
   quantity.type='number';quantity.min='1';quantity.step='1';quantity.required=true;
   quantity.value=row.cantidad;
   const stepper=document.createElement('div'),down=document.createElement('button'),up=document.createElement('button');
@@ -528,11 +564,11 @@ function paintDraft(){
   quantity.oninput=updateQuantity;
   updateQuantity();
   quantityField.append(quantityLabel,quantity);
-  quantityButtons.append(up,down);
+  quantityButtons.append(down,up);
   stepper.append(quantityField,quantityButtons);
   button.type='button';button.className='removePart';button.textContent='×';button.setAttribute('aria-label','Retirar '+row.nombreRepuesto);
   button.onclick=()=>{if(!saving){draft.splice(index,1);paintDraft()}};
-  li.append(identity,button,stepper);return li;
+  li.append(detail,stepper,button);return li;
  }));
 }
 function availableForConsumption(asset,actor){
