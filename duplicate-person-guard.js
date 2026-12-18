@@ -25,7 +25,8 @@
     if(!documentNumber||!values.primerNombre?.trim()||!values.primerApellido?.trim())return alert('Completa el documento, el primer nombre y el primer apellido.');
     if(duplicate){
       if(window.SKDuplicatePersonDialog)return window.SKDuplicatePersonDialog(duplicate);
-      return alert('Este funcionario ya se encuentra registrado. Vuelve a buscarlo usando el número de documento.\n\n'+(duplicate.documento||duplicate.document));
+      const name=String(duplicate.nombre||'').trim()||compose(duplicate)||'Sin nombre registrado';
+      return alert('Este funcionario ya se encuentra registrado. Vuelve a buscarlo usando el número de documento.\n\n'+(duplicate.documento||duplicate.document)+' · '+name);
     }
     form.inert=true;
     if(values.id){
