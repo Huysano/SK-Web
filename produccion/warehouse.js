@@ -809,7 +809,7 @@
    renderAssetDirectory(find('#warehouseTable'),directory,{limit:assetDirectoryLimit,more:()=>{assetDirectoryLimit+=250;renderTable()},order:directoryOrder,redraw:renderTable});
    return;
   }else if(view==='stock'){
-   headers=['ELEMENTO','DISPONIBLE','FICHA'];
+   headers=['ELEMENTO','Disp.','FICHA'];
    ({rows,display,truncated}=stockRows(query,matchLines));
   }else if(view==='loans'||historyQuery?.loanFilter){
    headers=['FECHA','HORA REGISTRO','ELEMENTO / ACTIVO','QUIÉN RECIBIÓ','PRESTADO','PENDIENTE','ESTADO'];
@@ -839,6 +839,7 @@
   const head=el('tr');
   for(const label of headers){
    const th=el('th',label);th.scope='col';
+   if(view==='stock'&&label==='Disp.')th.setAttribute('aria-label','Disponible');
    if(view==='stock'&&label==='FICHA')th.replaceChildren(window.SKInventoryReference.heading());
    head.append(th);
   }

@@ -1,4 +1,4 @@
-const CACHE='sk-desmin-shell-20261218-070535';
+const CACHE='sk-desmin-shell-20261218-070951';
 const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-002206','../asset-directory.css?v=20261217-234723','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
@@ -10,7 +10,7 @@ const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-00220
  "icon-192.png?v=20261212-114858",
  "../styles.css?v=20261216-130434",
  "../app-update-icon.css?v=desmin-20261211-094057",
- "../inventory-reference.css?v=20261218-070535",
+ "../inventory-reference.css?v=20261218-070951",
  "../date-calendar.css?v=desmin-20261211-094057",
  "../produccion/warehouse.css?v=20261216-130434",
  "app.css?v=20261212-125457",
@@ -28,7 +28,7 @@ const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-00220
  "../consumption-query-v2.js?v=desmin-20261211-094057",
  "app.js?v=20261217-065314",
  "../produccion/warehouse-store.js?v=20261217-065314",
- "../produccion/warehouse.js?v=20261218-070535",
+ "../produccion/warehouse.js?v=20261218-070951",
  "../produccion/install-ui.js?v=20261217-065314"
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{

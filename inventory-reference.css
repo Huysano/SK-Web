@@ -1,10 +1,10 @@
-.inventoryReferenceHeading{display:inline-flex;align-items:center;gap:.35rem;white-space:nowrap}
+.inventoryReferenceHeading{display:inline-flex;align-items:center;gap:.1rem;white-space:nowrap}
 .inventoryReferenceHeading .inventoryReferenceInfo{
-  display:inline-grid;place-items:center;flex:none;width:28px;min-width:28px;height:28px;min-height:28px;
+  display:inline-grid;place-items:center start;flex:none;width:28px;min-width:28px;height:28px;min-height:28px;
   padding:0;margin:0;border:0;border-radius:50%;background:transparent;box-shadow:none;cursor:pointer
 }
 .inventoryReferenceInfo::before{
-  content:"";width:1.25rem;height:1.25rem;
+  content:"";width:1rem;height:1rem;
   background:linear-gradient(145deg,#657078,#a3acb3 38%,#707a82 68%,#56616b);
   -webkit-mask:url("./plaza/icono-informacion.png") center/contain no-repeat;
   mask:url("./plaza/icono-informacion.png") center/contain no-repeat
