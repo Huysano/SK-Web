@@ -1,6 +1,7 @@
 (()=>{
  'use strict';
  const read=(store,id)=>idbResult(db.transaction(store).objectStore(store).get(id));
+ const catalogLabel=(key,value)=>window.SKFormOptions?.optionLabel?.(key,value)??value;
  const clean=value=>String(value||'').trim();
  const personLabel=person=>[person.nombre,person.documento].filter(Boolean).join(' · ');
  const description=value=>clean(value).replace(/\s*\([^()]*\)\s*$/,'').trim();
@@ -27,7 +28,7 @@
   }
   function choices(label,name,values,value,blank='Sin cambio'){
    const select=field(label,name,'select');select.add(new Option(blank,''));
-   for(const item of new Set([...values,value].filter(Boolean)))select.add(new Option(item,item));
+   for(const item of new Set([...values,value].filter(Boolean)))select.add(new Option(name==='descripcion'?catalogLabel('novelty.description',item):item,item));
    select.value=value||'';return select;
   }
   const when=window.SKAssetHistory.localTime(original.occurredAt||original.createdAt);
@@ -69,7 +70,7 @@
   responsibleField.append(responsibleLabel,help);
   personField('Bodeguero/a que entrega o recibe','bodegueroId','bodegueroNombre','documentoBodeguero','nombreBodeguero');
   const state=choices('Estado','estado',options(rescuer?'asset.state.autorrescatador':'asset.state.standard'),original.estado);
-  const location=field('Ubicación','ubicacion','input','text',original.ubicacion);location.setAttribute('list','novLocationOptions');
+  const location=field('Ubicación','ubicacion','input','text',catalogLabel('asset.location',original.ubicacion));location.setAttribute('list','novLocationOptions');
   const inspectionLocation=window.SKInspectionLocation.attach(form);
   const color=choices('Color del visor','estadoVisor',options('asset.viewerColor'),original.estadoVisor,'Seleccionar color…');
   const acta=choices('Acta','actaId',[],'','Seleccionar acta registrada…');
@@ -109,6 +110,8 @@
   form.onsubmit=async event=>{
    event.preventDefault();if(saving)return;
    const values=Object.fromEntries(new FormData(form));
+   if(values.ubicacion)values.ubicacion=values.ubicacion===catalogLabel('asset.location',original.ubicacion)
+    ?original.ubicacion:(window.SKFormOptions?.catalogValue?.('asset.location',values.ubicacion)??values.ubicacion);
    for(const {input,saved,idField,nameField,docField} of personFields){
     delete values[idField];const value=clean(input.value);if(value===saved)continue;
     const person=byLabel.get(value);

@@ -7,6 +7,7 @@ const VISOR_CHANGE='Cambio de color del visor';
 const norm=value=>String(value||'').trim().toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const isRescuer=asset=>norm(asset?.clase)==='autorrescatador';
 const isVisorChange=value=>norm(value)===norm(VISOR_CHANGE);
+const catalogLabel=(key,value)=>window.SKFormOptions?.optionLabel?.(key,value)??value;
 const colors=()=>window.SKFormOptions?.values('asset.viewerColor')||['Marrón','Azul celeste','Blanco','Negro','Amarillo','Averiado'];
 
 const requiresActa=value=>/^dad[oa](?:\/[oa])? de baja mediante acta$/.test(norm(value));
@@ -91,7 +92,7 @@ let selectedAsset=null,generation=0,saving=false;
 function fill(select,values,current,placeholder){
   select.replaceChildren();
   if(placeholder)option(select,'',placeholder);
-  values.forEach(value=>{if(select.id==='novDesc'){const item=new Option(noveltyText(value),noveltyText(value));item.dataset.hint=noveltyHint(value);select.add(item)}else option(select,value,value)});
+  values.forEach(value=>{if(select.id==='novDesc'){const item=new Option(noveltyText(catalogLabel('novelty.description',value)),noveltyText(value));item.dataset.hint=noveltyHint(value);select.add(item)}else option(select,value,value)});
   if(select.id==='novDesc')select.value=noveltyText(current);else if(values.includes(current))select.value=current;
 }
 function updateFields(){
@@ -144,11 +145,11 @@ async function update(){
   const locations=document.querySelector('#novLocationOptions');
   if(locations){
     const values=window.SKFormOptions?.values('asset.location')||['Bodega de Superficie','Socavón','Extraviado'];
-    const choices=window.SKInspectionLocation.suggestions([...values,'Desechado/a',window.SKAssetRules.displayLocation(asset?.ubicacion)]);
+    const choices=window.SKInspectionLocation.suggestions([...values,'Desechado/a',window.SKAssetRules.displayLocation(asset?.ubicacion)].map(value=>catalogLabel('asset.location',value)));
     locations.replaceChildren(...choices.map(value=>new Option(value,value)));
   }
   if(changed){delete form.elements.estado.dataset.beforeActa;form.elements.ubicacion.readOnly=false;delete form.elements.ubicacion.dataset.beforeRetirement;form.elements.ubicacion.value='';inspectionLocation.reset();}
-  form.elements.ubicacion.placeholder=visible?.ubicacion?'Sin cambio · '+window.SKAssetRules.displayLocation(visible.ubicacion):'Sin cambio';
+  form.elements.ubicacion.placeholder=visible?.ubicacion?'Sin cambio · '+catalogLabel('asset.location',window.SKAssetRules.displayLocation(visible.ubicacion)):'Sin cambio';
   updateFields();
   window.SKAssetHistoryUI?.select('novelty',assetId).catch(console.error);
 }
@@ -158,6 +159,7 @@ async function save(event){
   saving=true;const button=form.querySelector('button[type="submit"],button:not([type])');if(button)button.disabled=true;
   try{
     const data=fd(form);
+    if(data.ubicacion)data.ubicacion=window.SKFormOptions?.catalogValue?.('asset.location',data.ubicacion)??data.ubicacion;
     data.descripcion=noveltyText(data.descripcion);if(!data.descripcion)throw new Error('Selecciona la novedad.');const asset=data.assetId&&await idbResult(db.transaction('assets').objectStore('assets').get(data.assetId));
     if(!asset||asset.deleted)throw new Error('Selecciona un activo.');
     const needsActa=requiresActa(data.descripcion);

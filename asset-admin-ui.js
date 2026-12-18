@@ -174,7 +174,7 @@ function updateManufacturerControl(form,type){
 function restoreAssetValue(control,value){
  if(!control)return;
  const text=String(value??'');
- if(control.tagName==='SELECT'&&text&&![...control.options].some(option=>option.value===text)){const option=document.createElement('option');option.value=text;option.textContent=text;control.append(option);if(control._classCatalog)control._classCatalog.push({value:text,text,classOnly:'',classExclude:''})}
+ if(control.tagName==='SELECT'&&text&&![...control.options].some(option=>option.value===text)){const option=document.createElement('option');option.value=text;option.textContent=control.name==='ubicacion'?(window.SKFormOptions?.optionLabel?.('asset.location',text)??text):text;control.append(option);if(control._classCatalog)control._classCatalog.push({value:text,text,classOnly:'',classExclude:''})}
  control.value=text;
 }
 function arrivalDetails(asset,income,person){

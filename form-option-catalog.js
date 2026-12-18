@@ -47,14 +47,27 @@ const catalogIndex={
   'Labor':{'Nuevo reporte':personalFields}
 };
 const clean=value=>String(value||'').trim(),norm=value=>clean(value).toLocaleLowerCase('es').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' '),esc=value=>String(value??'').replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+// Las etiquetas del catálogo pueden cambiar sin cambiar las claves que recibe el servicio.
+const aliases={
+  'asset.location':{stored:'Bodega de Superficie',label:'Plaza Blending'},
+  'novelty.description':{stored:'Ingresa a bodega superficie de reparación',label:'Ingresa a Plaza Blending después de reparación'}
+};
+function catalogValue(key,value){
+  const alias=aliases[key];
+  return alias&&[alias.stored,alias.label].some(name=>norm(name)===norm(value))?alias.stored:value;
+}
+function optionLabel(key,value){
+  const alias=aliases[key];
+  return alias&&catalogValue(key,value)===alias.stored?alias.label:value;
+}
 let config=null;
 function plazaRecord(){return(window.SKPlaza?.getData?.().inventoryCriteria||[]).find(row=>row.id===RECORD_ID||row.recordType==='formOptions')}
 async function adminRecord(){if(typeof all!=='function'||typeof db==='undefined'||!db)return null;return(await all('inventoryCriteria')).find(row=>row.id===RECORD_ID||row.recordType==='formOptions')}
-function normalized(raw){const out={};for(const [key,list] of Object.entries(defaults)){const supplied=raw?.options?.[key];out[key]=Array.isArray(supplied)?supplied.map(clean).filter(Boolean):[...list];if(key==='asset.state.standard')out[key]=[...new Set(out[key].map(value=>norm(value)==='extraviado/a'?'Extraviado':value))];if(key==='inventory.unit'&&!out[key].some(value=>norm(value)==='rollo'))out[key].push('Rollo');if(key==='delivery.destination'&&!out[key].some(value=>norm(value)===norm('A cargo de ARIS MINING')))out[key].push('A cargo de ARIS MINING')}return out}
+function normalized(raw){const out={};for(const [key,list] of Object.entries(defaults)){const supplied=raw?.options?.[key];out[key]=Array.isArray(supplied)?supplied.map(clean).filter(Boolean):[...list];if(aliases[key])out[key]=[...new Set(out[key].map(value=>catalogValue(key,value)))];if(key==='asset.state.standard')out[key]=[...new Set(out[key].map(value=>norm(value)==='extraviado/a'?'Extraviado':value))];if(key==='inventory.unit'&&!out[key].some(value=>norm(value)==='rollo'))out[key].push('Rollo');if(key==='delivery.destination'&&!out[key].some(value=>norm(value)===norm('A cargo de ARIS MINING')))out[key].push('A cargo de ARIS MINING')}return out}
 function values(key,fallback=[]){const list=[...(config?.[key]||defaults[key]||fallback)];return key==='personal.role'?list.sort((a,b)=>a.localeCompare(b,'es',{sensitivity:'base'})):list}
 function allowedPersonalAreas(company){return values('personal.area').filter(area=>!(norm(company)==='desmin'&&norm(area)==='produccion - selectivo (corteros)'))}
 function validPersonalArea(company,area){return allowedPersonalAreas(company).some(option=>norm(option)===norm(area))}
-function options(select,list,{placeholder,attributes,preserveUnknown=false}={}){if(!select||select.tagName!=='SELECT')return;const current=select.value,first=placeholder??select.querySelector('option[value=""]')?.textContent??'';select.replaceChildren();if(first){const option=document.createElement('option');option.value='';option.textContent=first;select.append(option)}for(const value of list){const option=document.createElement('option');option.value=value;option.textContent=value;if(attributes)for(const [name,v] of Object.entries(attributes(value)||{}))option.dataset[name]=v;select.append(option)}if(preserveUnknown&&current&&![...select.options].some(option=>option.value===current)){const option=document.createElement('option');option.value=current;option.textContent=current;select.append(option)}if([...select.options].some(option=>option.value===current))select.value=current}
+function options(select,list,{placeholder,attributes,preserveUnknown=false,key}={}){if(!select||select.tagName!=='SELECT')return;const current=select.value,first=placeholder??select.querySelector('option[value=""]')?.textContent??'';select.replaceChildren();if(first){const option=document.createElement('option');option.value='';option.textContent=first;select.append(option)}for(const value of list){const option=document.createElement('option');option.value=value;option.textContent=optionLabel(key,value);if(attributes)for(const [name,v] of Object.entries(attributes(value)||{}))option.dataset[name]=v;select.append(option)}if(preserveUnknown&&current&&![...select.options].some(option=>option.value===current)){const option=document.createElement('option');option.value=current;option.textContent=optionLabel(key,current);select.append(option)}if([...select.options].some(option=>option.value===current))select.value=current}
 function combined(keyA,keyB){return values(keyA).map(value=>({value,exclude:'autorrescatador'})).concat(values(keyB).map(value=>({value,only:'autorrescatador'})))}
 function apply(){
   for(const form of [document.querySelector('#personalForm'),document.querySelector('#plazaCollaboratorForm')])if(form){options(form.elements.empresa,values('personal.company'));options(form.elements.area,allowedPersonalAreas(form.elements.empresa?.value));options(form.elements.cargo,values('personal.role'));if(form.elements.empresa&&!form.elements.empresa.dataset.areaRule){form.elements.empresa.dataset.areaRule='1';form.elements.empresa.addEventListener('change',()=>options(form.elements.area,allowedPersonalAreas(form.elements.empresa.value)))}}
@@ -66,7 +79,7 @@ function apply(){
     options(asset.elements.fabricante,window.SKAssetRules.withUnrecordedOption(brands.map(row=>row.value)),{preserveUnknown:!!asset.elements.id.value,attributes:value=>({classOnly:brands.find(row=>row.value===value)?.only||''})});
     options(asset.elements.estadoVisor,values('asset.viewerColor'));
     options(asset.elements.mina,values('asset.owner'));
-    options(asset.elements.ubicacion,values('asset.location'),{preserveUnknown:!!asset.elements.id.value});
+    options(asset.elements.ubicacion,values('asset.location'),{key:'asset.location',preserveUnknown:!!asset.elements.id.value});
     const states=combined('asset.state.standard','asset.state.autorrescatador');options(asset.elements.estado,states.map(row=>row.value),{attributes:value=>{const row=states.find(item=>item.value===value);return{classOnly:row?.only||'',classExclude:row?.exclude||''}}});
     options(asset.elements.marcada,values('asset.physicallyMarked'));
     options(asset.elements.disponibleEntrega,values('asset.deliveryAvailable'));
@@ -82,6 +95,7 @@ async function load(){const raw=window.SKPlaza?plazaRecord():await adminRecord()
 async function changeOption(key,previous,value){
   if(!window.SKAdminAuth?.isAdmin()||!Object.hasOwn(defaults,key))throw new Error('Solo el administrador puede modificar los catálogos.');
   if(key==='acta.motive'&&norm(value)==='no se registro')throw new Error('Este motivo está reservado para actas no elaboradas.');
+  value=catalogValue(key,value);
   const record=await new Promise((resolve,reject)=>{
     const tx=db.transaction('inventoryCriteria','readwrite'),table=tx.objectStore('inventoryCriteria');
     let saved,failure;
@@ -194,7 +208,7 @@ function mountAdmin(){
         hint.textContent='Escribe el nombre de la clase y continúa a Criterios de inventario para configurarla y guardarla.';
         drawClasses();return;
       }
-      list.innerHTML=!fieldSelected?'':values(group.value).map(value=>`<div class="catalogOption"><span>${esc(value)}</span><div class="catalogOptionActions">${group.value==='acta.motive'?`<button type="button" data-edit-option="${esc(value)}">EDITAR</button>`:''}<button type="button" data-remove-option="${esc(value)}">RETIRAR</button></div></div>`).join('')||'<p class="hint">Este campo no tiene opciones activas.</p>';
+      list.innerHTML=!fieldSelected?'':values(group.value).map(value=>`<div class="catalogOption"><span>${esc(optionLabel(group.value,value))}</span><div class="catalogOptionActions">${group.value==='acta.motive'?`<button type="button" data-edit-option="${esc(value)}">EDITAR</button>`:''}<button type="button" data-remove-option="${esc(value)}">RETIRAR</button></div></div>`).join('')||'<p class="hint">Este campo no tiene opciones activas.</p>';
     }
     else{list.innerHTML=matches.map(value=>`<div class="catalogOption"><span>${esc(value)}</span></div>`).join('');addCargo.hidden=!assistant()||!searchToken||busy}
   };
@@ -244,7 +258,7 @@ function mountAdmin(){
     if(button.hasAttribute('data-edit-option')){
       value=clean(prompt('Nuevo nombre del motivo del acta',previous));
       if(!value||value===previous)return;
-    }else if(!confirm(`¿Retirar “${previous}” de las opciones disponibles?\n\nLos registros históricos conservarán este valor.`))return;
+    }else if(!confirm(`¿Retirar “${optionLabel(key,previous)}” de las opciones disponibles?\n\nLos registros históricos conservarán este valor.`))return;
     try{await changeOption(key,previous,value);draw()}catch(error){alert(error.message)}
   });
   const refreshClasses=()=>{if(group.value==='asset.class'&&window.SKAdminAuth?.isAdmin())drawClasses()};
@@ -252,7 +266,7 @@ function mountAdmin(){
   window.addEventListener('skweb-inventory-refresh',refreshClasses);
   window.SKFormOptions.render=draw;window.addEventListener('skadmin-permissions',draw);draw();
 }
-window.SKFormOptions={values,allowedPersonalAreas,validPersonalArea,load,apply,mountAdmin,labels,defaults};
+window.SKFormOptions={values,optionLabel,catalogValue,allowedPersonalAreas,validPersonalArea,load,apply,mountAdmin,labels,defaults};
 if(document.currentScript?.hasAttribute?.('data-options-only'))return;
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{mountAdmin();load().then(()=>window.SKFormOptions.render?.())},{once:true});else{mountAdmin();load().then(()=>window.SKFormOptions.render?.())}
 window.addEventListener('load',()=>setTimeout(()=>load().then(()=>window.SKFormOptions.render?.()),500),{once:true});
