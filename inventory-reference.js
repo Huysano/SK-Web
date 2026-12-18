@@ -1,7 +1,7 @@
 // Referencia de consulta del catálogo compartido por las tres aplicaciones.
 (()=>{
  'use strict';
- const title='IMAGEN-FICHA';
+ const title='FICHA';
  const help='Míralo en una imagen o consulta su ficha técnica, requiere conexión a internet.';
  const catalog='https://controlesmineras.github.io/Catalogo-minero/';
  function catalogLink(parsed){
