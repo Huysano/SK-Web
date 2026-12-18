@@ -1730,31 +1730,56 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       .sort((a,b)=>recentCollator.compare(itemName(a),itemName(b)));
     return [...folders.map(type=>({type})),...common.map(item=>({item}))];
   }
+  function stockLayout(entries,wide){
+    const folders=[],rows=[];
+    // Mantener el orden al leer de izquierda a derecha, incluso al filtrar.
+    for(const entry of entries){
+      if(wide&&entry.type){folders.push(entry.type);continue}
+      const last=rows[rows.length-1];
+      if(wide&&last?.length===1)last.push(entry);
+      else rows.push([entry]);
+    }
+    return {folders,rows,paired:rows[0]?.length===2};
+  }
+  function stockFolderButton(type){
+    const button=document.createElement('button');button.type='button';button.dataset.stockGroup=type;
+    const folder=document.createElement('span');folder.textContent='📂';folder.setAttribute('aria-hidden','true');
+    button.append(folder,window.SKSpareGroups.groupName(type));return button;
+  }
+  function appendStockCells(row,{type,item},query){
+    if(type){
+      const cell=row.insertCell();cell.colSpan=3;
+      cell.append(stockFolderButton(type));return;
+    }
+    const groups=window.SKSpareGroups,name=stockGroup?groups.partName(item):itemName(item);
+    const label=row.insertCell();label.textContent=name;
+    label.insertAdjacentHTML('beforeend',groups.aliasLine(item,query));
+    if(stockGroup&&item.sparePartCode){
+      const code=document.createElement('small');code.textContent='Código: '+item.sparePartCode;label.append(code);
+    }
+    if(!stockBalances.has(item.id))stockBalances.set(item.id,queryStock(item));
+    row.insertCell().textContent=stockBalances.get(item.id);
+    row.insertCell().append(window.SKInventoryReference.link(item.referenceUrl,name));
+  }
   function renderStockList(){
     const groups=window.SKSpareGroups,search=$('#stockSearch');
     $('#stockQueryTitle').textContent=stockGroup?groups.groupName(stockGroup):'CONSULTAR EXISTENCIAS';
     search.placeholder=stockGroup?'Buscar por ítem, código o nombre…':'Buscar elemento o carpeta…';
     const entries=stockEntries(data.inventoryCriteria||[],stockGroup,search.value);
-    const rows=entries.map(({type,item})=>{
+    const layout=stockLayout(entries,wideQueries?.matches);
+    const folders=$('#stockFolders'),wrap=$('#stockQuery .stockTableWrap');
+    folders.replaceChildren(...layout.folders.map(stockFolderButton));
+    folders.hidden=!layout.folders.length;
+    wrap.hidden=!layout.rows.length;
+    wrap.classList.toggle('stockPaired',layout.paired);
+    for(const header of wrap.querySelectorAll('th:nth-child(n+4)'))header.hidden=!layout.paired;
+    const rows=layout.rows.map(pair=>{
       const row=document.createElement('tr');
-      if(type){
-        const cell=row.insertCell();cell.colSpan=3;
-        const button=document.createElement('button');button.type='button';button.dataset.stockGroup=type;
-        const folder=document.createElement('span');folder.textContent='📂';folder.setAttribute('aria-hidden','true');
-        button.append(folder,groups.groupName(type));cell.append(button);return row;
-      }
-      const name=stockGroup?groups.partName(item):itemName(item);
-      const label=row.insertCell();label.textContent=name;
-      label.insertAdjacentHTML('beforeend',groups.aliasLine(item,search.value));
-      if(stockGroup&&item.sparePartCode){
-        const code=document.createElement('small');code.textContent='Código: '+item.sparePartCode;label.append(code);
-      }
-      if(!stockBalances.has(item.id))stockBalances.set(item.id,queryStock(item));
-      row.insertCell().textContent=stockBalances.get(item.id);
-      row.insertCell().append(window.SKInventoryReference.link(item.referenceUrl,name));return row;
+      for(const entry of pair)appendStockCells(row,entry,search.value);
+      return row;
     });
-    $('#stockQuery tbody').replaceChildren(...rows);
-    const empty=$('#stockEmpty');empty.hidden=rows.length>0;
+    wrap.querySelector('tbody').replaceChildren(...rows);
+    const empty=$('#stockEmpty');empty.hidden=entries.length>0;
     empty.textContent=search.value.trim()?'No hay coincidencias en esta lista.':'No hay elementos en esta lista.';
   }
   function changeStockGroup(type){
@@ -2032,8 +2057,10 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
   function setupInventoryQueries(){
     setupAssetConsultation();
     $('#stockReferenceHeader').append(window.SKInventoryReference.heading());
+    $('#stockReferenceRight').append(window.SKInventoryReference.heading());
     $('#stockSearch').addEventListener('input',renderStockList);
-    $('#stockQuery tbody').addEventListener('click',event=>{
+    wideQueries?.addEventListener('change',()=>{if(currentView==='stockQuery')renderStockList()});
+    $('#stockQuery').addEventListener('click',event=>{
       const button=event.target.closest('[data-stock-group]');if(button)changeStockGroup(button.dataset.stockGroup);
     });
     const form=$('#personQueryForm');setupItemSearch(form,'Buscar elemento para consultar');

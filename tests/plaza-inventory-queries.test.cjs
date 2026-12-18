@@ -28,6 +28,23 @@ assert.deepEqual(ids('YT 29','pin'),['yt']);
 assert.deepEqual(ids('YT 29','YC77'),['yt']);
 assert.deepEqual(ids('YT 29','Guantes'),[]);
 assert.deepEqual(ids('Columna 29','YC77'),[]);
+vm.runInContext(functionSource('stockLayout'),ctx);
+const entries=ctx.stockEntries([...ctx.catalog,{id:'i3',name:'Balde'}],'','');
+const desktop=ctx.stockLayout(entries,true),mobile=ctx.stockLayout(entries,false);
+assert.deepEqual(Array.from(desktop.folders),['YT 29','YT 28','Columna 29']);
+assert.equal(desktop.paired,true);
+assert.deepEqual(Array.from(desktop.rows,pair=>Array.from(pair,entry=>entry.item.id)),[['i3','i1'],['i2']]);
+assert.equal(mobile.paired,false);
+assert.equal(mobile.folders.length,0);
+assert.ok(mobile.rows.every(row=>row.length===1));
+assert.deepEqual(Array.from(mobile.rows.flat()),Array.from(entries));
+for(const key of ['Guantes','repuestos','sin coincidencias']){
+ const found=ctx.stockEntries(ctx.catalog,'',key),layout=ctx.stockLayout(found,true);
+ assert.equal(layout.paired,false);
+ assert.equal(layout.rows.flat().length+layout.folders.length,found.length);
+}
+const spareRows=ctx.stockEntries([...ctx.catalog,{...parts[0],id:'yt3',spareItemNumber:'3'}],'YT 29','');
+assert.deepEqual(Array.from(ctx.stockLayout(spareRows,true).rows[0],e=>e.item.id),['yt','yt3']);
 assert.equal(run("personHistoryRows().length"),2);fields['#personQueryForm'].elements.itemId.value='i1';assert.equal(run("personHistoryRows().length"),1);fields['#personFrom'].value='2025-01-01';assert.equal(run("personHistoryRows().length"),2);fields['#personFrom'].value='2030-01-01';assert.equal(run("personHistoryRows().length"),0);assert.equal(run("queryStock(findItem('i1'))"),20);assert.equal(run("queryStock(findItem('i2'))"),1);assert.equal(run('queryAssignedAssets().length'),2);
 // Saving must reject a missing company even when called directly, before stock changes.
 let alertMessage='',saved=false;
