@@ -6,6 +6,14 @@ const productionQuantityCache='productionQuantityCache',productionBalanceMetaKey
 const assetProfileStore='assetNoveltyProfiles',historyMetadataStore='historyMetadata';
 const assetEventStores=['novelties','blendingIncomes','blendingDeliveries'];
 const assetProfileTables=['assets','personal',...assetEventStores,assetProfileStore];
+function isAssetRecordStore(name){return name==='assets'||assetEventStores.includes(name)}
+function recordAssetId(name,row){return name==='assets'?row?.id:row?.assetId}
+function checkClosedTestWrite(tx,name,row,abort){
+ const assetId=recordAssetId(name,row);
+ if(!assetId)return;
+ const read=tx.objectStore(historyMetadataStore).get(name);
+ read.onsuccess=()=>{if(read.result?.closedTestAssetIds?.includes(assetId))abort(new Error('La prueba de este activo ya está cerrada.'))};
+}
 function openDB(){return new Promise((ok,no)=>{
  const r=indexedDB.open(DB,VER);
  r.onupgradeneeded=()=>{
@@ -44,8 +52,10 @@ async function all(name){
  return Promise.all(rows.map(async asset=>affected.has(asset.id)?currentAssetProfile(tx,asset):asset));
 }
 function countStore(s){return new Promise((ok,no)=>{const r=db.transaction(s).objectStore(s).count();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}function put(s,o){if(s==='personal'&&!String(o?.id??'').trim())o={...o,id:uuid(),createdAt:o?.createdAt||now(),updatedAt:now(),syncState:'pending'};if(o?.syncState==='pending')window.SKAdminAuth?.requireActive?.();return new Promise((ok,no)=>{
- const affectsProfile=s==='assets'||assetEventStores.includes(s);
- const tx=db.transaction(s==='assets'?assetProfileTables:affectsProfile?[s,assetProfileStore]:s,'readwrite'),table=tx.objectStore(s);let failure=null;
+ const affectsProfile=isAssetRecordStore(s);
+ const tables=s==='assets'?assetProfileTables:affectsProfile?[s,assetProfileStore]:[s];
+ const tx=db.transaction(affectsProfile?[...tables,historyMetadataStore]:tables,'readwrite'),table=tx.objectStore(s);let failure=null;
+ if(affectsProfile)checkClosedTestWrite(tx,s,o,error=>{failure=error;tx.abort()});
  // Los datos sincronizados o de semilla se leen íntegros. Solo se validan escrituras locales.
  function valid(previous){
   if(o.syncState!=='pending')return true;
@@ -111,7 +121,10 @@ function saveHistoryMetadata(data){return new Promise((resolve,reject)=>{
 function putHistoricalChange(table,original,changed){
  window.SKAdminAuth?.requireActive?.();
  return new Promise((resolve,reject)=>{
-  const tx=db.transaction(table,'readwrite'),store=tx.objectStore(table),read=store.get(original.id);let failure;
+  const related=isAssetRecordStore(table);
+  const tx=db.transaction(related?[table,historyMetadataStore]:table,'readwrite'),store=tx.objectStore(table);let failure;
+  if(related)checkClosedTestWrite(tx,table,changed,error=>{failure=error;tx.abort()});
+  const read=store.get(original.id);
   read.onsuccess=()=>{
    const current=read.result;
    if(current?.syncState==='pending'||current&&(current.updatedAt||current.createdAt)!==(original.updatedAt||original.createdAt)){failure=new Error('El registro cambió en este dispositivo. Sincroniza y vuelve a abrirlo.');tx.abort();return;}
@@ -121,24 +134,43 @@ function putHistoricalChange(table,original,changed){
  });
 }
 function replaceStoreRows(s,rows,sentRows,options={}){return new Promise((ok,no)=>{
- const related=s==='assets'||assetEventStores.includes(s),tables=[s,historyMetadataStore,...(related?[assetProfileStore]:[])];
+ const related=isAssetRecordStore(s),tables=[s,historyMetadataStore,...(related?[assetProfileStore]:[])];
  const tx=db.transaction(tables,'readwrite'),store=tx.objectStore(s),meta=tx.objectStore(historyMetadataStore);let accepted=true;
  const write=values=>{store.clear();for(const row of values)if(row?.id)store.put(row)};
  const checked=meta.get(s);
  checked.onsuccess=()=>{
   const state=options.historyState,snapshotAt=options.snapshotAt||'';
-  if(historySnapshotOlder(checked.result,state,snapshotAt)){accepted=false;return;}
-  if(historyStateValid(state))meta.put({id:s,historyState:state,snapshotAt});
+  const closureOnly=related&&rows==null&&Array.isArray(options.closedTestAssetIds);
+  if(!closureOnly&&historySnapshotOlder(checked.result,state,snapshotAt)){accepted=false;return;}
+  const closed=new Set(related?checked.result?.closedTestAssetIds:[]);
+  if(related)for(const id of options.closedTestAssetIds||[])if(typeof id==='string'&&id)closed.add(id);
+  if(historyStateValid(state)||closed.size){
+   const metadata={...checked.result,id:s};
+   if(!closureOnly&&historyStateValid(state))Object.assign(metadata,{historyState:state,snapshotAt});
+   if(closed.size)metadata.closedTestAssetIds=[...closed];
+   meta.put(metadata);
+  }
+  if(closureOnly){
+   const profiles=tx.objectStore(assetProfileStore);
+   for(const id of closed)profiles.delete(id);
+   if(s==='assets'){for(const id of closed)store.delete(id)}
+   else for(const id of closed){
+    const keys=store.index('assetId').getAllKeys(id);
+    keys.onsuccess=()=>{for(const key of keys.result)store.delete(key)};
+   }
+   return;
+  }
   if(related)tx.objectStore(assetProfileStore).clear();
   if(s==='warehouseQuantityHistory'&&!historyStateValid(state)){
    for(const row of rows)if(row?.id)store.put(row);
    return;
   }
   const read=store.getAll();read.onsuccess=()=>{
-   const merged=new Map(rows.filter(row=>row?.id).map(row=>[row.id,row]));
+   const merged=new Map(rows.filter(row=>row?.id&&!closed.has(recordAssetId(s,row))).map(row=>[row.id,row]));
    const sent=new Map((sentRows||[]).map(row=>[row.id,row]));
    const byDocument=s==='personal'?new Map(rows.filter(row=>row?.id&&!row.deleted&&String(row.documento||'').trim()).map(row=>[String(row.documento).trim(),row])):null;
    for(const current of read.result){
+    if(closed.has(recordAssetId(s,current)))continue;
     const local=s==='personal'&&!String(current.id??'').trim()?{...current,id:uuid(),createdAt:current.createdAt||now(),updatedAt:now(),syncState:'pending'}:current;
     const remote=merged.get(local.id)||(byDocument?.get(String(local.documento||'').trim()));
     if(s==='warehouseQuantityHistory'&&local.syncState!=='pending'){

@@ -78,7 +78,7 @@
  function warehouseHistory(){
   if(!window.SKHistoryQuery)throw new Error('Actualiza la aplicación para consultar el historial.');
   return historyService||(historyService=window.SKHistoryQuery.create({request:({action,...payload})=>api(action,payload),session:()=>session,
-   version:()=>snapshot.historyState?.epoch||0,warehouse:scope==='production'?'produccion':scope,sessionScope:scope}));
+   version:()=>[snapshot.historyState?.epoch||0,snapshot.warehouseCleanupRevision||0].join('|'),warehouse:scope==='production'?'produccion':scope,sessionScope:scope}));
  }
  function warehouseQuerySnapshot(){
   const historyQuery=historyQueries.get(view),loanFilter=historyQuery?.loanFilter||(view==='loans'?find('#warehouseLoanFilter').value:'');
@@ -238,6 +238,7 @@
     row.marcaActual||row.marcaInterna||row.marcaAnterior,window.SKAssetRules.searchSerial(row.serial),
     custody.owner,custody.initial&&'Asignada a '+custody.initial,custody.location,
     warehouseAssetRetired(row)?'Dado de baja':row.estado,row.nombreResponsable,window.SKAssetRules.observations(row)];
+   if(row.isTestAsset===true)label.push('Prueba');
    return [row.id,label.filter(Boolean).join(' · ')];
   });
  }
@@ -317,7 +318,10 @@
   return group?.registered||[];
  }
  function balance(criterion){
-  if(criterion.isFixedAsset)return fixedAssets(criterion,view==='transfer_out'?view:'stock').length;
+  if(criterion.isFixedAsset){
+   const available=fixedAssets(criterion,view==='transfer_out'?view:'stock');
+   return view==='stock'?available.filter(asset=>asset.isTestAsset!==true).length:available.length;
+  }
   const id=criterion.id;
   let value=Number((snapshot.balances||[]).find(row=>row.itemId===id)?.quantity)||0;
   for(const row of pending())if(row.itemId===id&&!row.syncRejected)value+=Number(row.quantity)*(outgoing(row.kind)?-1:1);
@@ -707,6 +711,7 @@
       select.focus({preventScroll:true});
      };
      cell.append(select);
+     if(asset.isTestAsset===true)cell.append(' ',el('small','Prueba'));
     }else if(directoryHeaders[index]==='MINA PROPIETARIA'&&window.SKAssetRules.isExternalAsset(asset)){
      const mine=el('span',value);mine.className='assetExternalMine';cell.append(mine);
     }else cell.textContent=value;
@@ -797,7 +802,7 @@
   if(view==='history'){
    exportRows=[];find('thead').replaceChildren();find('tbody').replaceChildren();return;
   }
-  const historyQuery=historyQueries.get(view),matchLines=new Map();
+  const historyQuery=historyQueries.get(view),matchLines=new Map(),testRows=new Set();
   const querySnapshot=warehouseQuerySnapshot();
   for(const button of find('#warehouseExports').querySelectorAll('button'))button.disabled=!querySnapshot;
   if(!querySnapshot){exportRows=[];find('thead').replaceChildren();find('tbody').replaceChildren();return;}
@@ -817,6 +822,7 @@
    rows=warehouseLoans(querySnapshot).filter(row=>filter==='all'||(filter==='pending'?row.left>0:row.left<=0)).flatMap(row=>{
     const cells=[displayDate(row.fechaISO),registrationHour(row),row.label,row.borrower,row.quantity,row.left,row.left>0?'PENDIENTE':'DEVUELTO'];
     if(!matchesQuery(cells,row.itemId,query))return [];
+    if(row.isTestAsset===true||row.asset?.isTestAsset===true)testRows.add(cells);
     if(query)matchLines.set(cells,spareGroups.aliasLine(criteriaById().get(row.itemId),query));
     return [cells];
    });
@@ -831,6 +837,7 @@
     const state=window.SKHistoryQuery?.rowStatus(row)||(row.syncRejected?'review':row.pending?'pending':'confirmed');
     const cells=[displayDate(row.fechaISO),registrationHour(row),kinds[kind]||kind,row.assetLabel||row.itemName,amount,row.personName||'—',row.shiftKeeperName||'—',row.recordedByName||row.recordedBy||'—',row.destination||'—',({review:'REQUIERE REVISIÓN',pending:'PENDIENTE',unconfirmed:'SIN CONFIRMAR',confirmed:'CONFIRMADO'})[state]];
     if(!matchesQuery(cells,row.itemId,query))return [];
+    if(row.isTestAsset===true)testRows.add(cells);
     if(query)matchLines.set(cells,spareGroups.aliasLine(criteriaById().get(row.itemId),query));
     return [cells];
    });
@@ -853,7 +860,10 @@
      const cell=el('td');
      if(view==='stock'&&headers[index]==='FICHA')cell.append(window.SKInventoryReference.link(value,entry[0]));
      else cell.textContent=value??'';
-     if(index===nameColumn&&matchLines.get(entry))cell.insertAdjacentHTML('beforeend',matchLines.get(entry));
+     if(index===nameColumn){
+      if(testRows.has(entry))cell.append(' ',el('small','Prueba'));
+      if(matchLines.get(entry))cell.insertAdjacentHTML('beforeend',matchLines.get(entry));
+     }
      tr.append(cell);
     });
     return tr;
@@ -992,7 +1002,8 @@
      // Respeta el orden de captura cuando quedan pendientes de una versión anterior.
      const withShift=Boolean(waiting[0]?.recordedBy),boundary=waiting.findIndex(row=>Boolean(row.recordedBy)!==withShift);
      const sent=(boundary<0?waiting:waiting.slice(0,boundary)).map(store.clean);
-     const result=await api(scope+'WarehouseSync',{token:active.token,protocol:scope+'-warehouse-v1',...(withShift?{shiftMovements:sent}:{pending:sent}),cursor:local.cursor||0,catalogRevision:local.catalogRevision||'',historyEpoch:local.historyState?.epoch,operationalHistoryV1:true});
+     const reviewTestAssetIds=[...new Set((local.pending||[]).filter(row=>row.syncRejected).map(row=>row.assetId||row.newAsset?.id).filter(Boolean))];
+     const result=await api(scope+'WarehouseSync',{token:active.token,protocol:scope+'-warehouse-v1',...(withShift?{shiftMovements:sent}:{pending:sent}),cursor:local.cursor||0,catalogRevision:local.catalogRevision||'',historyEpoch:local.historyState?.epoch,operationalHistoryV1:true,warehouseCleanupV1:true,...(reviewTestAssetIds.length?{reviewTestAssetIds}:{})});
      if(withShift&&!result.shiftKeeperV1)throw new Error('Actualiza Code.gs y publica la nueva versión para sincronizar el bodeguero de turno. Los registros siguen guardados en este equipo.');
      await store.reconcile(active.user.document,result,sent);
      const fresh=await store.read(active.user.document);

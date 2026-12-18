@@ -69,6 +69,9 @@ function historyDocuments_(book){
  return [...rows.values()];
 }
 function historyWarehouseValue_(book,itemId){return Number(book.historyWarehouseBase?.[historyKey_(itemId)]||0);}
+function historyOperationalMovements_(book){
+ return (book.warehouseMovements||[]).filter(row=>!(row.assetId&&row.isTestAsset===true));
+}
 function historyWarehouseEffect_(book,row){
  const value=row.status==='rejected'?0:Number(row.delta||0);
  return value-Number(historyReceipt_(book,'warehouseMovements',row.id)?.e||0);
@@ -203,9 +206,12 @@ function historyCompactVerified_(key,snapshot,receipt){
    entries[index]={...(entries[index]||{}),...extra};
   }
   if(key!=='central'){
+   // Las pruebas continúan visibles en el libro mientras están abiertas. Al dejar su
+   // delta fuera del saldo histórico y de sus recibos, cerrar la prueba quita solo ese delta.
+   const operationalMovements=historyOperationalMovements_(book);
    const target=historyTarget_(key),base={},ids=new Set([...(book.warehouseMovements||[]).map(row=>row.itemId),...Object.keys(book.historyWarehouseBase||{}).map(id=>id.slice(1))]);
    for(const itemId of ids){
-    const value=historyWarehouseValue_(book,itemId)+(book.warehouseMovements||[]).filter(row=>row.itemId===itemId).reduce((n,row)=>n+historyWarehouseEffect_(book,row),0);
+    const value=historyWarehouseValue_(book,itemId)+operationalMovements.filter(row=>row.itemId===itemId).reduce((n,row)=>n+historyWarehouseEffect_(book,row),0);
     if(!Number.isFinite(value))throw new Error('Saldo de bodega no válido. Se conserva la base.');
     base[historyKey_(itemId)]=value;
    }
@@ -222,7 +228,7 @@ function historyCompactVerified_(key,snapshot,receipt){
     }
    }
    book.historyWarehouseBase=base;
-   for(const row of book.warehouseMovements||[])remember('warehouseMovements',row,{e:row.status==='rejected'?0:Number(row.delta||0)});
+   for(const row of operationalMovements)remember('warehouseMovements',row,{e:row.status==='rejected'?0:Number(row.delta||0)});
    for(const previous of book.historySpareBase||[])if(!parts.some(row=>row.origin===previous.origin&&row.aliases.some(id=>(previous.aliases||[previous.partId]).includes(id))))parts.push(previous);
    book.historySpareBase=parts;
    const today=Utilities.formatDate(new Date(),'America/Bogota','yyyy-MM-dd');

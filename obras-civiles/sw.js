@@ -1,4 +1,4 @@
-const CACHE='sk-obras-shell-20261218-070951';
+const CACHE='sk-obras-shell-20261218-073921';
 const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-002206','../asset-directory.css?v=20261217-234723','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
@@ -30,8 +30,8 @@ const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-00220
  "../date-calendar.js?v=20261217-234723",
  "../consumption-query-v2.js?v=obras-20261211",
  "../desmin/app.js?v=20261217-065314",
- "../produccion/warehouse-store.js?v=20261217-065314",
- "../produccion/warehouse.js?v=20261218-070951",
+ "../produccion/warehouse-store.js?v=20261218-073921",
+ "../produccion/warehouse.js?v=20261218-073921",
  "../produccion/install-ui.js?v=20261217-065314"
 ];
 self.addEventListener('install',event=>event.waitUntil((async()=>{

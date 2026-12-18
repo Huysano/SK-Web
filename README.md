@@ -180,3 +180,11 @@ En el inicio de SK Admin, los administradores pueden tocar **En línea** para ve
 La central elimina sesiones desde las 72 horas del ingreso al consultar, al iniciar sesión y durante la actividad regular. Si se desea mantener la limpieza física durante cierres prolongados sin actividad, se puede programar la función **limpiarSesionesSK** con un activador horario en Apps Script. Cada evento de acceso delegado se borra a los 30 días de su registro, con la misma rutina de limpieza. La eliminación de una entrada de la bitácora no revoca el acceso concedido. Estos datos quedan fuera de los inventarios, las descargas de sincronización y las colas locales.
 
 Para activar el cambio, copiar el archivo completo `backend/apps-script/Code.gs` a SK Web Base Central y publicar una nueva versión de la implementación web actual conservando la URL. Después usar **Actualizar app** con internet en cada aplicación. No se requiere reinstalar ni borrar almacenamiento.
+
+## Activos de prueba
+
+En SK Web, el administrador maestro puede marcar **Activo de prueba** al crear una ficha en **Hacer registros → Activos fijos**. Al sincronizar, las clases con marcación automática reciben una marca de la serie de su mina. Plaza Blending y las bodegas permiten elegir la ficha para entregas y traslados. Las consultas de existencias y el conteo físico excluyen estos activos.
+
+Para terminar, abre la ficha sincronizada en el mismo módulo, con internet, y pulsa **Eliminar prueba y liberar marca**. La central comprueba las referencias en las bodegas, retira los movimientos propios y libera la marca al completar el cierre. Los dispositivos reconcilian sus pendientes en la siguiente sincronización. El cierre se puede reintentar si se interrumpe.
+
+La opción se habilita al sincronizar con la implementación central actualizada de `Code.gs`, `Historial.gs` y `OperacionHistorial.gs`. Si se mantiene el archivador independiente anterior, actualízalo también para que excluya los movimientos de prueba de las copias SQLite.

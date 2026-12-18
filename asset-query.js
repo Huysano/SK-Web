@@ -253,7 +253,7 @@
   const state=lost&&!retired?lockIcon+esc(window.SKAssetOwnership.pickerValues(a).state):'Estado · '+esc(stateText);
   host.innerHTML=`<article class="assetQueryCard${retired?' isRetired':lost?' isLost':''}" aria-labelledby="assetQueryTitle">
    <button type="button" data-back-to-assets>Volver a la lista</button>
-   <h3 id="assetQueryTitle" tabindex="-1"><span>${esc(window.SKAssetOwnership.label(a))}</span><span class="assetQueryState${retired?' isRetired':''}">${state}</span></h3>
+   <h3 id="assetQueryTitle" tabindex="-1"><span>${esc(window.SKAssetOwnership.label(a))}</span>${a.isTestAsset===true?'<span>Activo de prueba</span>':''}<span class="assetQueryState${retired?' isRetired':''}">${state}</span></h3>
    ${group('Información principal',[
     field('Clase',identity.clase),field('Modelo',a.modelo||(identity.equipment?identity.label.slice(identity.clase.length+1):'')),
     column&&window.SKAssetOwnership.isSK(a)?'':field('Serial',a.serial||window.SKAssetRules?.serialStatusLabel(a)),

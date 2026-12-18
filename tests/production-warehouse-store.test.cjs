@@ -84,3 +84,26 @@ test('compact history cannot hide a missing recent revision or change epoch with
  await assert.rejects(store.reconcile('a',{...compact,reset:false,historyState:{version:1,epoch:2},rows:[]},[]),/historial cambió/);
  assert.equal((await store.read('a')).historyState.epoch,1);assert.equal((await store.read('a')).pending.length,1);
 });
+
+test('el cierre quita confirmados y pendientes de la prueba sólo en la cuenta sincronizada',async()=>{
+ const factory=new IDBFactory(),{store}=runtime(factory,'desmin'),account='bodega',assetId='activo-de-prueba';
+ const base={...response([]),protocol:'desmin-warehouse-v1',cursor:2,rows:[{id:'confirmado-real',revision:1},{id:'confirmado-prueba',revision:2,assetId}]};
+ await store.reconcile(account,base,[]);
+ const viejo={...op('rechazo-anterior'),assetId},revAntReal={...op('rechazado-real'),assetId:'real'};
+ await store.queue(account,viejo);await store.queue(account,revAntReal);
+ await store.reconcile(account,{...base,rows:[],receipts:[viejo,revAntReal].map(r=>({id:r.id,status:'rejected',error:'Revisar'}))},[viejo,revAntReal]);
+ const tarde={...op('pendiente-prueba'),newAsset:{id:assetId}},tardeReal=op('pendiente-real'),nuevo=op('real-nuevo');
+ for(const row of [tarde,tardeReal,nuevo])await store.queue(account,row);
+ await store.queue('otra-cuenta',tarde);
+ const result={...base,cursor:4,reset:true,warehouseCleanupRevision:3,historyBaseRevision:3,pinnedRows:[base.rows[0]],closedTestAssetIds:[assetId],
+  rows:[{...tardeReal,revision:4,requestSignature:JSON.stringify(tardeReal)}],
+  receipts:[{id:tarde.id,status:'rejected',closedTestAssetId:assetId},{id:tardeReal.id,status:'accepted'}]};
+ await assert.rejects(store.reconcile(account,{...result,receipts:[{...result.receipts[0],closedTestAssetId:'ficha-distinta'},result.receipts[1]]},[tarde,tardeReal]),/no corresponde/);
+ await store.reconcile(account,result,[tarde,tardeReal]);
+ const fresh=await runtime(factory,'desmin').store.read(account);
+ assert.deepEqual(Array.from(fresh.records,row=>row.id).sort(),['confirmado-real',tardeReal.id]);
+ assert.deepEqual(Array.from(fresh.pending,row=>row.id).sort(),[nuevo.id,revAntReal.id].sort());
+ assert.equal(fresh.pending.find(row=>row.id===revAntReal.id).syncRejected,true);
+ assert.equal((await store.read('otra-cuenta')).pending[0].id,tarde.id);
+ await assert.rejects(store.reconcile(account,{...base,reset:true},[]),/cierre/);
+});

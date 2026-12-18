@@ -27,11 +27,15 @@
   async function mergeLatest(cloud){const merged={schema:5,updatedAt:now()};for(const store of stores){const local=await normalizeLocal(store,await all(store));const remote=Array.isArray(cloud?.[store])?cloud[store]:[];const map=new Map();for(const x of remote)if(x?.id)map.set(x.id,x);for(const x of local)if(x?.id)map.set(x.id,chooseLatest(x,map.get(x.id)));merged[store]=[...map.values()]}return merged}
   async function writeMergedLocal(data,sentSnapshot){
     for(const store of [...stores,'warehouseQuantityHistory']){
-      if(!Array.isArray(data[store]))continue;
+      const closureOnly=!Array.isArray(data[store])&&data.closedTestAssetIds?.length&&typeof isAssetRecordStore==='function'&&isAssetRecordStore(store);
+      if(!Array.isArray(data[store])&&!closureOnly)continue;
       if(typeof replaceStoreRows==='function'){
-        const accepted=await replaceStoreRows(store,data[store],sentSnapshot?.[store],{historyState:data.historyState,snapshotAt:data.updatedAt});
+        const accepted=await replaceStoreRows(store,data[store],sentSnapshot?.[store],{historyState:data.historyState,snapshotAt:data.updatedAt,closedTestAssetIds:data.closedTestAssetIds});
         if(accepted===false)throw new Error('Otra pestaña recibió datos más recientes. Vuelve a sincronizar.');
-      }else{await clearStore(store);for(const x of data[store])await put(store,x)}
+      }else{
+        if(data.closedTestAssetIds?.length)throw new Error('Actualiza SK Web para retirar las pruebas cerradas.');
+        await clearStore(store);for(const x of data[store])await put(store,x)
+      }
     }
     if(typeof saveHistoryMetadata==='function')await saveHistoryMetadata(data);
     await window.SKHistoryClient?.refreshState?.();

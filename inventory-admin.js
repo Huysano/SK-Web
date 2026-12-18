@@ -458,7 +458,7 @@ function canOpenProductionQuantity(item,meta){
 }
 async function availableFixedQuantity(item,warehouse,assets){
  const names=new Set([itemName(item),itemSecondary(item),itemTertiary(item)].map(norm).filter(Boolean));
- const members=(assets||await all('assets')).filter(asset=>!asset.deleted&&asset.active!==false&&
+ const members=(assets||await all('assets')).filter(asset=>!asset.deleted&&asset.active!==false&&asset.isTestAsset!==true&&
   (asset.criteriaId?String(asset.criteriaId)===String(item.id):names.has(norm(asset.clase))));
  if(!members.length)return 0;
  const tx=db.transaction([...assetEventStores,'personal']);
@@ -545,7 +545,7 @@ async function stockForQuery(warehouse){
  const rules=window.SKAssetHistory,project=rules.batchProjector({novelties,blendingIncomes,blendingDeliveries});
  const compacted=Boolean(window.SKHistoryClient?.state?.());
  for(const asset of assets){
-  if(!asset.id||asset.deleted||asset.active===false)continue;
+  if(!asset.id||asset.deleted||asset.active===false||asset.isTestAsset===true)continue;
   const item=asset.criteriaId?fixedById.get(asset.criteriaId):fixedByName.get(norm(asset.clase));
   if(!item)continue;
   const projected=project(asset);

@@ -154,13 +154,14 @@ let adminReadContext_=null;
 function doPost(e){adminReadContext_=null;try{const q=JSON.parse(e.postData.contents||'{}');
 if(['adminFormatsListV1','adminCargoSearch'].includes(q.action))adminReadContext_={id:'',data:null};
 checkDirectRecordText_(q);
+if(q.action==='adminCloseTestAssetV1')return adminCloseTestAsset_(q,verifyAdminToken_(q.token));
 if(q.action==='historyQueryV1'){if(typeof historyQuery_!=='function')throw new Error('Instala el módulo de historial en el servicio central.');return historyQuery_(q);}
 if(q.action==='sessionPulse'||q.action==='sessionLogout')return presenceSignal_(q);
 if(q.action==='sessionReport'||q.action==='delegatedAccessReport'){
  const actor=verifyAdminToken_(q.token);
  return q.action==='sessionReport'?presenceReport_(q,actor):delegatedAccessReport_(actor);
 }
-if(q.action==='laborLogin')return laborLogin_(q);if(q.action==='laborRoleDirectory')return laborRoleDirectory_(q);if(q.action==='workFrontSync')return workFrontSync_(q);if(q.action==='selectivosLogin')return productionLogin_(q,'selectivos');if(q.action==='selectivosWarehouseSync')return productionWarehouseSync_(q,SELECTIVOS_);if(q.action==='obrasLogin')return productionLogin_(q,'obras');if(q.action==='obrasWarehouseSync')return productionWarehouseSync_(q,OBRAS_);if(q.action==='desminLogin')return productionLogin_(q,'desmin');if(q.action==='desminWarehouseSync')return productionWarehouseSync_(q,DESMIN_);if(q.action==='productionLogin')return productionLogin_(q);if(q.action==='productionSync')return productionSync_(q);if(q.action==='productionWarehouseSync')return productionWarehouseSync_(q);if(q.action==='plazaLogin')return plazaLogin_(q);if(q.action==='plazaSync')return plazaSync_(q);if(q.action==='plazaCollaborator')return plazaCollaborator_(q);if(q.action==='adminStatus')return adminStatus_();if(q.action==='adminLogin')return adminLogin_(q);if(q.action==='accessInvitationInfo')return accessInvitationInfo_(q);if(q.action==='accessInvitationAccept')return accessInvitationAccept_(q);const expected=PropertiesService.getScriptProperties().getProperty('SK_SYNC_KEY');if(q.action==='adminBootstrap'){if(!expected||q.key!==expected)throw new Error('Acceso no autorizado');return adminBootstrap_(q)}const configured=adminUsers_().length>0,auth=configured?verifyAdminToken_(q.token):{username:'legacy-owner',name:'Administrador principal',role:'owner'};if(!configured&&(!expected||q.key!==expected))throw new Error('Acceso no autorizado');if(q.action==='entryConfigure')return entryConfigure_(q,auth);if(q.action==='adminCargoSearch')return adminCargoSearch_(q,auth);if(q.action==='adminCargoAdd')return adminCargoAdd_(q,auth);if(['adminFormatsListV1','adminFormatsSaveV1','adminFormatsDeleteV1'].includes(q.action))return adminFormats_(q,auth);if(q.action==='adminProductionMovements')return adminProductionMovements_(q);if(q.action==='adminWhoAmI')return json_({ok:true,user:{username:auth.username,name:auth.name,role:auth.role,...(auth.document?{document:auth.document}:{})}});if(['desminUsers','desminDisable','obrasUsers','obrasDisable','selectivosUsers','selectivosDisable'].includes(q.action)){requireAdmin_(auth);return productionAccessAdmin_(q,q.action.replace(/(Users|Disable)$/,''))}if(q.action==='productionWarehouseConfigure'){requireAdmin_(auth);return productionWarehouseConfigure_(q)}if(q.action==='productionUsers'||q.action==='productionDisable'){requireAdmin_(auth);return productionAccessAdmin_(q)}if(q.action==='changeAppActiveRole'){requireAdmin_(auth);return changeAppActiveRole_(q,auth)}if(q.action==='appRolesForPerson'){requireAdmin_(auth);return appRolesForPerson_(q)}if(q.action==='laborChangeActiveRole'){requireAdmin_(auth);return laborChangeActiveRole_(q,auth)}if(q.action==='laborUsers'||q.action==='laborDisable'){requireAdmin_(auth);return laborAccessAdmin_(q)}if(q.action==='adminUsersList'){requireAdmin_(auth);return adminUsersList_()}if(q.action==='accessInvitationCreate'){requireAdmin_(auth);return accessInvitationCreate_(q,auth)}if(q.action==='adminUserSave'){requireAdmin_(auth);return adminUserSave_(q,auth)}if(q.action==='adminUserDisable'){requireAdmin_(auth);return adminUserDisable_(q)}if(q.action==='plazaUserAdmin'){requireAdmin_(auth);return plazaUserAdmin_(q,auth)}if(q.action==='plazaChangeActiveRole'){requireAdmin_(auth);return plazaChangeActiveRole_(q,auth)}if(q.action==='adminWarehouseInventoryV1')return adminWarehouseInventory_(q,auth);if(q.action==='adminWarehouseQuantityV1')return adminWarehouseQuantity_(q,auth);if(q.action==='adminSetInventoryQuantity')return adminSetInventoryQuantity_(q,auth);if(q.action==='adminReleaseLegacyMark')return adminReleaseLegacyMark_(q,auth);if(q.action==='adminCorrectAssetMark')return adminCorrectAssetMark_(q,auth);if(q.action==='adminReverseMovement'||q.action==='adminReverseMovementV2'){requireAdmin_(auth);return adminReverseMovement_(q)}if(q.action==='adminEditNovelty')return adminEditNovelty_(q,auth);if(q.action==='adminDeleteMovement'){requireAdmin_(auth);return adminDeleteMovement_(q)}if(!['sync','syncDatedNovelties','syncNoveltyChanges','syncPersonDeletion','syncLegacyAssets'].includes(q.action)||!q.data)throw new Error('Solicitud no válida');return adminSyncAuthorized_(q.data,q.since,auth,q.productionBalanceVersions,q.operationalHistoryV1)}catch(e){return json_({ok:false,error:String(e&&e.message||e)})}finally{adminReadContext_=null}}
+if(q.action==='laborLogin')return laborLogin_(q);if(q.action==='laborRoleDirectory')return laborRoleDirectory_(q);if(q.action==='workFrontSync')return workFrontSync_(q);if(q.action==='selectivosLogin')return productionLogin_(q,'selectivos');if(q.action==='selectivosWarehouseSync')return productionWarehouseSync_(q,SELECTIVOS_);if(q.action==='obrasLogin')return productionLogin_(q,'obras');if(q.action==='obrasWarehouseSync')return productionWarehouseSync_(q,OBRAS_);if(q.action==='desminLogin')return productionLogin_(q,'desmin');if(q.action==='desminWarehouseSync')return productionWarehouseSync_(q,DESMIN_);if(q.action==='productionLogin')return productionLogin_(q);if(q.action==='productionSync')return productionSync_(q);if(q.action==='productionWarehouseSync')return productionWarehouseSync_(q);if(q.action==='plazaLogin')return plazaLogin_(q);if(q.action==='plazaSync')return plazaSync_(q);if(q.action==='plazaCollaborator')return plazaCollaborator_(q);if(q.action==='adminStatus')return adminStatus_();if(q.action==='adminLogin')return adminLogin_(q);if(q.action==='accessInvitationInfo')return accessInvitationInfo_(q);if(q.action==='accessInvitationAccept')return accessInvitationAccept_(q);const expected=PropertiesService.getScriptProperties().getProperty('SK_SYNC_KEY');if(q.action==='adminBootstrap'){if(!expected||q.key!==expected)throw new Error('Acceso no autorizado');return adminBootstrap_(q)}const configured=adminUsers_().length>0,auth=configured?verifyAdminToken_(q.token):{username:'legacy-owner',name:'Administrador principal',role:'owner'};if(!configured&&(q.action==='syncTestAssetsV1'||q.data?.assets?.some(row=>row?.isTestAsset===true)))throw new Error('Configura el administrador maestro antes de registrar activos de prueba.');if(!configured&&(!expected||q.key!==expected))throw new Error('Acceso no autorizado');if(q.action==='entryConfigure')return entryConfigure_(q,auth);if(q.action==='adminCargoSearch')return adminCargoSearch_(q,auth);if(q.action==='adminCargoAdd')return adminCargoAdd_(q,auth);if(['adminFormatsListV1','adminFormatsSaveV1','adminFormatsDeleteV1'].includes(q.action))return adminFormats_(q,auth);if(q.action==='adminProductionMovements')return adminProductionMovements_(q);if(q.action==='adminWhoAmI')return json_({ok:true,user:{username:auth.username,name:auth.name,role:auth.role,...(auth.document?{document:auth.document}:{})}});if(['desminUsers','desminDisable','obrasUsers','obrasDisable','selectivosUsers','selectivosDisable'].includes(q.action)){requireAdmin_(auth);return productionAccessAdmin_(q,q.action.replace(/(Users|Disable)$/,''))}if(q.action==='productionWarehouseConfigure'){requireAdmin_(auth);return productionWarehouseConfigure_(q)}if(q.action==='productionUsers'||q.action==='productionDisable'){requireAdmin_(auth);return productionAccessAdmin_(q)}if(q.action==='changeAppActiveRole'){requireAdmin_(auth);return changeAppActiveRole_(q,auth)}if(q.action==='appRolesForPerson'){requireAdmin_(auth);return appRolesForPerson_(q)}if(q.action==='laborChangeActiveRole'){requireAdmin_(auth);return laborChangeActiveRole_(q,auth)}if(q.action==='laborUsers'||q.action==='laborDisable'){requireAdmin_(auth);return laborAccessAdmin_(q)}if(q.action==='adminUsersList'){requireAdmin_(auth);return adminUsersList_()}if(q.action==='accessInvitationCreate'){requireAdmin_(auth);return accessInvitationCreate_(q,auth)}if(q.action==='adminUserSave'){requireAdmin_(auth);return adminUserSave_(q,auth)}if(q.action==='adminUserDisable'){requireAdmin_(auth);return adminUserDisable_(q)}if(q.action==='plazaUserAdmin'){requireAdmin_(auth);return plazaUserAdmin_(q,auth)}if(q.action==='plazaChangeActiveRole'){requireAdmin_(auth);return plazaChangeActiveRole_(q,auth)}if(q.action==='adminWarehouseInventoryV1')return adminWarehouseInventory_(q,auth);if(q.action==='adminWarehouseQuantityV1')return adminWarehouseQuantity_(q,auth);if(q.action==='adminSetInventoryQuantity')return adminSetInventoryQuantity_(q,auth);if(q.action==='adminReleaseLegacyMark')return adminReleaseLegacyMark_(q,auth);if(q.action==='adminCorrectAssetMark')return adminCorrectAssetMark_(q,auth);if(q.action==='adminReverseMovement'||q.action==='adminReverseMovementV2'){requireAdmin_(auth);return adminReverseMovement_(q)}if(q.action==='adminEditNovelty')return adminEditNovelty_(q,auth);if(q.action==='adminDeleteMovement'){requireAdmin_(auth);return adminDeleteMovement_(q)}if(!['sync','syncTestAssetsV1','syncDatedNovelties','syncNoveltyChanges','syncPersonDeletion','syncLegacyAssets'].includes(q.action)||!q.data)throw new Error('Solicitud no válida');return adminSyncAuthorized_(q.data,q.since,auth,q.productionBalanceVersions,q.operationalHistoryV1)}catch(e){return json_({ok:false,error:String(e&&e.message||e)})}finally{adminReadContext_=null}}
 
 // Frentes de trabajo
 function frontDocument_(value){
@@ -812,7 +813,7 @@ function initialCustodyArea_(row){
   const label=String(row.areaAsignadaRevision.value??row.areaAsignada??'').trim().replace(/^Bodega Plaza Blending$/i,'Plaza Blending');
   return custodyAreas_().find(x=>x.toLowerCase()===warehouseReference_(label).toLowerCase())||'';
 }
-function collaboratorSyncCapabilities_(){return{assetCustodyV1:true,operationalHistoryV1:typeof historyQuery_==='function',collaboratorRevisionsV1:true,actaYearDeletionV1:true,actaYearDateDeletionV2:true,archiveDateCorrectionV1:true,unnumberedActasV1:true}}
+function collaboratorSyncCapabilities_(){return{testAssetLifecycleV1:typeof historyTestAssetArchiveReady_==='function'&&historyTestAssetArchiveReady_(),assetCustodyV1:true,operationalHistoryV1:typeof historyQuery_==='function',collaboratorRevisionsV1:true,actaYearDeletionV1:true,actaYearDateDeletionV2:true,archiveDateCorrectionV1:true,unnumberedActasV1:true}}
 function nextRevision_(previous){return new Date(Math.max(Date.now(),(Date.parse(previous)||0)+1)).toISOString()}
 function plazaIncomeCapabilities_(){return{assetCustodyV1:true,operationalHistoryV1:typeof historyQuery_==='function',assetAvailabilityV1:true,selectivosWarehouseV1:true,obrasWarehouseV1:true,desminWarehouseV1:true,collaboratorRevisionsV1:true,movementReceiptsV1:true,independentMovementGroupsV1:true,inventoryLoansV1:true,loanReturnsV1:true,externalIncomeV1:true,mineExitsV1:true,mineReturnOwnerV2:true,mineSegoviaV1:true,mineSegoviaRepairOnly:true,mineRepairDestinationV1:true,externalMarkSeparator:'-',minePrefixes:{'Providencia':'P','El Silencio':'S','Carla':'C','Alianza':'L'}}}
 function validatePlazaIncomeContext_(row,asset){
@@ -901,6 +902,86 @@ function validateNewAssetMarks_(cloud,rows,registry){
   }
  }
 }
+// Cierre recuperable de una prueba. Un recibo "closing" bloquea nuevas operaciones
+// sin liberar la marca hasta que todas las bodegas hayan confirmado su limpieza.
+function testAssetCentralRows_(cloud,assetId){
+ const names=['blendingIncomes','blendingDeliveries','novelties'],ids={},ownIds=new Set();
+ for(const name of names){
+  const selected=(cloud[name]||[]).filter(row=>row.assetId===assetId);
+  ids[name]=selected.map(row=>row.id).sort();
+  for(const row of selected){
+   if(!row.id||cloud.historyReceipts?.[name]?.['$'+row.id]?.v)throw new Error('Hay un movimiento histórico de esta prueba que requiere revisión.');
+   if(name!=='novelties'&&(Number(row.quantity)!==1||Number(row.stockDelta||0)!==0))
+    throw new Error('El movimiento de prueba incluye cantidades que requieren revisión.');
+   ownIds.add(row.id);
+  }
+ }
+ for(const [name,rows] of Object.entries(cloud)){
+  if(!Array.isArray(rows)||['closedTestAssets','assetMarkRegistry'].includes(name))continue;
+  for(const row of rows){
+   if(!row||name==='assets'&&row.id===assetId)continue;
+   if(names.includes(name)&&row.assetId===assetId){
+    if(row.loanId&&!ids.blendingDeliveries.includes(row.loanId))throw new Error('La devolución de prueba está vinculada a otro préstamo.');
+    continue;
+   }
+   if(row.assetId===assetId||row.newAsset?.id===assetId||(Array.isArray(row.assetIds)&&row.assetIds.includes(assetId))||
+      (name==='consumptions'&&(row.ytId===assetId||row.equipoId===assetId))||
+      ['loanId','reversalOf','reversalMovementId','currentNoveltyId','sourceDeliveryId','sourceLoanId','sourceMovementId'].some(key=>ownIds.has(row[key])))
+    throw new Error('Hay un registro operativo vinculado a la prueba. Revisa el vínculo antes de cerrarla.');
+  }
+ }
+ return ids;
+}
+function adminCloseTestAsset_(q,auth){
+ if(auth?.role!=='owner')throw new Error('Solo el administrador maestro puede cerrar una prueba.');
+ if(typeof historyTestAssetArchiveReady_!=='function'||!historyTestAssetArchiveReady_()||typeof testWarehousePlans_!=='function'||typeof applyTestWarehousePlan_!=='function'||typeof testAssetMarkRelease_!=='function')
+  throw new Error('Actualiza todos los módulos centrales antes de cerrar una prueba.');
+ const id=q.assetId;
+ if(typeof id!=='string'||!id.trim()||id.length>150||typeof q.expectedMark!=='string'||typeof q.expectedUpdatedAt!=='string'||!q.expectedUpdatedAt)
+  throw new Error('Sincroniza y selecciona la ficha de prueba antes de cerrarla.');
+ const lock=LockService.getScriptLock();lock.waitLock(30000);
+ try{
+  const fileId=findFile_();
+  if(!fileId)throw new Error('No se encontró la base central de la prueba.');
+  // La recuperación automática de traslados modificaría los libros durante la validación.
+  const cloud=readFile_(fileId),receipts=cloud.closedTestAssets||[];
+  let receipt=receipts.find(row=>row.id===id);
+  if(receipt?.status==='closed')return json_({ok:true,alreadyClosed:true,assetId:id,markReleased:receipt.markReleased||'',updatedAt:cloud.updatedAt});
+  const asset=(cloud.assets||[]).find(row=>row.id===id);
+  if(!asset||asset.isTestAsset!==true)throw new Error('Esta ficha no corresponde a un activo de prueba.');
+  const expectedMark=receipt?receipt.expectedMark:q.expectedMark,revision=receipt?receipt.expectedUpdatedAt:q.expectedUpdatedAt;
+  if(revision!==(asset.updatedAt||asset.createdAt)||String(asset.nuevaMarca||'')!==expectedMark)
+   throw new Error('La ficha o la marca cambió. Sincroniza y revisa la prueba antes de cerrarla.');
+  const markRelease=testAssetMarkRelease_(cloud,asset,expectedMark);
+  const movementIds=testAssetCentralRows_(cloud,id);
+  if(receipt&&JSON.stringify(receipt.movementIds)!==JSON.stringify(movementIds))throw new Error('Los movimientos cambiaron durante el cierre de la prueba.');
+  if(typeof historyArchiveVersion_==='function'&&historyArchiveVersion_('central')&&historySqlQuery_('central',{assetId:id,limit:1}).total)
+   throw new Error('La prueba tiene datos en el histórico central. Revisa el archivo antes de cerrar.');
+  const plans=testWarehousePlans_(cloud,id);
+  if(!receipt){
+   receipt={id,status:'closing',expectedMark,expectedUpdatedAt:revision,movementIds,by:auth.username,startedAt:new Date().toISOString()};
+   cloud.closedTestAssets=receipts.concat(receipt);
+   if(plans.length){
+    cloud.updatedAt=nextRevision_(cloud.updatedAt);writeFile_(fileId,cloud);
+   }
+  }
+  for(const plan of plans)applyTestWarehousePlan_(plan,id);
+  for(const name of Object.keys(movementIds)){
+   if(cloud[name])cloud[name]=cloud[name].filter(row=>row.assetId!==id);
+  }
+  cloud.assets=cloud.assets.filter(row=>row.id!==id);
+  if(cloud.assetMarkRegistry)cloud.assetMarkRegistry=cloud.assetMarkRegistry.filter(row=>row.id!==id);
+  // Solo el ID cerrado y su marca son necesarios para conciliar reintentos futuros.
+  cloud.closedTestAssets=cloud.closedTestAssets.map(row=>row.id!==id?row:{
+   id,status:'closed',closedAt:new Date().toISOString(),markReleased:expectedMark,...(markRelease?{markRelease}:{})
+  });
+  if(cloud.historyState)cloud.historyState.epoch=(Number(cloud.historyState.epoch)||0)+1;
+  cloud.updatedAt=nextRevision_(cloud.updatedAt);
+  writeFile_(fileId,cloud);
+  return json_({ok:true,assetId:id,markReleased:expectedMark,updatedAt:cloud.updatedAt});
+ }finally{lock.releaseLock()}
+}
+
 // Liberación de marcas
 function protectLegacyMark_(input,old){
  const asset=Object.assign({},input);
@@ -922,7 +1003,20 @@ function protectLegacyMark_(input,old){
 function assignAssetMarks_(cloud,rows,requestAuth){
  const registry=(Array.isArray(cloud.assetMarkRegistry)?cloud.assetMarkRegistry:[]).map(row=>Object.assign({},row,{code:String(row.code||'').trim().toUpperCase()}));
  const byId=new Map(registry.map(row=>[row.id,row])),existing=new Map((cloud.assets||[]).filter(Boolean).map(row=>[row.id,row]));
- rows=rows.map(row=>protectLegacyMark_(row,existing.get(row.id)));
+ const closures=new Map((cloud.closedTestAssets||[]).map(receipt=>[receipt.id,receipt]));
+ rows=rows.map(input=>{
+  if(closures.has(input.id))throw new Error('La prueba de este activo ya está cerrada. Sincroniza el dispositivo.');
+  const old=existing.get(input.id),row=protectLegacyMark_(input,old);
+  if(old?.isTestAsset===true){
+   if(row.deleted||row.isTestAsset===false)throw new Error('Para retirar un activo de prueba, usa la opción de finalizar su prueba.');
+   row.isTestAsset=true;
+  }else if(row.isTestAsset===true){
+   if(old)throw new Error('Solo puedes marcar un activo de prueba al crearlo.');
+   if(requestAuth?.role!=='owner')throw new Error('Solo el administrador maestro puede crear activos de prueba.');
+   if(row.deleted)throw new Error('El activo de prueba debe crearse con una ficha activa.');
+  }else delete row.isTestAsset;
+  return row;
+ });
  // Secuencias por mina.
  const sequences=new Map();
  function sequenceFor(mine){
@@ -939,6 +1033,10 @@ function assignAssetMarks_(cloud,rows,requestAuth){
   }
   const ordinal=/^[A-Z]{3}$/.test(entry.code)?[...entry.code].reduce((n,c)=>n*26+c.charCodeAt(0)-65,0):-1;
   sequence.next=Math.max(sequence.next,ordinal+1,Number.isInteger(entry.sequence)?entry.sequence+1:0);
+ }
+ for(const receipt of closures.values()){
+  const release=receipt.markRelease;
+  if(release?.ownerMine&&/^[A-Z]{3}$/.test(release.code))sequenceFor(release.ownerMine).released.add(release.code);
  }
  for(const entry of registry)reserveEntry(entry,reservationMine_(entry,existing));
  for(const asset of existing.values()){
@@ -1026,6 +1124,29 @@ function assignAssetMarks_(cloud,rows,requestAuth){
  return{assets:assets,registry:registry,changed:changed};
 }
 
+function testAssetMarkRelease_(cloud,asset,expectedMark){
+ if(!asset||asset.isTestAsset!==true)throw new Error('Selecciona una ficha creada como activo de prueba.');
+ const code=value=>String(value||'').trim().toUpperCase();
+ const current=code(asset.nuevaMarca);
+ if(typeof expectedMark!=='string'||code(expectedMark)!==current)throw new Error('La marca de la prueba cambió. Sincroniza y revisa la ficha.');
+ const registry=cloud.assetMarkRegistry||[],issued=registry.filter(row=>row.id===asset.id);
+ if(asset.markCorrections?.length||asset.markRelease||registry.some(row=>row.reservedForAssetId===asset.id)){
+  throw new Error('La ficha de prueba tiene correcciones o liberaciones de marca anteriores. Revisa su historial de marcación antes de cerrarla.');
+ }
+ if(!current&&!issued.length)return null;
+ if(issued.length!==1||issued[0].reservedForAssetId||code(issued[0].code)!==current||asset.markStatus!=='assigned'||
+    !/^(?:[A-Z]{3}|[A-Z]-[A-Z]{2})$/.test(current)){
+  throw new Error('La reserva central no coincide con la marca del activo de prueba.');
+ }
+ const assets=new Map((cloud.assets||[]).filter(Boolean).map(row=>[row.id,row]));
+ const mine=reservationMine_(issued[0],assets);
+ const aliases=['nuevaMarca','marcaInterna','marcaActual','marcaPrevia','marcaAnterior','numeroMarcaActual'];
+ const sharedAsset=[...assets.values()].some(row=>row.id!==asset.id&&ownerMine(row)===mine&&aliases.some(key=>code(row[key])===current));
+ const sharedReserve=registry.some(row=>row.id!==asset.id&&code(row.code)===current&&reservationMine_(row,assets)===mine);
+ if(sharedAsset||sharedReserve)throw new Error('La marca de la prueba está vinculada a otra ficha o reserva en la misma mina.');
+ return /^[A-Z]{3}$/.test(current)&&issued[0].scheme!=='mine-prefix-v1'?{code:current,ownerMine:mine}:null;
+}
+
 function adminReleaseLegacyMark_(q,auth){
  requireAdmin_(auth);
  const assetId=String(q.assetId||'').trim(),code=String(q.expectedMark||'').trim().toUpperCase();
@@ -1034,6 +1155,7 @@ function adminReleaseLegacyMark_(q,auth){
  try{
   const fileId=findFile_(),cloud=fileId?readFile_(fileId,lock):{},assets=cloud.assets||[],registry=cloud.assetMarkRegistry||[];
   const old=assets.find(asset=>asset.id===assetId);
+  if(old?.isTestAsset||(cloud.closedTestAssets||[]).some(receipt=>receipt.id===assetId))throw new Error('Para liberar la marca de un activo de prueba, finaliza su prueba.');
   if(!old||old.deleted)throw new Error('La ficha del activo ya no está disponible.');
   if(old.markRelease?.code===code&&old.legacyUnmarked)return json_({ok:true,asset:old,updatedAt:cloud.updatedAt});
   requireAssetOperation_(old,auth);
@@ -1071,6 +1193,7 @@ function adminCorrectAssetMark_(q,auth){
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   const fileId=findFile_(),cloud=fileId?readFile_(fileId,lock):{},assets=cloud.assets||[],old=assets.find(row=>row&&row.id===assetId&&!row.deleted);
+  if(old?.isTestAsset||(cloud.closedTestAssets||[]).some(receipt=>receipt.id===assetId))throw new Error('Para liberar la marca de un activo de prueba, finaliza su prueba.');
   if(!old)throw new Error('El activo no está disponible en la base central. Sincroniza y vuelve a abrir su ficha.');
   const history=Array.isArray(old.markCorrections)?old.markCorrections:[],previous=history.find(row=>row.from===expectedMark);
   // La marca anterior queda reservada.
@@ -1497,8 +1620,30 @@ function protectRetiredAdminRows_(incoming,cloud,auth){
  }
  return result;
 }
+// Los recibos se escriben únicamente al cerrar la prueba en la central.
+function pendingAfterTestClosure_(incoming,receipts){
+ const result={...incoming};
+ delete result.closedTestAssets;delete result.closedTestAssetIds;
+ if(!receipts?.length)return result;
+ const byId=new Map(receipts.map(receipt=>[receipt.id,receipt]));
+ for(const name of ['assets','novelties','blendingIncomes','blendingDeliveries']){
+  if(!Array.isArray(result[name]))continue;
+  result[name]=result[name].filter(row=>{
+   const receipt=byId.get(name==='assets'?row?.id:row?.assetId);
+   if(receipt?.status==='closing'&&row?.syncState==='pending')
+    throw new Error('La prueba se está cerrando. Finaliza el cierre y vuelve a sincronizar.');
+   return !receipt;
+  });
+ }
+ return result;
+}
 function adminSync_(incoming,since,auth,productionVersions,historyClient){
  function respond(central,reply){
+  if(reply.data&&Array.isArray(central.closedTestAssets)){
+   reply.data={...reply.data};
+   delete reply.data.closedTestAssets;
+   reply.data.closedTestAssetIds=central.closedTestAssets.filter(row=>row.status==='closed').map(row=>row.id);
+  }
   if(Array.isArray(productionVersions)&&isAdmin_(auth)){
    // La consulta adicional no revoca un guardado confirmado.
    try{reply.productionBalances=adminProductionBalances_(central,productionVersions);}
@@ -1510,7 +1655,12 @@ function adminSync_(incoming,since,auth,productionVersions,historyClient){
  try{
   const id=findFile_(),cloud=id?readFile_(id,lock):{},baseUpdatedAt=cloud.updatedAt||'',changes={},recovered=completePendingAssetMarks_(cloud);
   if(typeof historyRequireClient_==='function')historyRequireClient_(cloud,{operationalHistoryV1:historyClient});
-  if(typeof historyRestoreIncoming_==='function')historyRestoreIncoming_('central',cloud,incoming||{});
+  const submitted=incoming||{};
+  if(submitted.assets?.some(row=>row?.isTestAsset===true&&row.syncState==='pending')&&!collaboratorSyncCapabilities_().testAssetLifecycleV1)
+   throw new Error('Actualiza los módulos de historial de la central antes de sincronizar activos de prueba.');
+  incoming=pendingAfterTestClosure_(submitted,cloud.closedTestAssets);
+  if(['assets','novelties','blendingIncomes','blendingDeliveries'].some(name=>submitted[name]?.length!==incoming[name]?.length))since='';
+  if(typeof historyRestoreIncoming_==='function')historyRestoreIncoming_('central',cloud,incoming);
   if(incoming && Object.prototype.hasOwnProperty.call(incoming,'workFrontReports'))throw new Error('Los reportes se sincronizan desde Frentes de trabajo.');
   const deletions=(incoming.personal||[]).filter(row=>row?.syncState==='pending'&&row.deleted);
   if(deletions.length)requireAdmin_(auth);
@@ -1908,6 +2058,7 @@ function adminEditNovelty_(q,auth){
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
   const file=findFile_(),cloud=file&&readFile_(file,lock);
+  if(cloud?.closedTestAssets?.some(entry=>entry.id===q.assetId))throw new Error('La prueba ya está cerrada o en proceso de cierre.');
   if(cloud&&typeof historyRestoreAsset_==='function'){historyRestoreAsset_(cloud,q.assetId);historyRestoreRows_('central',cloud,'actas',[q.values?.actaId]);}
   const original=cloud&&(cloud.novelties||[]).find(row=>row.id===q.id);
   const asset=cloud&&(cloud.assets||[]).find(row=>row.id===q.assetId&&!row.deleted);
@@ -2215,6 +2366,8 @@ function applyPlazaChanges_(cloud,incoming,auth){
         return;
       }
       const asset=warehouseAssetServerFields_(stampActor_(input,auth)),initial=initialReceipts.get(input.id);
+      // Sólo el alta autorizada en SK Web puede declarar un activo de prueba.
+      delete asset.isTestAsset;
       const criterion=criteriaById.get(asset.criteriaId);
       if(!criterion||!truthy_(criterion.isFixedAsset??criterion.esActivoFijo??criterion.CI_ES_A_FIJO))throw new Error('La clase seleccionada no está configurada como activo fijo');
       // Los clientes anteriores podían enviar «Sandra K» en la ficha de un traslado.
@@ -2259,6 +2412,7 @@ function applyPlazaChanges_(cloud,incoming,auth){
         stampPlazaShift_(row,cloud,auth);
         if(row.movementType==='REVERSIÓN'||row.reversalOf)throw new Error('Las reversiones se registran desde SK Web Admin');
         delete row.syncError;
+        delete row.isTestAsset;
         if(!Number.isFinite(qty)||!(qty>0)||!row.itemId)throw new Error('Movimiento incompleto');
         if(row.assetId){
           const asset=workingAssetsById.get(row.assetId);
@@ -2302,6 +2456,7 @@ function applyPlazaChanges_(cloud,incoming,auth){
         if(row.assetId){
           const asset=activeAssetsById.get(row.assetId);
           if(!asset)throw new Error('El activo seleccionado no existe');
+          if(asset.isTestAsset===true)row.isTestAsset=true;
           row.assetLabel=[asset.clase,(asset.numeroClase||asset.numeroYT)&&'N.º '+(asset.numeroClase||asset.numeroYT),asset.marcaActual||asset.marcaInterna,asset.serial&&'Serial '+asset.serial,asset.minaOrigen&&'Origen: '+asset.minaOrigen].filter(Boolean).join(' · ');
           const custody=isReturn||name==='blendingIncomes'?warehouseCustody_():plazaDeliveryCustody_(row);
           Object.assign(row,custody);
@@ -2323,13 +2478,20 @@ function applyPlazaChanges_(cloud,incoming,auth){
     const merged=merge_(cloud,allowed);if(marking.registry.length)merged.assetMarkRegistry=marking.registry;return merged;
 }
 function plazaSync_(q){
-  const incoming=q.data||{},lock=LockService.getScriptLock();
+  const submitted=q.data||{},lock=LockService.getScriptLock();
   lock.waitLock(30000);
   try{
     const id=findFile_(),cloud=id?readFile_(id,lock):{},auth=verifyToken_(q.token,cloud),recovered=completePendingAssetMarks_(cloud);
     if(typeof historyRequireClient_==='function')historyRequireClient_(cloud,q);
+    const names=['assets'].concat(PLAZA_WRITE);
+    const closedIds=new Set((cloud.closedTestAssets||[]).map(asset=>asset.id).filter(Boolean));
+    const closed=(name,row)=>closedIds.has(name==='assets'?row?.id:row?.assetId);
+    const incoming={};
+    // Un lote puede incluir elementos reales y una prueba ya cerrada en otro equipo.
+    names.forEach(name=>incoming[name]=(Array.isArray(submitted[name])?submitted[name]:[]).filter(row=>!closed(name,row)));
     if(typeof historyRestoreIncoming_==='function')historyRestoreIncoming_('central',cloud,incoming);
-    const names=['assets'].concat(PLAZA_WRITE),hasPending=names.some(name=>Array.isArray(incoming[name])&&incoming[name].some(row=>row&&row.syncState==='pending'));
+    const hasPending=names.some(name=>incoming[name].some(row=>row&&row.syncState==='pending'));
+    const closedPending=names.some(name=>(Array.isArray(submitted[name])?submitted[name]:[]).some(row=>row?.syncState==='pending'&&closed(name,row)));
     const protocol=q.syncProtocol==='plaza-receipts-v1',acknowledgements={assets:[],blendingIncomes:[],blendingDeliveries:[]};
     let merged=cloud,changed=recovered;
     if(hasPending){
@@ -2348,12 +2510,18 @@ function plazaSync_(q){
         });
       }
     }
+    if(protocol&&closedPending)names.forEach(name=>{
+      (Array.isArray(submitted[name])?submitted[name]:[]).filter(row=>row?.syncState==='pending'&&closed(name,row)).forEach(row=>{
+        acknowledgements[name].push({id:row.id,status:'rejected',code:'test-asset-closed',error:'El activo de prueba ya fue cerrado.'});
+      });
+    });
     // Emitir recibos después de guardar.
     if(changed)writeFile_(id,merged);
     const receipt=protocol?{syncProtocol:'plaza-receipts-v1',acknowledgements:acknowledgements}:{};
-    if(!hasPending&&!changed&&!q.includeQuantityHistory&&q.assetAvailabilityVersion===1&&q.since&&merged.updatedAt===q.since)return json_(Object.assign({ok:true,notModified:true,updatedAt:merged.updatedAt,sessionRole:auth.role,sessionPrincipal:auth.principal===true,capabilities:plazaIncomeCapabilities_()},receipt));
-    const view={schema:merged.schema,updatedAt:merged.updatedAt,...(merged.historyState?{historyState:merged.historyState}:{})};
+    if(!hasPending&&!closedPending&&!changed&&!q.includeQuantityHistory&&q.assetAvailabilityVersion===1&&q.since&&merged.updatedAt===q.since)return json_(Object.assign({ok:true,notModified:true,updatedAt:merged.updatedAt,sessionRole:auth.role,sessionPrincipal:auth.principal===true,capabilities:plazaIncomeCapabilities_()},receipt));
+    const view={schema:merged.schema,updatedAt:merged.updatedAt,closedTestAssets:Array.from(closedIds,id=>({id})),...(merged.historyState?{historyState:merged.historyState}:{})};
     PLAZA_READ.forEach(name=>view[name]=Array.isArray(merged[name])?merged[name]:[]);view.personal=view.personal.map(row=>publicPerson_(row));
+    if(closedIds.size)names.forEach(name=>view[name]=view[name].filter(row=>!closed(name,row)));
     const ingressPolicy=warehouseAssetIngressPolicy_(merged);
     view.assets=createAssetHistory().lossProfiles(merged,view.assets).map(asset=>({...asset,...ingressPolicy(asset)}));
     return json_(Object.assign({ok:true,data:view,updatedAt:merged.updatedAt,sessionRole:auth.role,sessionPrincipal:auth.principal===true,capabilities:plazaIncomeCapabilities_()},receipt));
@@ -2433,7 +2601,7 @@ function withFirstSync_(name,chosen,central){
  if(central?.createdAt)saved.createdAt=central.createdAt;
  return saved;
 }
-function merge_(cloud,local){const out={schema:6,updatedAt:nextRevision_(cloud.updatedAt)},names=new Set(Object.keys(cloud||{}).concat(Object.keys(local||{})));names.delete('schema');names.delete('updatedAt');names.forEach(name=>{if(name==='documentFormats'){if(Array.isArray(cloud[name]))out[name]=cloud[name];return;}if(/^history(?:State|Receipts|WarehouseBase|SpareBase|CutIndex|DocumentIndex)$/.test(name)){if(Object.prototype.hasOwnProperty.call(cloud,name))out[name]=cloud[name];return;}const map=new Map(),remote=Array.isArray(cloud[name])?cloud[name]:[],device=Array.isArray(local[name])?local[name]:[];remote.forEach(x=>{if(x&&x.id)map.set(x.id,x)});device.forEach(x=>{if(!x||!x.id)return;const central=map.get(x.id),chosen=(['assets','personal','actas'].includes(name)&&central?.deleted||name==='novelties'&&central&&(central.deleted||(central.reversed||central.reversedAt)&&x.noveltyAction?.status!=='applied')||['blendingIncomes','blendingDeliveries'].includes(name)&&central&&(central.reversed===true||central.reversado===true||central.movementType==='REVERSIÓN'))?central:choose_(x,central);if(name==='personal'&&central){const merged=Object.assign({},central,chosen);for(const field of ['pinHash','plazaEnabled','plazaRole']){if(Object.prototype.hasOwnProperty.call(central,field))merged[field]=central[field];else delete merged[field]}map.set(x.id,merged)}else map.set(x.id,withFirstSync_(name,chosen,central))});out[name]=Array.from(map.values())});if(Array.isArray(out.personal)){out.personal=dedupePersonal_(out.personal);const centralByDocument=new Map();(Array.isArray(cloud.personal)?cloud.personal:[]).filter(x=>x&&!x.deleted&&String(x.documento||'').trim()).forEach(x=>{const key=String(x.documento).trim(),old=centralByDocument.get(key);centralByDocument.set(key,choose_(x,old))});out.personal.forEach(x=>{const central=centralByDocument.get(String(x.documento||'').trim());if(!x.deleted&&central&&central.plazaEnabled===true&&central.pinHash){x.plazaEnabled=true;x.pinHash=central.pinHash;x.plazaRole=central.plazaRole||'operator'}else{delete x.pinHash;delete x.plazaEnabled;delete x.plazaRole}})}return out}
+function merge_(cloud,local){const out={schema:6,updatedAt:nextRevision_(cloud.updatedAt)},names=new Set(Object.keys(cloud||{}).concat(Object.keys(local||{})));names.delete('schema');names.delete('updatedAt');names.forEach(name=>{if(name==='closedTestAssetIds')return;if(name==='documentFormats'||name==='closedTestAssets'){if(Array.isArray(cloud[name]))out[name]=cloud[name];return;}if(/^history(?:State|Receipts|WarehouseBase|SpareBase|CutIndex|DocumentIndex)$/.test(name)){if(Object.prototype.hasOwnProperty.call(cloud,name))out[name]=cloud[name];return;}const map=new Map(),remote=Array.isArray(cloud[name])?cloud[name]:[],device=Array.isArray(local[name])?local[name]:[];remote.forEach(x=>{if(x&&x.id)map.set(x.id,x)});device.forEach(x=>{if(!x||!x.id)return;const central=map.get(x.id),chosen=(['assets','personal','actas'].includes(name)&&central?.deleted||name==='novelties'&&central&&(central.deleted||(central.reversed||central.reversedAt)&&x.noveltyAction?.status!=='applied')||['blendingIncomes','blendingDeliveries'].includes(name)&&central&&(central.reversed===true||central.reversado===true||central.movementType==='REVERSIÓN'))?central:choose_(x,central);if(name==='personal'&&central){const merged=Object.assign({},central,chosen);for(const field of ['pinHash','plazaEnabled','plazaRole']){if(Object.prototype.hasOwnProperty.call(central,field))merged[field]=central[field];else delete merged[field]}map.set(x.id,merged)}else map.set(x.id,withFirstSync_(name,chosen,central))});out[name]=Array.from(map.values())});if(Array.isArray(out.personal)){out.personal=dedupePersonal_(out.personal);const centralByDocument=new Map();(Array.isArray(cloud.personal)?cloud.personal:[]).filter(x=>x&&!x.deleted&&String(x.documento||'').trim()).forEach(x=>{const key=String(x.documento).trim(),old=centralByDocument.get(key);centralByDocument.set(key,choose_(x,old))});out.personal.forEach(x=>{const central=centralByDocument.get(String(x.documento||'').trim());if(!x.deleted&&central&&central.plazaEnabled===true&&central.pinHash){x.plazaEnabled=true;x.pinHash=central.pinHash;x.plazaRole=central.plazaRole||'operator'}else{delete x.pinHash;delete x.plazaEnabled;delete x.plazaRole}})}return out}
 function dedupePersonal_(rows){const map=new Map();rows.forEach(x=>{if(!x||!x.id)return;const document=String(x.documento||'').trim(),key=document&&!x.deleted?'doc:'+document:'id:'+x.id,old=map.get(key);if(!old){map.set(key,x);return}const chosen=choose_(x,old);map.set(key,Object.assign({},old,chosen,{id:old.id||chosen.id}))});return Array.from(map.values())}
 function choose_(local,remote){if(!remote)return local;if(!local)return remote;const ls=local.syncState==='seed',rs=remote.syncState==='seed';if(ls!==rs)return ls?remote:local;return stamp_(local)>=stamp_(remote)?local:remote}
 function stamp_(x){const n=Date.parse(x.updatedAt||x.createdAt||'');return isNaN(n)?0:n}
@@ -2531,7 +2699,8 @@ function productionSync_(q){
   if(productionWarehouseSettings_().allowSpareDelivery&&q.warehouseV1!==true)throw new Error('Actualiza la app de Producción para consultar las salidas de Bodega.');
   const known=new Map(data.consumptions.map(row=>[row.id,row]));
   const incomes=new Map((data.incomes||[]).map(row=>[row.id,row]));
-  const assets=(central.assets||[]).filter(row=>!row.deleted&&/^(yt|columna)/i.test(String(row.clase||'')));
+  const mechanicUnavailable=new Set([...(central.closedTestAssets||[]),...(central.assets||[]).filter(row=>row.isTestAsset===true)].map(row=>row.id));
+  const assets=(central.assets||[]).filter(row=>!row.deleted&&!mechanicUnavailable.has(row.id)&&/^(yt|columna)/i.test(String(row.clase||'')));
   const parts=central.parts||[],criteria=central.inventoryCriteria||[];
   const partAliases=new Map();
   for(const origin of ['YT28','YT29','Columna28','Columna29'])
@@ -2547,6 +2716,7 @@ function productionSync_(q){
   for(const row of pending){
    try{
    if(!row||!/^[-a-zA-Z0-9]{16,100}$/.test(String(row.id||'')))throw new Error('Identificador de consumo no válido');
+   if(mechanicUnavailable.has(row.assetId))throw new Error('El activo de prueba no admite consumos de repuestos.');
    const existingIncome=incomes.get(row.id);
    RECORD_TEXT_RULES_.check(row,existingIncome||known.get(row.id));
    const samePart=saved=>saved.partId===row.partId||partAliases.get(row.origen+'|'+row.partId)?.aliases.includes(saved.partId);
@@ -2823,6 +2993,66 @@ function productionSaveData_(file,data,target=PROD_){
  const body=JSON.stringify(data);
  return file?(file.setContent(body),file):DriveApp.createFile(target.file,body,MimeType.PLAIN_TEXT);
 }
+// Se invoca bajo el bloqueo de escritura de la central durante el cierre de una prueba.
+function warehouseTestClosed_(central,id){
+ return !!id&&(central.closedTestAssets||[]).some(entry=>entry.id===id);
+}
+function testWarehousePlans_(central,assetId){
+ const asset=(central.assets||[]).find(row=>row.id===assetId);
+ if(asset?.isTestAsset!==true)throw new Error('Se requiere un activo marcado como prueba desde su alta.');
+ const marker=(central.closedTestAssets||[]).find(row=>row.id===assetId);
+ const deliveries=new Set([...(marker?.movementIds?.blendingDeliveries||[]),
+  ...(central.blendingDeliveries||[]).filter(row=>row.assetId===assetId).map(row=>row.id)]);
+ const criteria=new Map((central.inventoryCriteria||[]).map(item=>[item.id,item]));
+ const plans=[];
+ for(const target of [PROD_,...SATELLITES_]){
+  const file=productionDataFile_(target);
+  if(!file){
+   if(historyArchiveVersion_(target.id))throw new Error('Falta la base operativa de '+target.label+' asociada a su archivo.');
+   continue;
+  }
+  const book=productionReadData_(file,target),all=book.warehouseMovements||[];
+  if(historyArchiveVersion_(target.id)&&historySqlQuery_(target.id,{assetId,limit:1}).total)
+   throw new Error('Hay movimientos archivados del activo en '+target.label+'. Revisa el histórico antes de cerrar.');
+  const rows=all.filter(row=>row.assetId===assetId),ids=new Set(rows.map(row=>row.id));
+  if(ids.size!==rows.length)throw new Error('Hay movimientos repetidos de prueba en '+target.label+'.');
+  for(const row of rows){
+   const item=criteria.get(row.itemId),receipt=historyReceipt_(book,'warehouseMovements',row.id);
+   if(row.isTestAsset!==true||!row.id||row.quantity!==1||item?.isFixedAsset!==true||truthy_(item.isYtSpare)||
+      row.target!=='warehouse'||row.bridgePending||row.status!=='synced'||receipt?.v||Number(receipt?.e||0)!==0)
+    throw new Error('Hay un movimiento sin confirmar, sin identificar como prueba o con efecto de saldo en '+target.label+'.');
+  }
+  for(const row of all){
+   if(ids.has(row.id))continue;
+   if(ids.has(row.loanId)||deliveries.has(row.sourceDeliveryId)||deliveries.has(row.sourceLoanId)||row.newAsset?.id===assetId)
+    throw new Error('Otro movimiento en '+target.label+' está vinculado a la prueba.');
+  }
+  if((book.consumptions||[]).some(row=>row.ytId===assetId||row.equipoId===assetId)||
+     [...(book.consumptions||[]),...(book.incomes||[])].some(row=>row.assetId===assetId||ids.has(row.sourceWarehouseMovementId)||deliveries.has(row.sourceDeliveryId)))
+   throw new Error('Hay movimientos de repuestos vinculados al activo en '+target.label+'.');
+  if(rows.length)plans.push({target,file,book,rows});
+ }
+ return plans;
+}
+function applyTestWarehousePlan_(plan,assetId){
+ const remove=new Set(plan.rows.map(row=>row.id));
+ if(!remove.size)return;
+ // Volver a leer evita escribir una copia vieja si se reintenta después de una interrupción.
+ const book=productionReadData_(plan.file,plan.target),rows=book.warehouseMovements||[];
+ const remaining=rows.filter(row=>!remove.has(row.id));
+ if(remaining.length===rows.length)return;
+ const expected=new Map(plan.rows.map(row=>[row.id,JSON.stringify(row)]));
+ for(const row of rows)if(remove.has(row.id)&&(row.assetId!==assetId||row.isTestAsset!==true||JSON.stringify(row)!==expected.get(row.id)))
+  throw new Error('Un movimiento de prueba cambió. Revisa el cierre de '+plan.target.label+'.');
+ book.warehouseMovements=remaining;
+ for(const id of remove)if(book.historyReceipts?.warehouseMovements)delete book.historyReceipts.warehouseMovements[historyKey_(id)];
+ // El cliente reemplaza las filas hasta este corte, incluidas las que tenía de la prueba.
+ book.warehouseRevision=(Number(book.warehouseRevision)||0)+1;
+ book.warehouseCleanupRevision=book.warehouseRevision;
+ book.updatedAt=nextRevision_(book.updatedAt);
+ productionSaveData_(plan.file,book,plan.target);
+}
+
 function productionWarehouseAppend_(data,row){
  data.warehouseRevision=(Number(data.warehouseRevision)||0)+1;
  const saved={...row,revision:data.warehouseRevision};
@@ -2852,16 +3082,21 @@ function productionImportPlaza_(data,central,target=PROD_){
  const settings=productionWarehouseSettings_(target);if(!settings.enabled)return false;
  const existing=new Set((data.warehouseMovements||[]).map(row=>row.id));
  const criteria=new Map((central.inventoryCriteria||[]).map(row=>[row.id,row]));let changed=false;
+ const testIds=new Set((central.assets||[]).filter(asset=>asset.isTestAsset===true).map(asset=>asset.id));
+ const closedIds=new Set((central.closedTestAssets||[]).map(asset=>asset.id));
  for(const source of central.blendingDeliveries||[]){
+  if(closedIds.has(source.assetId))continue;
   // Respetar la fecha de activación.
   if(source.deleted||source.reversed||source.reversado||source.reversalOf||source.movementType==='DEVOLUCIÓN'||source.movementType==='REVERSIÓN'||!productionWarehouseDestination_(source,target)||String(source.createdAt||'')<settings.transferStartAt)continue;
   const id='plaza-'+source.id;if(existing.has(id)||typeof historyReceipt_==='function'&&historyReceipt_(data,'warehouseMovements',id)?.v)continue;
   const item=criteria.get(source.itemId);if(!item||!warehouseAccepts_(item,target)||!Number.isFinite(Number(source.quantity))||Number(source.quantity)<=0)continue;
+  const test=testIds.has(source.assetId);
+  if(test&&(item.isFixedAsset!==true||truthy_(item.isYtSpare)||Number(source.quantity)!==1))throw new Error('El traslado de prueba debe identificar un solo activo fijo.');
   const spare=target!==PROD_?null:productionSpare_(item,central),now=new Date().toISOString();
   const origin=target!==PROD_?{assetLabel:source.assetLabel||'',unit:item.unit||'Unidad',destination:target.location,
    recordedBy:source.operatorDocument||'',recordedByName:source.operatorName||'Plaza Blending',
    shiftKeeperId:source.shiftKeeperId||'',shiftKeeperName:source.shiftKeeperName||'',notes:source.notes||''}:{};
-  const event=productionWarehouseAppend_(data,{id,kind:'transfer_in',itemId:item.id,itemName:item.name,quantity:Number(source.quantity),delta:Number(source.quantity),assetId:source.assetId||'',sourceDeliveryId:source.id,sourceLoan:cargoNorm_(source.deliveryType)==='prestamo',source:'plaza',...origin,target:spare?'mechanics':'warehouse',createdAt:now,fechaISO:Utilities.formatDate(target!==PROD_&&Number.isFinite(Date.parse(source.createdAt))?new Date(source.createdAt):new Date(),'America/Bogota','yyyy-MM-dd'),sourceCreatedAt:source.createdAt,personName:source.recipientName||'',status:'synced'});
+  const event=productionWarehouseAppend_(data,{id,kind:'transfer_in',itemId:item.id,itemName:item.name,quantity:Number(source.quantity),delta:test?0:Number(source.quantity),assetId:source.assetId||'',sourceDeliveryId:source.id,sourceLoan:cargoNorm_(source.deliveryType)==='prestamo',source:'plaza',...(test?{isTestAsset:true}:{}),...origin,target:spare?'mechanics':'warehouse',createdAt:now,fechaISO:Utilities.formatDate(target!==PROD_&&Number.isFinite(Date.parse(source.createdAt))?new Date(source.createdAt):new Date(),'America/Bogota','yyyy-MM-dd'),sourceCreatedAt:source.createdAt,personName:source.recipientName||'',status:'synced'});
   if(event.assetId&&source.destinationWarehouseId===target.id)Object.assign(event,warehouseCustody_(target));
   if(spare)(data.incomes||(data.incomes=[])).push({id,kind:'income',...spare,cantidad:event.quantity,fechaISO:Utilities.formatDate(new Date(),'America/Bogota','yyyy-MM-dd'),createdAt:now,recordedAt:now,sourceCreatedAt:source.createdAt,sourceDeliveryId:source.id,registradoPorNombre:'Traslado desde Plaza Blending'});
   existing.add(id);changed=true;
@@ -3081,7 +3316,7 @@ function productionWarehouseRetired_(asset){return ASSET_OPERATION_RULES_.isReti
 function productionWarehouseLost_(asset){return !productionWarehouseRetired_(asset)&&[asset.estado,asset.ubicacion,asset.descripcionNovedad].some(value=>/^(?:extravio|extraviad[oa](?:\/[oa])?)$/.test(cargoNorm_(value)))}
 function productionWarehouseHoldsAsset_(asset,last,target=PROD_,allowRetired=false){
  if(asset.deleted||!allowRetired&&productionWarehouseRetired_(asset)||productionWarehouseLost_(asset))return false;
- if(last?.bridgePending)return last.delta>0;
+ if(last?.bridgePending)return last.isTestAsset===true?['income','return','transfer_in'].includes(last.kind):last.delta>0;
  if(last?.kind==='loan')return false;
  return warehouseLocation_(asset.ubicacion,target);
 }
@@ -3095,6 +3330,7 @@ function productionWarehouseCanIssue_(asset,state,allowRetired=false){
 }
 function productionWarehouseApply_(data,central,request,user,actor,withShift,target=PROD_){
  if(!/^[-a-zA-Z0-9]{16,100}$/.test(String(request.id||'')))throw new Error('Identificador no válido.');
+ if(warehouseTestClosed_(central,request.assetId)||warehouseTestClosed_(central,request.newAsset?.id))throw new Error('Este activo de prueba ya fue cerrado.');
  const original=(data.warehouseMovements||[]).find(row=>row.id===request.id);
  if(original){
   if(original.requestSignature!==JSON.stringify(request))throw new Error('El identificador ya corresponde a otro movimiento.');
@@ -3147,6 +3383,9 @@ function productionWarehouseApply_(data,central,request,user,actor,withShift,tar
  const rules=createAssetHistory();
  let asset=fixed?(newAsset||(central.assets||[]).find(row=>row.id===request.assetId&&!row.deleted)||(data.warehouseMovements||[]).find(row=>row.bridgePending&&row.newAsset&&row.assetId===request.assetId)?.newAsset):null;
  if(fixed&&(!asset||cargoNorm_(asset.clase)!==cargoNorm_(item.name)))throw new Error('Selecciona un activo registrado de esta clase.');
+ if(!fixed&&request.assetId&&(central.assets||[]).some(row=>row.id===request.assetId&&row.isTestAsset===true))throw new Error('El elemento común no admite un identificador de activo fijo.');
+ const test=asset?.isTestAsset===true;
+ if(test&&spare)throw new Error('El activo de prueba no admite consumos de repuestos.');
  if(asset)asset=rules.lossProfiles(central,[asset])[0];
  requireAssetOperation_(asset,user);
  const last=asset&&(data.warehouseMovements||[]).filter(row=>row.assetId===asset.id&&row.status!=='rejected').at(-1);
@@ -3217,7 +3456,7 @@ function productionWarehouseApply_(data,central,request,user,actor,withShift,tar
  }
  const destination=String(request.destination||'').trim().slice(0,160);
  if(['delivery','loan'].includes(request.kind)&&!destination)throw new Error('Indica dónde estará el elemento.');
- const now=new Date().toISOString(),row=productionWarehouseAppend_(data,{id:request.id,kind:request.kind,itemId:item.id,itemName:item.name,unit:item.unit||'Unidad',quantity,delta:outgoing?-quantity:quantity,assetId:asset?.id||'',assetLabel:asset?[asset.marcaActual||asset.marcaInterna||asset.marcaAnterior,asset.serial].filter(Boolean).join(' · '):'',personId:person?.id||'',personName:person?.nombre||'',personDocument:person?.documento||'',destination:request.kind==='transfer_out'?'Plaza Blending':destination,loanId:loan?.id||incomeLoan?.id||'',sourceLoanId:sourceLoan?.sourceDeliveryId||'',notes:String(request.notes||'').slice(0,1000),fechaISO:date,...(horaRegistro===undefined?{}:{horaRegistro}),...(receivingState===undefined?{}:{receivedState:receivingState}),...(receivedProfile&&recovering?{recoveredLoss:true}:{}),recordedAt:originalStamp_(request.createdAt),createdAt:now,recordedBy:user.document,recordedByName:actor.nombre||user.document,shiftKeeperId:keeper?.id||'',shiftKeeperName:keeper?.nombre||'',shiftKeeperDocument:keeper?.documento||'',target:spare?'mechanics':'warehouse',status:'synced',requestSignature:JSON.stringify(request)});
+ const now=new Date().toISOString(),row=productionWarehouseAppend_(data,{id:request.id,kind:request.kind,itemId:item.id,itemName:item.name,unit:item.unit||'Unidad',quantity,delta:test?0:outgoing?-quantity:quantity,assetId:asset?.id||'',...(test?{isTestAsset:true}:{}),assetLabel:asset?[asset.marcaActual||asset.marcaInterna||asset.marcaAnterior,asset.serial].filter(Boolean).join(' · '):'',personId:person?.id||'',personName:person?.nombre||'',personDocument:person?.documento||'',destination:request.kind==='transfer_out'?'Plaza Blending':destination,loanId:loan?.id||incomeLoan?.id||'',sourceLoanId:sourceLoan?.sourceDeliveryId||'',notes:String(request.notes||'').slice(0,1000),fechaISO:date,...(horaRegistro===undefined?{}:{horaRegistro}),...(receivingState===undefined?{}:{receivedState:receivingState}),...(receivedProfile&&recovering?{recoveredLoss:true}:{}),recordedAt:originalStamp_(request.createdAt),createdAt:now,recordedBy:user.document,recordedByName:actor.nombre||user.document,shiftKeeperId:keeper?.id||'',shiftKeeperName:keeper?.nombre||'',shiftKeeperDocument:keeper?.documento||'',target:spare?'mechanics':'warehouse',status:'synced',requestSignature:JSON.stringify(request)});
  if(spare){
   const kind=outgoing?'warehouse-out':request.kind==='return'?'warehouse-return':'income';
   (data.incomes||(data.incomes=[])).push({id:'warehouse-'+row.id,kind,...spare,cantidad:quantity,fechaISO:date,createdAt:now,recordedAt:now,sourceCreatedAt:row.recordedAt,sourceWarehouseMovementId:row.id,registradoPor:user.document,registradoPorNombre:row.recordedByName});
@@ -3248,6 +3487,7 @@ function productionRecoverBridge_(centralId,central,heldLock,target=PROD_){
   if(!pending.length){PropertiesService.getScriptProperties().deleteProperty(target.bridge);return central;}
   let changed=false;
   for(const row of pending){
+   if(warehouseTestClosed_(central,row.assetId)||warehouseTestClosed_(central,row.newAsset?.id)){row.bridgePending=false;continue;}
    if(row.assetId){
     let asset=(central.assets||[]).find(asset=>asset.id===row.assetId);
     if(!asset&&row.newAsset){
@@ -3332,6 +3572,7 @@ function productionWarehouseSync_(q,target=PROD_){
   const person=(central.personal||[]).find(row=>row.id===user.personId&&!row.deleted);
   if(!person)throw new Error('Colaborador no disponible.');
   let file=productionDataFile_(target),data=productionReadData_(file,target);
+  if(data.warehouseCleanupRevision&&q.warehouseCleanupV1!==true)throw new Error('Actualiza la app para sincronizar la bodega después de un cierre de prueba. Los pendientes se conservan.');
   if(typeof historyRequireClient_==='function')historyRequireClient_(data,q);
   const changedImport=productionImportPlaza_(data,central,target);let changed=changedImport;
   if(target===PROD_&&id&&restorePlazaTransferTimes_(central,data)){
@@ -3340,9 +3581,21 @@ function productionWarehouseSync_(q,target=PROD_){
   }
   const withShift=Array.isArray(q.shiftMovements),pending=withShift?q.shiftMovements:Array.isArray(q.pending)?q.pending:[];
   if(pending.length>1000||new Set(pending.map(row=>row.id)).size!==pending.length)throw new Error('Envía un máximo de 1000 movimientos con identificadores únicos.');
-  if(typeof historyRestoreRows_==='function')historyRestoreRows_(target.id,data,'warehouseMovements',pending.map(row=>row.id));
+  const closed=new Set((central.closedTestAssets||[]).filter(entry=>entry.status==='closed').map(entry=>entry.id));
+  const discarded=new Map();
+  for(const row of pending){
+   const assetId=row.assetId||row.newAsset?.id;
+   if(assetId&&closed.has(assetId)&&(!row.newAsset||row.newAsset.id===assetId))discarded.set(row.id,assetId);
+  }
+  const reviewed=Array.isArray(q.reviewTestAssetIds)?q.reviewTestAssetIds:[];
+  const closedTestAssetIds=[...new Set(reviewed.filter(id=>closed.has(id)))];
+  if(typeof historyRestoreRows_==='function')historyRestoreRows_(target.id,data,'warehouseMovements',pending.filter(row=>!discarded.has(row.id)).map(row=>row.id));
   const receipts=[];
   for(const request of pending){
+   if(discarded.has(request.id)){
+    receipts.push({id:request.id,status:'rejected',closedTestAssetId:discarded.get(request.id),error:'Este activo de prueba ya fue cerrado.'});
+    continue;
+   }
    try{const applied=productionWarehouseApply_(data,central,request,user,person,withShift||target!==PROD_||request.recordedBy!==undefined,target);changed=changed||!applied.duplicate;receipts.push({id:request.id,status:applied.duplicate?'already-applied':'accepted'});}
    catch(error){receipts.push({id:request.id,status:'rejected',error:String(error.message||error)});}
   }
@@ -3357,7 +3610,8 @@ function productionWarehouseSync_(q,target=PROD_){
   }
   productionRecoverBridge_(id,central,lock,target);
   if(file)data=productionReadData_(file,target);
-  const revision=Number(data.warehouseRevision)||0,cursor=Number(q.cursor)||0,historyBaseRevision=Number(data.historyState?.warehouseBaseRevision)||0;
+  const revision=Number(data.warehouseRevision)||0,cursor=Number(q.cursor)||0;
+  const warehouseCleanupRevision=Number(data.warehouseCleanupRevision)||0,historyBaseRevision=Math.max(Number(data.historyState?.warehouseBaseRevision)||0,warehouseCleanupRevision);
   const reset=cursor>revision||cursor<historyBaseRevision||!!data.historyState&&Number(q.historyEpoch)!==data.historyState.epoch;
   const rows=(data.warehouseMovements||[]).filter(row=>row.revision>(reset?historyBaseRevision:cursor));
   const pinnedRows=reset?(data.warehouseMovements||[]).filter(row=>row.revision<=historyBaseRevision):[];
@@ -3375,11 +3629,11 @@ function productionWarehouseSync_(q,target=PROD_){
    if(row.deleted||classes&&!classes.has(cargoNorm_(row.clase)))continue;
    const inWarehouse=productionWarehouseHoldsAsset_(row,lastByAsset.get(row.id),target,allowRetired),canIssue=productionWarehouseCanIssue_(row,row.estado,allowRetired);
    const key=cargoNorm_(row.clase);
-   if(inWarehouse&&canIssue&&!productionWarehouseRetired_(row))fixedCounts.set(key,(fixedCounts.get(key)||0)+1);
-   if(catalogChanged)assets.push({id:row.id,clase:row.clase,mina:row.mina||row.minaOrigen||'',minaOrigen:row.minaOrigen||'',...warehouseCustodyFields_(row,report),marcaActual:row.marcaActual||row.nuevaMarca,marcaInterna:row.marcaInterna,marcaAnterior:row.marcaAnterior,numeroClase:row.numeroClase||row.numeroYT,serial:row.serial,estado:row.estado,updatedAt:row.updatedAt,inWarehouse,canIssue,requiresWarehouseIncome:row.requiresWarehouseIncome,warehouseIncomeRequiredAt:row.warehouseIncomeRequiredAt,warehouseIncomeReason:row.warehouseIncomeReason,warehouseRequiresPlazaReturn:row.warehouseRequiresPlazaReturn,repairStartedAt:row.repairStartedAt});
+   if(inWarehouse&&canIssue&&row.isTestAsset!==true&&!productionWarehouseRetired_(row))fixedCounts.set(key,(fixedCounts.get(key)||0)+1);
+   if(catalogChanged)assets.push({id:row.id,...(row.isTestAsset===true?{isTestAsset:true}:{}),clase:row.clase,mina:row.mina||row.minaOrigen||'',minaOrigen:row.minaOrigen||'',...warehouseCustodyFields_(row,report),marcaActual:row.marcaActual||row.nuevaMarca,marcaInterna:row.marcaInterna,marcaAnterior:row.marcaAnterior,numeroClase:row.numeroClase||row.numeroYT,serial:row.serial,estado:row.estado,updatedAt:row.updatedAt,inWarehouse,canIssue,requiresWarehouseIncome:row.requiresWarehouseIncome,warehouseIncomeRequiredAt:row.warehouseIncomeRequiredAt,warehouseIncomeReason:row.warehouseIncomeReason,warehouseRequiresPlazaReturn:row.warehouseRequiresPlazaReturn,repairStartedAt:row.repairStartedAt});
   }
   const balances=criteria.map(item=>({itemId:item.id,quantity:item.isFixedAsset===true?(fixedCounts.get(cargoNorm_(item.name))||0):productionWarehouseBalance_(data,item,central,target)}));
-  return json_({ok:true,protocol:target.id+'-warehouse-v1',sessionPrincipal:user.principal===true,shiftKeeperV1:true,capabilities:{operationalHistoryV1:typeof historyQuery_==='function',assetDirectoryV1:true,assetAvailabilityV1:true,assetCustodyV1:true,...(target.id==='obras'?{warehouseDeliveryTimeV1:true}:{})},...(data.historyState?{historyState:data.historyState,historyBaseRevision,pinnedRows,confirmationRows}:{}),reset,cursor:revision,rows,receipts,balances,settings:productionWarehouseSettings_(target),roles:productionRoles_(user),catalogRevision,...(catalogChanged?{catalog:{criteria,personal:(central.personal||[]).filter(row=>!row.deleted&&row.active!==false).map(row=>({id:row.id,nombre:row.nombre,documento:row.documento,empresa:row.empresa})),assets,assetDirectory:warehouseAssetDirectory_(central,allAssets,data,target,report)}}:{}),syncedAt:new Date().toISOString()});
+  return json_({ok:true,protocol:target.id+'-warehouse-v1',sessionPrincipal:user.principal===true,shiftKeeperV1:true,capabilities:{operationalHistoryV1:typeof historyQuery_==='function',assetDirectoryV1:true,assetAvailabilityV1:true,assetCustodyV1:true,...(target.id==='obras'?{warehouseDeliveryTimeV1:true}:{})},...(data.historyState?{historyState:data.historyState}:{}),...(data.historyState||warehouseCleanupRevision?{historyBaseRevision,pinnedRows,confirmationRows}:{}),...(warehouseCleanupRevision?{warehouseCleanupRevision}:{}),...(closedTestAssetIds.length?{closedTestAssetIds}:{}),reset,cursor:revision,rows,receipts,balances,settings:productionWarehouseSettings_(target),roles:productionRoles_(user),catalogRevision,...(catalogChanged?{catalog:{criteria,personal:(central.personal||[]).filter(row=>!row.deleted&&row.active!==false).map(row=>({id:row.id,nombre:row.nombre,documento:row.documento,empresa:row.empresa})),assets,assetDirectory:warehouseAssetDirectory_(central,allAssets,data,target,report)}}:{}),syncedAt:new Date().toISOString()});
  }finally{lock.releaseLock()}
 }
 

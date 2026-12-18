@@ -198,7 +198,8 @@ const deviceAccess=createDeviceAccess('sk-plaza');
     const warning=document.createElement('p');
     warning.className='permission';warning.hidden=true;warning.setAttribute('role','status');
     warning.style.cssText='margin:8px 0;color:#7a350d;background:#fff2d9;white-space:pre-wrap';
-    field.append(warning);
+    const testNotice=document.createElement('small');testNotice.textContent='Prueba';testNotice.hidden=true;
+    field.append(testNotice,warning);
     let editing=false,typing=false,lastItemId='',visibleRows=[],activeIndex=-1;
     const close=()=>{menu.hidden=true;field.classList.remove('isOpen');input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');activeIndex=-1};
     const draw=()=>{
@@ -228,6 +229,7 @@ const deviceAccess=createDeviceAccess('sk-plaza');
       if(asset){input.value=assetSelectionLabel(asset);editing=false}else if(!editing)input.value='';
       const damaged=asset&&window.SKAssetHistory.damaged(asset);
       const note=damaged?window.SKAssetHistory.latestIncomeNote(asset,data):'';
+      testNotice.hidden=asset?.isTestAsset!==true;
       warning.hidden=!damaged;
       warning.textContent=damaged?'Estado del activo: '+asset.estado+'.'+(note?'\nObservación del ingreso: '+note:''):'';
       input.setCustomValidity(fixed&&!asset?'Selecciona un activo de la lista.':'');
@@ -886,6 +888,12 @@ function matchesItemSearch(text,number,query){
   }
   function scheduleRetry(){clearTimeout(retryTimer);const delays=[3000,8000,20000,45000],delay=delays[Math.min(retryAttempts,delays.length-1)];retryAttempts++;const state=retryAttempts>=4?'error':'retrying';updatePendingBadge(state);$('#syncStatus').textContent=state==='error'?'Sincronización pendiente · se reintentará automáticamente':'Reconectando automáticamente…';retryTimer=setTimeout(()=>sync(true),delay)}
   const syncStores=['assets','blendingIncomes','blendingDeliveries'];
+  function closedPlazaAssetIds(snapshot){
+    return new Set((snapshot.closedTestAssets||[]).map(asset=>asset.id).filter(Boolean));
+  }
+  function isClosedPlazaRow(closed,name,row){
+    return closed.has(name==='assets'?row.id:row.assetId);
+  }
   // Un servidor anterior reasignaría la propiedad al recibir un TRASLADO.
   function requiresAssetCustody(row){
     return Boolean(row.assetId)&&(typeof row.paraReparacion==='boolean'||row.areaActual!==undefined||
@@ -904,6 +912,9 @@ function matchesItemSearch(text,number,query){
     const aliases={personal:['people','personnel'],inventoryCriteria:['criteria','criteriosInventario'],inventoryStock:['stock','existencias'],assets:['fixedAssets','activosFijos']};
     for(const [name,alternatives] of Object.entries(aliases))if(!Array.isArray(incoming[name]))incoming[name]=alternatives.map(key=>incoming[key]).find(Array.isArray);
     for(const name of ['personal','inventoryCriteria','inventoryStock',...syncStores])if(!Array.isArray(incoming[name]))throw new Error('La respuesta central está incompleta. Los pendientes se conservaron.');
+    const closed=closedPlazaAssetIds(previous);
+    for(const id of closedPlazaAssetIds(incoming))closed.add(id);
+    incoming.closedTestAssets=Array.from(closed,id=>({id}));
     const receipts=result.syncProtocol==='plaza-receipts-v1';
     if(receipts&&syncStores.some(name=>!Array.isArray(result.acknowledgements?.[name])))throw new Error('Faltan las confirmaciones individuales. Los pendientes se conservaron.');
     if(receipts)for(const name of syncStores){
@@ -911,16 +922,17 @@ function matchesItemSearch(text,number,query){
       const remote=new Map(incoming[name].map(row=>[row.id,row]));
       for(const row of sent[name]){
         const receipt=acknowledgements.get(row.id),accepted=['accepted','already-applied'].includes(receipt?.status);
+        if(isClosedPlazaRow(closed,name,row)&&receipt?.code==='test-asset-closed'&&receipt.status==='rejected')continue;
         if(!receipt||(!accepted&&receipt.status!=='rejected')||(accepted&&(!remote.has(row.id)||remote.get(row.id).syncState==='pending'))||(!accepted&&remote.has(row.id)))throw new Error('La confirmación individual está incompleta o no coincide con los registros centrales. Los pendientes se conservaron.');
       }
     }
     // Los movimientos se concilian antes de los activos: un activo con un movimiento
     // aún pendiente debe conservar también su estado local.
     for(const name of ['blendingIncomes','blendingDeliveries','assets']){
-      const sentRows=new Map(sent[name].map(row=>[row.id,row])),remote=new Map(incoming[name].map(row=>[row.id,row]));
+      const sentRows=new Map(sent[name].map(row=>[row.id,row])),remote=new Map(incoming[name].filter(row=>!isClosedPlazaRow(closed,name,row)).map(row=>[row.id,row]));
       const acknowledgements=new Map((result.acknowledgements?.[name]||[]).map(row=>[row.id,row]));
       for(const row of previous[name]||[]){
-        if(row.syncState!=='pending')continue;
+        if(row.syncState!=='pending'||isClosedPlazaRow(closed,name,row))continue;
         const original=sentRows.get(row.id),receipt=acknowledgements.get(row.id),central=remote.get(row.id);
         const dependent=name==='assets'&&['blendingIncomes','blendingDeliveries'].some(store=>incoming[store].some(movement=>movement.assetId===row.id&&movement.syncState==='pending'));
         const unchanged=samePendingRow(row,original),confirmed=unchanged&&!dependent&&central&&central.syncState!=='pending'&&(!receipts||['accepted','already-applied'].includes(receipt?.status));
@@ -929,6 +941,8 @@ function matchesItemSearch(text,number,query){
           const pending={...row,syncState:'pending'};
           if(name==='assets'&&central){
             // La ficha pendiente pudo originarse antes de conocer el área del alta.
+            if(central.isTestAsset===true)pending.isTestAsset=true;
+            else delete pending.isTestAsset;
             const initial=window.SKAssetRules.custody(central).initial;
             if(initial)pending.areaInicial=initial;
           }
@@ -1110,6 +1124,8 @@ function matchesItemSearch(text,number,query){
     const task=(async()=>{
       if(collections){
         const patches=[];let appendOrUpdate=true;
+        const closed=closedPlazaAssetIds(data);
+        const testAssets=new Set((next.assets||[]).filter(asset=>asset.isTestAsset===true).map(asset=>asset.id));
         for(const name of collections){
           const before=data[name]||[],after=next[name]||[];
           if(after.length<before.length)appendOrUpdate=false;
@@ -1117,6 +1133,8 @@ function matchesItemSearch(text,number,query){
             if(index<before.length && value.id!==before[index].id)appendOrUpdate=false;
             if(value===before[index] || (index<before.length && JSON.stringify(value)===JSON.stringify(before[index])))return;
             if(value.syncState==='pending'){
+              if(syncStores.includes(name)&&isClosedPlazaRow(closed,name,value))throw new Error('El activo de prueba ya fue cerrado.');
+              if((name==='blendingIncomes'||name==='blendingDeliveries')&&testAssets.has(value.assetId))value.isTestAsset=true;
               const prior=before[index]?.id===value.id?before[index]:before.find(row=>row.id===value.id);
               window.SKRecordLimits?.check(value,prior);
             }
@@ -1130,7 +1148,13 @@ function matchesItemSearch(text,number,query){
     localSaveTask=task;
     try{await task}finally{if(localSaveTask===task)localSaveTask=null}
   }
-  function readLocalData(){return window.SKPlazaLocal.read()}
+  async function readLocalData(){
+    const snapshot=await window.SKPlazaLocal.read(),closed=closedPlazaAssetIds(snapshot);
+    if(closed.size)for(const name of syncStores){
+      if(Array.isArray(snapshot[name]))snapshot[name]=snapshot[name].filter(row=>!isClosedPlazaRow(closed,name,row));
+    }
+    return snapshot;
+  }
   async function openApp(showGreeting=false){
     refreshMovementTimeAccess();
     const openingToken=token;appReady=false;data=await readLocalData();if(token!==openingToken||!sessionPolicy.check())return;appReady=true;$('#login').hidden=true;$('#app').hidden=false;$('#syncBtn').hidden=false;$('#logoutBtn').hidden=false;render();sync(true);if(showGreeting)showWelcomeMessage();
@@ -1537,7 +1561,7 @@ function matchesItemSearch(text,number,query){
       const isReversal=row.movementType==='REVERSIÓN';
       const asset=row.assetId||row.assetLabel?movementAssetLabel(row):'';
       const element='<strong>'+esc((isReversal?'REVERSIÓN · ':'')+movementItem(row))+'</strong>'+
-        line(asset)+line(delivery?row.deliveryType:incomePurpose(row))+line(movementLocation(row))+
+        line(asset)+line(row.isTestAsset===true?'Prueba':'')+line(delivery?row.deliveryType:incomePurpose(row))+line(movementLocation(row))+
         line(replacement?'Trae reposición: '+replacement:'')+line(row.notes)+
         (delivery?line(loanReturnSummary(row)):'')+reversalStatus(row)+reversalRequester(row)+
         (isReversal?line('Bodeguero y registro del movimiento original'):'')+movementSyncStatus(row);
@@ -1672,7 +1696,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       .sort((a,b)=>movementDate(b)-movementDate(a));
   }
   function queryMovementCard(row){if(row.movementType==='REVERSIÓN')return `<article${reversalAppearance(row)}><div><b>REVERSIÓN · ${esc(movementItem(row))}</b><span>${esc(movementDate(row)?.toLocaleString('es-CO'))}</span>${reversalBalance(row)}${reversalStatus(row)}${reversalRequester(row)}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}</div></article>`;const person=queryPerson(row),name=row.queryType==='INGRESO'?(row.broughtByName||person?.nombre):(row.recipientName||person?.nombre),unit=findItem(row.itemId)?.unit||findItem(row.itemId)?.CI_UNIDAD_MEDIDA||'unidades';return `<article${reversalAppearance(row)}><div><b>${esc(row.queryType)} · ${esc(movementItem(row))}</b>${reversalStatus(row)}<span>${esc(movementDate(row)?.toLocaleString('es-CO'))} · Cantidad: ${esc(row.quantity??1)} ${esc(unit)}</span><span>${row.queryType==='INGRESO'?'Trae':row.exitKind==='mine'?'Quién transporta':'Recibe'}: ${esc(name||'No informado')} · Documento: ${esc(person?.documento||row.recipientDocument||row.broughtByDocument||'No informado')}</span>${!['INGRESO','DEVOLUCIÓN'].includes(row.queryType)?`<span>${row.exitKind==='mine'?'Empresa de quien transporta':'Empresa receptora'}: ${esc(String(row.recipientCompany||'').trim()||'Sin empresa registrada')}</span>`:''}${deliveryReplacementLabel(row)?`<span>Trae reposición: ${esc(deliveryReplacementLabel(row))}</span>`:''}${row.assetLabel?`<span>Activo: ${esc(movementAssetLabel(row))}</span>`:''}${row.destination?`<span>Destino: ${esc(movementLocation(row))}</span>`:''}${row.notes?`<span>Observaciones: ${esc(row.notes)}</span>`:''}${loanReturnSummary(row)?`<span>${esc(loanReturnSummary(row))}</span>`:''}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}</div></article>`}
-  function queryStock(item){if(!isFixedItem(item))return itemAvailability(item);return(data.assets||[]).filter(asset=>norm(asset.clase)===norm(itemName(item))&&!isRetired(asset)&&assetAvailableForDelivery(asset)).length}
+  function queryStock(item){if(!isFixedItem(item))return itemAvailability(item);return(data.assets||[]).filter(asset=>asset.isTestAsset!==true&&norm(asset.clase)===norm(itemName(item))&&!isRetired(asset)&&assetAvailableForDelivery(asset)).length}
   let stockGroup='',stockRootFilter='';
   const stockBalances=new Map();
   function stockEntries(items,group,query){
@@ -1820,6 +1844,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       if(key==='owner'&&external)content='<span class="assetExternalMine">'+content+'</span>';
       if(key==='label'){
         if(mode==='query')content='<button type="button" class="plazaAssetHighlight" aria-pressed="'+(highlightedQueryAsset===asset.id)+'">'+content+'</button>';
+        if(asset.isTestAsset===true)content+=' <small>Prueba</small>';
         if(extra)content+='<small>'+query.html(extra)+'</small>';
       }
       if(key==='state'){

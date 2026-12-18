@@ -1,6 +1,13 @@
 // Sincronización automática local-first. Una falla de red nunca impide registrar.
 (()=>{
   const config=()=>window.SK_SYNC_CONFIG||{};let running=false,timer=0,activePromise=null,queued=false,collaboratorRevisionApi='',retryAfter=0,discarding=false,changingRecord=false;
+  let testAssetApi='';
+  const testAssetLifecycleAvailable=()=>Boolean(testAssetApi&&testAssetApi===config().apiUrl);
+  function setTestAssetCapability(result){
+    const endpoint=result?.capabilities?.testAssetLifecycleV1===true?config().apiUrl:'';
+    if(testAssetApi===endpoint)return;
+    testAssetApi=endpoint;window.dispatchEvent(new Event('skweb-test-asset-capability'));
+  }
   const configured=()=>/^https:\/\/script\.google\.com\/macros\/s\/.+\/exec(?:\?.*)?$/.test(config().apiUrl||'');
   const ui=(state,message)=>window.SKAdminSyncUI?.setState?.(state,message);const buttonText=value=>{const button=document.querySelector('#updateAppBtn');if(button){button.setAttribute('aria-label',value);button.title=value}};
   function buttonStart(){const b=document.querySelector('#updateAppBtn');if(!b||b.dataset.busy==='true')return null;b.disabled=true;b.dataset.autoSync='true';b.classList.add('isSyncing');buttonText('Sincronizando datos');return b}
@@ -112,11 +119,16 @@
           return event;
         })}:snapshot;
         // Los servidores anteriores asignan siempre una marca a las altas del auxiliar.
+        const hasTestAsset=snapshot.assets?.some(row=>row.isTestAsset===true);
         const legacyAssistant=snapshot.assets?.some(row=>row.legacyUnmarked===true)&&!window.SKAdminAuth?.isAdmin?.();
         if(snapshot.novelties?.some(otherNoveltyAuthor))throw new Error('La sesión cambió. Vuelve a sincronizar las novedades.');
-        const r=await fetch(c.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({operationalHistoryV1:true,productionBalanceVersions:versions,action:legacyAssistant?'syncLegacyAssets':snapshot.personal?.some(row=>row.deleted)?'syncPersonDeletion':snapshot.novelties?.some(row=>row.noveltyAction?.status==='pending')?'syncNoveltyChanges':snapshot.novelties?.some(row=>row.datedNovelty)?'syncDatedNovelties':'sync',key:c.apiKey,token:window.SKAdminAuth?.token?.()||'',since:forceFull||collaboratorRevisionApi!==c.apiUrl?'':(localStorage.getItem('skWebServerUpdatedAt')||''),data}),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
+        const r=await fetch(c.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({operationalHistoryV1:true,productionBalanceVersions:versions,action:hasTestAsset?'syncTestAssetsV1':legacyAssistant?'syncLegacyAssets':snapshot.personal?.some(row=>row.deleted)?'syncPersonDeletion':snapshot.novelties?.some(row=>row.noveltyAction?.status==='pending')?'syncNoveltyChanges':snapshot.novelties?.some(row=>row.datedNovelty)?'syncDatedNovelties':'sync',key:c.apiKey,token:window.SKAdminAuth?.token?.()||'',since:forceFull||collaboratorRevisionApi!==c.apiUrl?'':(localStorage.getItem('skWebServerUpdatedAt')||''),data}),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
         if(!r.ok)throw new Error(`El servicio respondió ${r.status}`);
         let result;try{result=await r.json()}catch(error){if(controller.signal.aborted||error?.name==='AbortError')throw error;throw new Error('El servicio devolvió una respuesta incompleta. Pulsa la nube para reintentar.');}
+        if(hasTestAsset&&!result?.ok&&/solicitud no válida/i.test(result?.error)){
+          setTestAssetCapability(null);
+          throw new Error('La central aún no admite activos de prueba. El registro queda pendiente en este equipo.');
+        }
         if(legacyAssistant&&!result?.ok&&/solicitud no válida/i.test(result?.error))throw new Error('El activo antiguo sigue pendiente. Actualiza la implementación de Apps Script para sincronizar altas de auxiliares sin marca nueva.');
         if(!result?.ok)throw new Error(result?.error||'El servicio rechazó la sincronización');return result;
       })();
@@ -314,8 +326,8 @@
     }));
     if(missing)throw new Error('La base central no confirmó al colaborador '+(missing.nombre||missing.documento||'registrado')+'. Se conserva pendiente; pulsa la nube para reintentar.');
   }
-  function confirmAssetMarkRequests(snapshot,result){
-    const requested=(snapshot.assets||[]).filter(row=>row.markRequest==='existing-v1'&&row.markStatus==='pending');
+  function confirmAssetMarkRequests(snapshot,result,closedIds){
+    const requested=(snapshot.assets||[]).filter(row=>!closedIds.has(row.id)&&row.markRequest==='existing-v1'&&row.markStatus==='pending');
     if(!requested.length)return;
     const central=result.data?.assets||[];
     if(requested.some(row=>!central.some(remote=>remote?.id===row.id&&(remote.deleted||String(remote.nuevaMarca||'').trim()))))throw new Error('La base central aún no confirmó la marca solicitada. Actualiza Code.gs y su implementación, y vuelve a sincronizar. La solicitud se conserva pendiente.');
@@ -398,14 +410,16 @@
       if(!valid(result)||(result.notModified&&hasPending)){localStorage.removeItem('skWebServerUpdatedAt');result=await send(snapshot,true,versions)}
       if(!valid(result))throw new Error('El servicio no devolvió la confirmación de sincronización');
       if(result.notModified&&hasPending)throw new Error('El servicio no confirmó los cambios pendientes');
-      if(dated.length&&!waitingForServer&&dated.some(row=>!result.data?.novelties?.some(remote=>remote.id===row.id&&remote.datedNovelty&&typeof remote.historyOnly==='boolean')))
+      setTestAssetCapability(result);
+      const closedIds=new Set(result.capabilities?.testAssetLifecycleV1===true&&Array.isArray(result.data?.closedTestAssetIds)?result.data.closedTestAssetIds:[]);
+      if(dated.length&&!waitingForServer&&dated.some(row=>!closedIds.has(row.assetId)&&!result.data?.novelties?.some(remote=>remote.id===row.id&&remote.datedNovelty&&typeof remote.historyOnly==='boolean')))
         throw new Error('La base central aún no confirmó las novedades fechadas. Se conservan pendientes.');
-      if(!waitingForServer&&changed.some(row=>!result.data?.novelties?.some(remote=>remote.id===row.id&&(
+      if(!waitingForServer&&changed.some(row=>!closedIds.has(row.assetId)&&!result.data?.novelties?.some(remote=>remote.id===row.id&&(
         remote.deleted||remote.noveltyAction?.id===row.noveltyAction.id&&remote.noveltyAction.status==='applied'&&
         (row.noveltyAction.kind==='delete'?remote.deleted:remote.reversed)))))
         throw new Error('La base central aún no confirmó la reversión o eliminación. Se conserva pendiente en este dispositivo.');
       confirmPersonal(snapshot,result);
-      confirmAssetMarkRequests(snapshot,result);
+      confirmAssetMarkRequests(snapshot,result,closedIds);
       custodyApi=result.capabilities?.assetCustodyV1===true?config().apiUrl:'';
       collaboratorRevisionApi=result.capabilities?.collaboratorRevisionsV1===true?config().apiUrl:'';
       const serverUpdatedAt=result.updatedAt||result.data?.updatedAt||'';
@@ -421,7 +435,7 @@
       }
       const merged=result.data,localAssetIds=new Set((await all('assets')).map(x=>x.id).filter(Boolean)),mergedAssetIds=new Set((merged.assets||[]).map(x=>x.id));
       for(const [store,rows] of Object.entries(merged))if(Array.isArray(rows))merged[store]=rows.map(row=>row?.syncState==='pending'?{...row,syncState:'synced'}:row);
-      for(const id of localAssetIds)if(!mergedAssetIds.has(id))throw new Error('Protección local: un activo iba a perderse.');
+      for(const id of localAssetIds)if(!mergedAssetIds.has(id)&&!closedIds.has(id))throw new Error('Protección local: un activo iba a perderse.');
       if(typeof window.writeSyncedSnapshot!=='function')throw new Error('No se cargó el conciliador local');
       if(noveltyWait){
         const applied=new Map((merged.novelties||[]).filter(row=>row.noveltyAction?.status==='applied').map(row=>[row.id,row]));
@@ -473,7 +487,7 @@
   function resumeSync(){if(!document.hidden&&!activePromise)schedule(300)}
   let readyToken='';
   function accessReady(){const next=window.SKAdminAuth?.ready?.()?window.SKAdminAuth.token():'';if(next!==readyToken){readyToken=next;if(next)resumeSync()}}
-  window.skSyncApi={configured,sync,schedule,pendingRecords,discardPending,actaDeletionBlock,deleteActa,saveArchiveDate,editNovelty};
+  window.skSyncApi={configured,testAssetLifecycleAvailable,sync,schedule,pendingRecords,discardPending,actaDeletionBlock,deleteActa,saveArchiveDate,editNovelty};
   document.addEventListener?.('visibilitychange',resumeSync);
   for(const event of ['pageshow','focus'])window.addEventListener(event,resumeSync);
   window.addEventListener('skadmin-permissions',accessReady);

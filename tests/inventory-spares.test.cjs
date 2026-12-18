@@ -535,3 +535,21 @@ test('consulta saldos independientes, catálogo de cada bodega y última copia d
  const snapshot=await h.api.stockForQuery('desmin');
  assert.equal(snapshot.sampledAt,'2026-11-22T13:00:00Z');assert.equal(snapshot.items[0].quantity,7);
 });
+
+test('la consulta de existencias y el conteo de SK Web excluyen la prueba incluso cuando es la única ficha de la clase',async()=>{
+ const h=await harness();
+ vm.runInContext(fs.readFileSync('asset-history.js','utf8'),h.ctx);
+ h.ctx.navigator={onLine:false};h.ctx.localStorage={getItem:()=>''};
+ const criterion={id:'sierra',name:'Sierra',isFixedAsset:true};
+ const asset={criteriaId:criterion.id,clase:criterion.name,ubicacion:'Bodega de Superficie',estado:'Operativo/a',
+  warehouseReceipt:{warehouseId:'plaza',at:'2026-12-10T14:00:00Z'}};
+ await h.ctx.put('inventoryCriteria',criterion);
+ await h.ctx.put('assets',{...asset,id:'prueba',isTestAsset:true});
+ for(const count of [0,1]){
+  if(count)await h.ctx.put('assets',{...asset,id:'operativo'});
+  const row=(await h.api.stockForQuery('plaza')).items.find(item=>item.id===criterion.id);
+  assert.equal(row.quantity,count);
+  assert.deepEqual(Array.from(row.assets,a=>a.id),count?['operativo']:[]);
+  assert.equal(await h.api.availableFixedQuantity(criterion,'plaza'),count);
+ }
+});

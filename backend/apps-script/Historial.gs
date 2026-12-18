@@ -6,6 +6,9 @@ const HISTORY_ARCHIVE_CURSOR_ = 'SK_HISTORY_ARCHIVE_CURSOR';
 const HISTORY_ARCHIVE_PENDING_ = 'SK_HISTORY_ARCHIVE_PENDING';
 const HISTORY_SOURCE_KEYS_ = ['central','production','desmin','obras','selectivos'];
 
+function historyTestAssetArchiveReady_() {
+  return typeof historyOperationalMovements_ === 'function';
+}
 function historyHash_(bytes) {
   return Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, bytes));
 }
@@ -119,7 +122,7 @@ function historyColumns_(series, row) {
     row.reversalRequestedBy || null,row.shiftKeeperName || null,row.reversalOf || row.loanId || row.incomeId || null,
     json,historyRowDate_(series,row),historyText_(json),historyRowVersion_(row)];
 }
-function historyInsertRows_(db, source, data, summary, versions, onlyMissing) {
+function historyInsertRows_(db, source, data, summary, versions, onlyMissing, testAssetIds) {
   const select = db.prepare('SELECT datos FROM registros WHERE serie=? AND id=?');
   const insert = db.prepare('INSERT OR REPLACE INTO registros VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
   try {
@@ -128,6 +131,9 @@ function historyInsertRows_(db, source, data, summary, versions, onlyMissing) {
       const seen = new Set();
       if (versions) versions[series] = Object.create(null);
       for (const row of data[series] || []) {
+        // El overlay de consulta incluye la prueba activa; la copia permanente la omite.
+        if (testAssetIds && row?.assetId && (testAssetIds.has(row.assetId) ||
+            (series === 'warehouseMovements' && row.isTestAsset === true))) continue;
         const values = historyColumns_(series,row);
         if (seen.has(row.id)) throw new Error('Identificador repetido en el histórico de ' + series + '.');
         seen.add(row.id);
@@ -169,7 +175,7 @@ function historyLegacyFiles_(source) {
   return Array.from(result.values()).filter(entry => !entry.file.isTrashed()).sort((a,b) =>
     a.file.getLastUpdated().getTime() - b.file.getLastUpdated().getTime() || a.file.getName().localeCompare(b.file.getName()));
 }
-function historyImportLegacy_(SQL, db, source, existing) {
+function historyImportLegacy_(SQL, db, source, existing, testAssetIds) {
   let imported = 0;
   for (const entry of historyLegacyFiles_(source)) {
     const id = entry.file.getId();
@@ -190,7 +196,7 @@ function historyImportLegacy_(SQL, db, source, existing) {
           (data[values[0]] || (data[values[0]] = [])).push(JSON.parse(values[1]));
         }
       } finally {statement.free();}
-      historyInsertRows_(db,source,data,null,null,existing);
+      historyInsertRows_(db,source,data,null,null,existing,testAssetIds);
       db.run('INSERT INTO importaciones VALUES (?,?)', [id,hash]);
       imported++;
     } finally {legacy.close();}
@@ -232,6 +238,10 @@ function historyArchiveReceiptValid_(key, receipt) {
 }
 function historyArchiveSource_(source, folder) {
   const snapshot = JSON.parse(JSON.stringify(historyReadSource_(source)));
+  const centralSource = source.key === 'central' ? source : historySources_().find(entry => entry.key === 'central');
+  const central = source.key === 'central' ? snapshot : centralSource ? historyReadSource_(centralSource) : {};
+  const testAssetIds = new Set((central.assets || []).filter(row => row.isTestAsset === true).map(row => row.id)
+    .concat((central.closedTestAssets || []).map(row => row.id)));
   const before = historyArchiveVersion_(source.key);
   const SQL = historySqlEngine_(), db = historyCreateDatabase_(SQL,source,before && historyVerifiedBytes_(before));
   const summary = {sourceKey:source.key,rows:0,inserted:0,updated:0,imported:0};
@@ -239,8 +249,8 @@ function historyArchiveSource_(source, folder) {
   let version;
   try {
     db.run('BEGIN');
-    summary.imported = historyImportLegacy_(SQL,db,source,!!before);
-    historyInsertRows_(db,source,snapshot,summary,rowVersions,false);
+    summary.imported = historyImportLegacy_(SQL,db,source,!!before,testAssetIds);
+    historyInsertRows_(db,source,snapshot,summary,rowVersions,false,testAssetIds);
     db.run('COMMIT');
     historyIntegrity_(db);
     version = before && !summary.inserted && !summary.updated && !summary.imported ? before : historyStoreVersion_(source,db.export(),before,folder);

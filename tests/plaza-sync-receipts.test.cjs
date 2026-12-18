@@ -17,7 +17,7 @@ function client(){
  vm.runInContext(read('asset-history.js'),ctx);vm.runInContext(read('asset-record-rules.js'),ctx);
  ctx.window.SKPlazaLocal={write:async next=>{persisted=JSON.stringify(next)}};
  const start=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
- vm.runInContext(start+'\nrender=()=>{};movementShift=()=>({});window.audit={sync,mode:value=>{deliveryMode=value},get:()=>data,set:value=>{data=value;appReady=true;window.SKPlazaLocal.write(value)},post:fn=>{post=fn},periodicSync,refreshSharedData,refreshSyncedView,setView:view=>{currentView=view},expireAttempt:()=>{lastSyncAttempt=0},saveDeliveryBatch,prepareDelivery:rows=>{deliveryDraft=rows;validateDeliveryRecipient=()=>true;discardDeliveryForm=()=>{};renderRecentQueries=()=>{}}};})();',ctx);
+ vm.runInContext(start+'\nrender=()=>{};movementShift=()=>({});window.audit={sync,queryStock,availableAssets,mode:value=>{deliveryMode=value},get:()=>data,set:value=>{data=value;appReady=true;window.SKPlazaLocal.write(value)},post:fn=>{post=fn},periodicSync,refreshSharedData,refreshSyncedView,setView:view=>{currentView=view},expireAttempt:()=>{lastSyncAttempt=0},saveDeliveryBatch,prepareDelivery:rows=>{deliveryDraft=rows;validateDeliveryRecipient=()=>true;discardDeliveryForm=()=>{};renderRecentQueries=()=>{}}};})();',ctx);
  return {api:ctx.window.audit,storage,persisted:()=>persisted,ctx,nodes};
 }
 const row=(id,extra={})=>({id,syncEventId:'event-'+id,itemId:'gloves',quantity:2,createdAt:'2026-10-14T07:00:00.000Z',updatedAt:'2026-10-14T07:00:00.000Z',syncState:'pending',...extra});
@@ -356,4 +356,70 @@ test('Una copia antigua mantiene la salida rechazada en la cola y vuelve a mostr
  assert.match(state.blendingDeliveries[0].syncError,/Extravío/);
  assert.equal(history.isLost(state.assets[0]),true);
  assert.equal(history.isLost(history.project(state.assets[0],state).asset),true);
+});
+
+test('Cerrar una prueba concilia pendientes viejos, aun si comparten lote e ítem con un movimiento real',async()=>{
+ const tombstone={id:'closed-drill',closedBy:'admin'};
+ const b=backend({closedTestAssets:[tombstone]}),c=client();
+ const pending=snapshot([row('common',{syncEventId:'mixed',itemId:'closed-drill'}),
+   row('old-test',{syncEventId:'mixed',assetId:tombstone.id})]);
+ pending.assets=[{id:tombstone.id,syncState:'pending',serial:'TEST'}];
+ pending.blendingDeliveries=[row('stale-delivery',{assetId:tombstone.id})];
+ c.api.set(pending);
+ let calls=0;
+ c.api.post(async q=>{
+   calls++;
+   const result=b.sync(q.data);
+   assert.deepEqual(result.data.closedTestAssets,[{id:tombstone.id}]);
+   if(calls===1){
+     assert.equal(result.acknowledgements.assets[0].code,'test-asset-closed');
+     assert.equal(result.acknowledgements.blendingDeliveries[0].code,'test-asset-closed');
+     // Alta local de otra línea mientras la respuesta del servidor estaba en tránsito.
+     c.api.get().blendingDeliveries.push(row('in-flight-test',{assetId:tombstone.id}));
+   }else assert.ok(Object.values(q.data).every(rows=>rows.length===0));
+   return result;
+ });
+ assert.equal(await c.api.sync(true),true);
+ assert.deepEqual(b.cloud().blendingIncomes.map(x=>x.id),['common']);
+ assert.equal(b.cloud().inventoryStock.find(s=>s.itemId==='closed-drill').quantity,2);
+ assert.equal(b.cloud().assets.length,0);
+ assert.equal(b.cloud().blendingDeliveries.length,0);
+ assert.equal(JSON.parse(c.persisted()).assets.length,0);
+ assert.equal(c.api.get().blendingDeliveries.length,0);
+ assert.equal(await c.api.sync(true),true);
+});
+
+test('El servidor no restaura ni escribe la copia de una prueba cerrada de un cliente anterior',()=>{
+ const b=backend({closedTestAssets:[{id:'gone'}]});
+ let inspected;
+ b.ctx.historyRestoreIncoming_=(_,db,incoming)=>{inspected=clone(incoming)};
+ const result=b.sync({assets:[{id:'gone',syncState:'pending'}],blendingDeliveries:[row('exit',{assetId:'gone'})]},'');
+ assert.equal(result.ok,true);assert.deepEqual(inspected,{assets:[],blendingDeliveries:[],blendingIncomes:[]});
+ assert.equal(b.writes(),0);assert.deepEqual(b.cloud().assets,[]);
+});
+
+test('La marca de prueba de los movimientos proviene de la ficha central, también para clientes anteriores',()=>{
+ const b=backend({assets:[
+   {id:'test',clase:'Motosierra',ubicacion:'Bodega de Superficie',isTestAsset:true},
+   {id:'actual',clase:'Motosierra',ubicacion:'Bodega de Superficie'}]});
+ const delivery=(assetId,extra)=>row('exit-'+assetId,{assetId,recipientId:'recipient',quantity:1,...extra});
+ b.sync({blendingDeliveries:[delivery('test'),delivery('actual',{isTestAsset:true}),row('real-use',{recipientId:'recipient',isTestAsset:true})]});
+ const saved=b.cloud().blendingDeliveries;
+ assert.equal(saved.find(r=>r.assetId==='test').isTestAsset,true);
+ assert.equal(saved.find(r=>r.assetId==='actual').isTestAsset,undefined);
+ assert.equal(saved.find(r=>r.id==='real-use').isTestAsset,undefined);
+});
+
+test('Plaza permite trasladar el único activo de prueba de una clase con existencia operativa cero',async()=>{
+ const c=client(),criterion={id:'tool',name:'Taladro',isFixedAsset:true};
+ const trial={id:'trial',clase:'Taladro',ubicacion:'Bodega de Superficie',estado:'Operativo/a',isTestAsset:true};
+ c.api.set({...snapshot([]),personal:[{id:'recipient',nombre:'Funcionario',area:'Producción'}],assets:[trial],inventoryCriteria:[criterion]});
+ c.api.mode('warehouse');
+ assert.equal(c.api.queryStock(criterion),0);
+ assert.deepEqual(Array.from(c.api.availableAssets(criterion),asset=>asset.id),[trial.id]);
+ const form={elements:{itemId:{value:''},recipientId:{value:'recipient'},recipientCompany:{value:'SK'}},querySelector:()=>({})};
+ c.api.prepareDelivery([{itemId:criterion.id,assetId:trial.id,quantity:1,deliveryType:'ASIGNACIÓN',destinationArea:'Producción',destinationAreaMode:'manual'}]);
+ assert.equal(await c.api.saveDeliveryBatch(form),true);
+ assert.equal(c.api.get().blendingDeliveries[0].isTestAsset,true);
+ assert.equal(c.api.queryStock(criterion),0);
 });

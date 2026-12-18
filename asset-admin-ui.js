@@ -29,7 +29,10 @@ function updateArrivalDate(form,readOnly){
  }
  date.disabled=readOnly||choice.checked;
 }
-let displayedAsset=null;
+let displayedAsset=null,displayedAssetRevision='';
+function canManageTestAssets(){
+ return window.SKAdminAuth?.isOwner?.()===true&&window.skSyncApi?.testAssetLifecycleAvailable?.()===true;
+}
 function setAssetMode(editing){
  const form=document.querySelector('#assetForm'),readOnly=editing&&(!window.SKAdminAuth?.canManageAssets?.()||Boolean(window.SKAdminAuth.retiredReadOnly?.(displayedAsset)));
  if(form)for(const control of form.elements){
@@ -42,7 +45,20 @@ function setAssetMode(editing){
   if(form.elements.areaInicial)form.elements.areaInicial.disabled=readOnly||!!saved.initial;
   if(form.elements.mina)form.elements.mina.disabled=readOnly||!!saved.owner;
  }
- const remove=document.querySelector('#assetDeleteBtn');if(remove){remove.hidden=!editing||readOnly;remove.disabled=assetSaving;}
+ const testAsset=editing&&displayedAsset?.id===form?.elements.id.value&&displayedAsset?.isTestAsset===true;
+ const choice=document.querySelector('#assetTestChoice'),checkbox=document.querySelector('#assetIsTest');
+ if(choice&&checkbox){
+  choice.hidden=editing||!canManageTestAssets();
+  choice.classList.toggle('criterion-disabled-field',choice.hidden);
+  checkbox.disabled=choice.hidden;
+ }
+ const indicator=document.querySelector('#assetTestIndicator');if(indicator)indicator.hidden=!testAsset;
+ const remove=document.querySelector('#assetDeleteBtn');
+ if(remove){
+  remove.hidden=!editing||readOnly||(testAsset&&!canManageTestAssets());
+  remove.textContent=testAsset?'Eliminar prueba y liberar marca':'Eliminar activo';
+  remove.disabled=assetSaving||!!form?.dataset.assetLoading||(testAsset&&(!navigator.onLine||displayedAsset.syncState==='pending'));
+ }
  const saveButton=document.querySelector('#assetSaveBtn');
  if(saveButton){
   saveButton.textContent=readOnly?'SOLO CONSULTA':editing?'Guardar cambios':'Registrar activo';
@@ -250,7 +266,7 @@ function fillAssignedArea(value){
 }
 function resetAssetEditor(event){
  const form=event.currentTarget;
- displayedAsset=null;
+ displayedAsset=null;displayedAssetRevision='';
  window.SKAssetOwnership?.showPicker?.();
  // Una lectura iniciada antes de cancelar no debe repoblar la ficha.
  form.dataset.assetLoadToken=String(Number(form.dataset.assetLoadToken||0)+1);
@@ -300,7 +316,7 @@ async function hydrateEdit(){
  if(f.elements.id.value!==id||loadToken!==f.dataset.assetLoadToken||revision!==(f.dataset.historyEditRevision||''))return;
  const stored=assets.find(x=>x.id===id&&!x.deleted);if(!stored)return;
  const projection=(window.SKAssetHistoryUI.project||window.SKAssetHistory.project)(stored,data),a=projection.asset;
- displayedAsset=a;
+ displayedAsset=a;displayedAssetRevision=stored.updatedAt||'';
  f.dataset.autoMarkPolicy=a.markingPolicy||'';
  const arrivalUnrecorded=f.querySelector?.('#assetArrivalUnrecorded');
  if(arrivalUnrecorded)arrivalUnrecorded.checked=!txt(a.fechaIngreso);
@@ -343,6 +359,10 @@ async function saveAsset(e){
  assetSaving=true;let createdAsset=null,renumbered=null;const f=e.currentTarget,button=document.querySelector('#assetSaveBtn');if(button)button.disabled=true;
  try{
   const x=fd(f),rows=await all('assets'),editing=!!x.id,type=norm(x.clase),criterion=criteriaByClass.get(type),legacy=legacyMarkChoice(f,type),automatic=!editing&&!legacy&&window.SKAssetMarking?.eligible(x.clase);
+  if(!editing&&f.querySelector?.('#assetIsTest')?.checked){
+   if(!canManageTestAssets())return alert('Sincroniza con la cuenta del administrador maestro para registrar el activo de prueba.');
+   x.isTestAsset=true;
+  }
   if(!editing&&legacy)x.legacyUnmarked=true;
   if(!validClass(x.clase)||!criterion){
    f.elements.clase?.focus();
@@ -455,7 +475,23 @@ async function deleteAsset(){
  const form=document.querySelector('#assetForm'),id=form?.elements.id.value;if(!id)return;
  assetSaving=true;setAssetMode(true);let saved=false;
  try{
-  const asset=(await all('assets')).find(row=>row.id===id&&!row.deleted);if(!asset)return;
+  const viewed=displayedAsset;
+  if(viewed?.id===id&&viewed.isTestAsset===true){
+   if(!canManageTestAssets()||!navigator.onLine||viewed.syncState==='pending')return;
+   if(form.dataset.historyEditRevision)return alert('Guarda o descarta los cambios de la ficha antes de cerrar la prueba.');
+   const expectedMark=txt(viewed.nuevaMarca),expectedUpdatedAt=displayedAssetRevision;
+   const question='¿Eliminar el activo de prueba '+cleanLabel(viewed)+(expectedMark?' y liberar la marca '+expectedMark:'')+'?';
+   if(!confirm(question)||!canManageTestAssets()||form.elements.id.value!==id)return;
+   const result=await window.SKAdminAuth.request('adminCloseTestAssetV1',{assetId:id,expectedMark,expectedUpdatedAt});
+   if(result?.ok!==true||result.assetId!==id||typeof result.markReleased!=='string'||(result.markReleased&&result.markReleased!==expectedMark))
+    throw new Error('La base central no confirmó el cierre de la prueba. Sincroniza y comprueba la ficha.');
+   if(form.elements.id.value===id)form.reset();
+   const synced=await window.skSyncApi.sync({silent:true,forceFull:true});
+   alert('Activo de prueba eliminado.'+(result.markReleased?' Marca '+result.markReleased+' liberada.':'')+(synced?'':' Pulsa la nube para actualizar la copia local.'));
+   return;
+  }
+  const asset=(await all('assets')).find(row=>row.id===id&&!row.deleted);
+  if(!asset||asset.isTestAsset===true)return;
   window.SKAdminAuth.requireAssetOperation?.(asset);
   if(!await confirmAssetDeletion(asset))return;
   if(!window.SKAdminAuth?.canManageAssets?.())return;
@@ -469,7 +505,9 @@ async function deleteAsset(){
  finally{assetSaving=false;setAssetMode(!!form.elements.id.value);}
 }
 function openFromPlaza(){const p=new URLSearchParams(location.search);if(p.get('registerAssetFrom')!=='plaza-delivery')return;let ctx={};try{ctx=JSON.parse(sessionStorage.getItem('skAssetRegistrationContext')||'{}')}catch{}const cls=p.get('class')||ctx.className||'';setTimeout(()=>openNewAsset(false,cls),250)}
-window.addEventListener('skadmin-permissions',()=>setAssetMode(!!document.querySelector('#assetForm')?.elements.id.value));
+for(const event of ['skadmin-permissions','skweb-test-asset-capability','online','offline']){
+ window.addEventListener(event,()=>setAssetMode(!!document.querySelector('#assetForm')?.elements.id.value));
+}
 window.addEventListener('load',()=>{const arrival=document.querySelector('#assetArrivalUnrecorded');arrival?.addEventListener('change',()=>updateArrivalDate(arrival.form,false));document.querySelector('#assetClassOptions')?.replaceChildren();if(!document.querySelector('#criterionAssetFieldStyle')){const style=document.createElement('style');style.id='criterionAssetFieldStyle';style.textContent='.assetDetailedForm label.criterion-disabled-field{display:none!important}.assetDetailedForm .assetPreviousMarkCheck{display:flex;flex-direction:row;align-items:center;gap:8px}';document.head.append(style)}document.querySelector('#assetDeleteBtn')?.addEventListener('click',deleteAsset);installClassNumberHelp();document.querySelector('#assetSerialInfo')?.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const hint=document.querySelector('#assetIdentityHint');if(hint){hint.hidden=!hint.hidden;event.currentTarget.setAttribute('aria-expanded',String(!hint.hidden))}});installAssetList();initClassPicker();const quick=document.querySelector('#quickYT'),form=document.querySelector('#assetForm');form?.elements.assetLegacyUnmarked?.addEventListener('change',updateAssetFields);updateAssetFields();setTimeout(refreshClassOptions,350);bindEditorNavigation(form);quick?.addEventListener('click',()=>setTimeout(()=>openNewAsset(true),0));['clase','hasPreviousMark','mina','estado','descripcionNovedad','observaciones'].forEach(n=>{form?.elements?.[n]?.addEventListener('input',updateAssetFields);form?.elements?.[n]?.addEventListener('change',updateAssetFields)});form?.elements?.nuevaMarca?.addEventListener('input',()=>{if(form.elements.nuevaMarca.dataset.autoSuggested==='1')delete form.elements.nuevaMarca.dataset.autoSuggested});form?.addEventListener('focusin',event=>{if(event.target===form.elements.fabricante)recentBrands(form).catch(console.error)});form?.addEventListener('submit',saveAsset,true);form?.addEventListener('reset',resetAssetEditor);window.addEventListener('skweb-db-ready',()=>{refreshClassOptions()});window.addEventListener('skweb-synced',()=>{refreshClassOptions();if(!form?.dataset.historyEditRevision)hydrateEdit().catch(console.error)});form?.addEventListener('input',()=>{form.dataset.historyEditRevision=String(Number(form.dataset.historyEditRevision||0)+1)});form?.addEventListener('change',event=>{if(event.target===form.elements.clase&&!event.isTrusted)return;form.dataset.historyEditRevision=String(Number(form.dataset.historyEditRevision||0)+1)});window.addEventListener('skweb-inventory-refresh',refreshClassOptions);window.addEventListener('skweb-options-applied',()=>fillAssignedArea());setTimeout(async()=>{installAssetList();if(typeof db!=='undefined'&&db&&typeof all==='function')renderAssetList(await all('assets'))},1200);openFromPlaza()});})();
 
 
