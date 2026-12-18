@@ -64,19 +64,28 @@ main form,main .tableWrap{color:#172033}
 #record #partOptions :is(.spareUse,.inventoryAliasMatch){font-size:.8rem;line-height:1.2;overflow-wrap:anywhere}
 #record #partOptions .partAvailable{grid-column:2;grid-row:1;white-space:nowrap;font-size:.8rem}
 #record #partOptions .inventoryReferenceLink{min-height:34px}
-#draft{display:grid;gap:8px;list-style:none;padding:0;margin:0}
-#draft li{display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:8px;align-items:center;border:1px solid #cbd3da;border-radius:8px;padding:10px;margin:0}
-#draft .removePart{grid-column:2;grid-row:1;height:34px;min-height:0;padding:0}
-
 #responsibleOptions button{font-size:1rem;line-height:1.2;height:44px;white-space:nowrap;text-transform:uppercase}
-.quantityStepper{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) 34px;gap:6px}
-.quantityField{display:grid;align-content:space-between;gap:6px}
-.quantityButtons{display:grid;grid-template-rows:repeat(2,34px);align-content:space-between;gap:4px}
-.quantityStepper button{height:34px;min-height:0;padding:0;font-size:1rem}
+#draft{--control:32px;display:grid;gap:4px;list-style:none;padding:0;margin:0}
+#draft li{
+ display:grid;grid-template-columns:var(--control) minmax(0,1fr) auto;align-items:center;
+ gap:8px;border:1px solid #cbd3da;border-radius:8px;padding:4px 6px;margin:0
+}
+#draft button{height:var(--control);min-height:0;padding:0;font-size:1rem}
+#draft .removePart{grid-area:1/1;font-size:1.2rem}
+#draft .spareName{overflow-wrap:anywhere;line-height:1.2}
+#draft small{display:flex;align-items:center;min-height:var(--control);margin-top:3px;color:#43576b}
+.quantityStepper{display:grid;grid-template-columns:clamp(6rem,10vw,8rem) var(--control);gap:6px;align-items:center}
+.quantityField,.quantityButtons{display:grid;gap:3px;text-align:center;line-height:1.2}
 .quantityStepper button:disabled{opacity:.5;cursor:default}
-.quantityStepper input{width:100%;min-width:0;text-align:center;appearance:textfield}
+.quantityStepper input{width:100%;min-width:0;height:var(--control);min-height:0;padding:2px;text-align:center;appearance:textfield}
 .quantityStepper input::-webkit-inner-spin-button{-webkit-appearance:none}
-#draft small{display:block;color:#43576b}
+@media(pointer:coarse){#draft{--control:38px}}
+@media(max-width:520px){
+ #draft li{gap:4px;padding-inline:4px}
+ #draft .spareName{font-size:.9rem}
+ .quantityStepper{grid-template-columns:4.75rem var(--control);gap:4px}
+ .quantityField label{font-size:.75rem}
+}
 #logout,#updateProduction{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;padding:0;background:#eef4f8;color:#102f45}
 #updateProduction svg{width:32px;height:32px}
 .productionIdentity{min-width:0;margin:0 0 5px;text-align:center}
@@ -115,10 +124,25 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 #record .equipmentTypes legend{margin-bottom:2px}
 #record .equipmentTypes label{height:36px;min-height:36px}
 #record :is(#machineSearch,#inventoryOrigin,#partSearch,#personSearch){min-height:38px;padding-block:5px;font-size:1rem}
-.recordDateShift{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px}
-@media(max-width:310px){.recordDateShift{grid-template-columns:minmax(0,1fr)}}
-
-.recordDateShift > .shiftOptions{min-width:0}
+.recordDateShift,.recordEquipment{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;gap:6px}
+.recordEquipment{align-items:end}
+.recordEquipment .equipmentTypes{gap:4px}
+#record .recordEquipment .equipmentTypes label{height:38px}
+.recordEquipment .equipmentTypes,.recordDateShift > .shiftOptions{min-width:0}
+@media(max-width:520px){
+ #record{padding-inline:6px}
+ .recordEquipment{grid-template-columns:minmax(9.5rem,1fr) minmax(0,1fr);font-size:.85rem}
+ .recordEquipment .equipmentTypes{grid-template-columns:1fr minmax(max-content,1.8fr)}
+ .recordEquipment .equipmentTypes label{padding-inline:4px}
+ .recordEquipment .equipmentTypes input{margin:0 2px}
+ .recordEquipment>label{font-size:.8rem;letter-spacing:normal;text-wrap:balance}
+ .recordDateShift .shiftOptions{grid-template-columns:3fr 4fr 5fr}
+}
+@media(max-width:365px){
+ .recordDateShift .shiftOptions label{font-size:.63rem;letter-spacing:normal}
+}
+@media(max-width:350px){#draft{--control:34px}}
+@media(max-width:319px){.recordDateShift,.recordEquipment{grid-template-columns:minmax(0,1fr)}}
 .recordDateShift input[name="fechaISO"]{width:100%;min-width:0;max-width:100%;height:36px;min-height:36px;box-sizing:border-box}
 .recordDateShift input[name="fechaISO"]{-webkit-appearance:none;appearance:none;display:block}
 #record .skCalendarControls{min-height:36px}
@@ -224,7 +248,7 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 <link rel="stylesheet" href="../asset-directory.css?v=20261217-234723">
 </head>
 <body>
-<header id="productionHeader" class="productionAppHeader" hidden><div class="productionBrand"><img class="productionHeaderLogo" src="./produccion-perforadora-192.png" width="44" height="44" alt="Producción"><div class="appVersionStamp">Versión <time datetime="2026-12-18T14:10:21-05:00">18/12/2026 · 14:10</time></div></div>
+<header id="productionHeader" class="productionAppHeader" hidden><div class="productionBrand"><img class="productionHeaderLogo" src="./produccion-perforadora-192.png" width="44" height="44" alt="Producción"><div class="appVersionStamp">Versión <time datetime="2026-12-18T14:25:27-05:00">18/12/2026 · 14:25</time></div></div>
 <div id="productionHomePath" role="navigation" aria-label="Ubicación en Producción">
  <button id="productionHome" type="button" disabled>INICIO</button>
 </div>
@@ -332,11 +356,14 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 <label><input type="radio" name="turno" value="S"> Serena</label>
 </fieldset>
 </div>
-<fieldset class="productionField equipmentTypes">
+<div class="productionField recordEquipment">
+<fieldset class="equipmentTypes">
 <legend>Tipo de equipo</legend>
 <label><input type="radio" name="tipoEquipo" value="YT" checked> YT</label>
 <label><input type="radio" name="tipoEquipo" value="Columna"> Columna</label>
 </fieldset>
+<label>Inventario de origen<input id="inventoryOrigin" readonly></label>
+</div>
 <div id="machinePicker" class="productionField">
 <input type="hidden" name="assetId">
 <label>EQUIPO
@@ -345,7 +372,6 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 <div id="machineOptions" class="machineOptions" hidden></div>
 <p id="machineSearchEmpty" role="status" hidden>Sin equipos que coincidan con la búsqueda.</p>
 </div>
-<label>Inventario de origen<input id="inventoryOrigin" readonly></label>
 <ul id="draft" class="productionField" hidden></ul>
 <div id="partPicker" class="productionField">
 <label>Seleccionar repuesto<input id="partSearch" type="search" placeholder="Ítem o nombre del repuesto" autocomplete="off" aria-controls="partOptions"></label>
