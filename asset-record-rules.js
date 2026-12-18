@@ -13,6 +13,14 @@
     const value = classNumberValue(asset);
     return value ? '# ' + value : '';
   }
+  // La selección identifica el equipo por su marcación física; el consecutivo se muestra en la tabla.
+  function selectedAssetLabel(asset, values) {
+    const number = displayValue(asset.numeroMarcaActual) || displayValue(values.markNumber);
+    const mark = displayValue(values.mark);
+    const marking = (mark || number) && 'Marca: ' + (mark || number) + (mark && number && mark !== number ? ' (' + number + ')' : '');
+    return [values.label, values.model, marking, values.serial && 'Serial: ' + values.serial,
+      displayValue(values.manufacturer), displayValue(values.mine)].filter(Boolean).join(' · ');
+  }
   function columnIdentity(asset) {
     const markNumber = firstValue(asset.numeroMarcaActual, asset.marcaAnterior);
     const number = markNumber || firstValue(asset.numeroClase, asset.numeroYT, asset.orden);
@@ -241,5 +249,5 @@
     if (isColumn(asset)) return columnLabel(asset);
     return [asset.clase, asset.marcaActual || asset.marcaInterna, searchSerial(asset.serial), classNumberLabel(asset)].filter(Boolean).join(' · ');
   }
-  window.SKAssetRules = {assetCount,observations,inspectionLocation,custody,custodyAreas,custodyAreaName,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
+  window.SKAssetRules = {assetCount,observations,inspectionLocation,custody,custodyAreas,custodyAreaName,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, selectedAssetLabel, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
 })();

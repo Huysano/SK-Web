@@ -1,3 +1,12 @@
+/* El directorio usa el ancho de la pantalla mientras la tabla desplaza sus columnas. */
+body > main:has(#app:not([hidden]) #assetQuery.active, #workspace:not([hidden]) #warehousePanel:not([hidden]) #warehouseTable.warehouseAssetDirectory) {
+  max-width:none;
+}
+#app #assetQuery.active,
+#app:has(#assetQuery.active) #plazaNavigation {
+  max-width:none;
+}
+
 /* En las consultas y los selectores solo se marca el nombre de la mina externa. */
 span.assetExternalMine {
   display:inline-block;

@@ -95,12 +95,14 @@
  function open(entry){
   if(entry.input.disabled||entry.input.readOnly)return;
   const {picker,input,editor}=entry;
+  // Un diálogo modal vuelve inertes los controles que quedan fuera de él.
+  const host=picker.closest('dialog[open]')||document.body;
   if(typeof HTMLElement.prototype.showPopover!=='function'){
    const native=document.createElement('input');
-   native.type='date';native.min=isoDate(input.min);native.max=isoDate(input.max);native.value=isoDate(input.value);
+   native.dataset.skCalendarControl='true';native.type='date';native.min=isoDate(input.min);native.max=isoDate(input.max);native.value=isoDate(input.value);
    native.style.cssText='position:fixed;opacity:0;pointer-events:none';
    const rect=picker.getBoundingClientRect();native.style.left=rect.left+'px';native.style.top=rect.top+'px';
-   document.body.append(native);
+   host.append(native);
    native.addEventListener('change',()=>{selectDate(native.value);native.remove()},{once:true});
    try{native.showPicker()}catch{editor.focus();native.remove()}
    setTimeout(()=>native.remove(),60000);
@@ -172,7 +174,7 @@
    }
    if(focus)(selected||title).focus({preventScroll:true});
   }
-  document.body.append(panel);
+  host.append(panel);
   render(false,false);
   panel.showPopover();
   const rect=picker.getBoundingClientRect(),size=panel.getBoundingClientRect();

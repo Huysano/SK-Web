@@ -252,14 +252,7 @@ function selectionState(asset){
  return isRetiredState(asset.estado)?' · Dado de baja':'';
 }
 function selectedAssetLabel(asset){
- // Usar los identificadores físicos de la tabla, sin sustituir una marca faltante por el consecutivo de clase.
- const values=window.SKAssetOwnership.pickerValues(asset);
- const text=value=>/^no aplica$/i.test(String(value??'').trim())?'':String(value??'').trim();
- const number=text(asset.numeroMarcaActual)||text(values.markNumber);
- const mark=text(values.mark);
- const marking=(mark||number)&&'Marca: '+(mark||number)+(mark&&number&&mark!==number?' ('+number+')':'');
- return [values.label,values.model,marking,values.serial&&'Serial: '+values.serial,
-  text(values.manufacturer),text(values.mine)].filter(Boolean).join(' · ');
+ return window.SKAssetRules.selectedAssetLabel(asset,window.SKAssetOwnership.pickerValues(asset));
 }
 function installAssetPicker(){
  const form=document.querySelector('#noveltyForm'),select=document.querySelector('#novAsset');if(!form||!select||document.querySelector('#novAssetSearch'))return;

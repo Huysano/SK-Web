@@ -71,7 +71,7 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  }
  search('50')[0].onclick();
  assert.equal(count.hidden,true);
- assert.equal(input.value,'YT29 · 00001234 · II · # 2');
+ assert.equal(input.value,'YT · 29 · Marca: II (50) · Serial: 00001234 · SK 3.7');
  assert.equal(c.selectedMachine().id,'working');
  working.estado='Dado/a de baja';
  assert.equal(c.selectedMachine(),undefined);
@@ -90,4 +90,12 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  assert.deepEqual(cells(search('ortiz')[0]).slice(-4),['','Socavón, Nivel 9, Plomo','Laura Ortiz','']);
  column.onclick();
  assert.equal(c.selectedMachine().id,'col');
+ assert.equal(input.value,'Columna · 29 · Marca: XX (78) · Sandra K');
+ const legacy=state.assets.at(-1);
+ Object.assign(legacy,{mina:'Providencia',marcaActual:'',numeroMarcaActual:'',marcaAnterior:'006',serial:'C-900'});
+ search('C-900')[0].onclick();
+ assert.equal(input.value,'Columna · 29 · Marca: 006 · Serial: C-900 · Providencia');
+ delete legacy.marcaAnterior;
+ search('C-900')[0].onclick();
+ assert.equal(input.value,'Columna · 29 · Serial: C-900 · Providencia');
 });

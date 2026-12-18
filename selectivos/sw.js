@@ -1,5 +1,5 @@
-const CACHE='sk-selectivos-shell-20261217-065314';
-const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=20261216-105438','../produccion/history-query.js?v=20261213-170506',
+const CACHE='sk-selectivos-shell-20261217-234723';
+const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=20261217-234723','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
  "../desmin/logo-desmin.webp?v=20261212-114858",
@@ -20,12 +20,12 @@ const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=2026
  "../record-text-limits.js?v=obras-20261211",
  "../movement-time.js?v=obras-20261211",
  "../inventory-reference.js?v=obras-20261211",
- "../asset-record-rules.js?v=20261217-065314",
+ "../asset-record-rules.js?v=20261217-234723",
  "../asset-field-compat.js?v=obras-20261211",
  "../asset-search.js?v=20261216-033740",
  "../spare-groups.js?v=obras-20261211",
  "../plaza/spare-picker.js?v=obras-20261211",
- "../date-calendar.js?v=obras-20261211",
+ "../date-calendar.js?v=20261217-234723",
  "../consumption-query-v2.js?v=obras-20261211",
  "../desmin/app.js?v=20261217-065314",
  "../produccion/warehouse-store.js?v=20261217-065314",

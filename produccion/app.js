@@ -116,9 +116,8 @@ async function api(action,data={}){
  }finally{clearTimeout(timeout)}
 }
 const labelAsset=row=>{
- const identity=window.SKAssetFields.canonical(row);
- const number=window.SKAssetRules.classNumberValue?.(row)??(identity.numeroClase||row.orden);
- return [row.clase,row.modelo,identity.marcaActual,identity.numeroMarcaActual,window.SKAssetRules.searchSerial(row.serial),number&&'# '+number].filter(Boolean).join(' · ');
+ const values=machineCells(row);
+ return window.SKAssetRules.selectedAssetLabel(row,{...values,label:values.clase});
 };
 const personLabel=row=>[row.nombre,row.documento].filter(Boolean).join(' · ');
 function partOptions(){
@@ -558,17 +557,12 @@ function machineCells(row){
   manufacturer:pickerValue(row.fabricante||row.marcaComercial),
   mark:pickerValue(identity.marcaActual)||pickerValue(row.marcaInterna)||pickerValue(row.nuevaMarca),
   markNumber:pickerValue(identity.numeroMarcaActual||row.marcaNumero),
-  serial:column?'':pickerValue(rules.searchSerial(row.serial)),
+  serial:column&&!rules.isExternalAsset(row)?'':pickerValue(rules.searchSerial(row.serial)),
   mine:pickerValue(custody.owner),initial:pickerValue(custody.initial),location:custody.location,
   state:consumptionRetirement(row)||pickerValue(row.estado),
   responsible:pickerValue(row.nombreResponsable)||(pickerValue(row.documentoResponsable)?'Doc. '+pickerValue(row.documentoResponsable):''),
   observations:rules.observations(row)
  };
-}
-function machinePickerLabel(row){
- if(!/^yt/i.test(row.clase))return labelAsset(row);
- const {clase,model,serial,mark}=machineCells(row),number=window.SKAssetRules.classNumberValue(row);
- return [clase+model,serial,mark,number&&'# '+number].filter(Boolean).join(' · ');
 }
 function machinesForType(){
  return (state.assets||[]).filter(row=>!row.deleted&&norm(row.clase).startsWith(norm(fields.tipoEquipo.value)));
@@ -616,7 +610,7 @@ function filterMachines(){
    if(!availableForConsumption(asset,session?.user)){
     fields.assetId.value='';selectedMachineLabel='';return;
    }
-   fields.assetId.value=asset.id;selectedMachineLabel=machinePickerLabel(asset);
+   fields.assetId.value=asset.id;selectedMachineLabel=labelAsset(asset);
    machineSearch.blur();closeMachine();
   };
   return button;
@@ -640,7 +634,7 @@ machineSearch.oninput=filterMachines;
 function paint(){
  const selected=selectedMachine();
  fields.assetId.value=selected?.id??'';
- selectedMachineLabel=selected?machinePickerLabel(selected):'';
+ selectedMachineLabel=selected?labelAsset(selected):'';
  if(machineOptions.hidden)machineSearch.value=selectedMachineLabel;
  filterMachines();
  paintParts();paintPeople();paintDraft();

@@ -6,7 +6,7 @@ function app(){
  const nodes={'#assetSearch':{value:''},'#assetAdminList':{querySelectorAll:()=>[]}};
  const ctx=vm.createContext({window:{addEventListener(){}},document:{querySelector:key=>nodes[key]}});
  for(const file of ['asset-sort.js','asset-search.js','asset-record-rules.js','asset-field-compat.js','asset-list-order.js'])vm.runInContext(read(file),ctx);
- return {query:ctx.window.SKAssetSearch.query,indexText:ctx.window.SKAssetSearch.indexText,ownership:ctx.window.SKAssetOwnership,nodes};
+ return {query:ctx.window.SKAssetSearch.query,indexText:ctx.window.SKAssetSearch.indexText,ownership:ctx.window.SKAssetOwnership,rules:ctx.window.SKAssetRules,nodes};
 }
 test('resalta cada fragmento literal y conserva tildes, puntuación y texto seguro',()=>{
  const {query}=app(),q=query('  guIa  a.2 ');
@@ -228,9 +228,9 @@ test('Consultas, Activos fijos y Novedades presentan y buscan la misma ubicació
 });
 
 test('Activo seleccionado en Novedades identifica la marca física y el serial sin el consecutivo de clase',()=>{
- const {ownership}=app();
+ const {ownership,rules}=app();
  const src=read('novelty-form.js');
- const label=vm.runInNewContext(src.slice(src.indexOf('function selectedAssetLabel('),src.indexOf('function installAssetPicker('))+'selectedAssetLabel',{window:{SKAssetOwnership:ownership}});
+ const label=vm.runInNewContext(src.slice(src.indexOf('function selectedAssetLabel('),src.indexOf('function installAssetPicker('))+'selectedAssetLabel',{window:{SKAssetOwnership:ownership,SKAssetRules:rules}});
  const yt=Object.freeze({clase:'YT',modelo:'29',numeroClase:'60',marcaActual:'LVIII',numeroMarcaActual:'58',serial:'25105340',mina:'Sandra K'});
  assert.equal(label(yt),'YT · 29 · Marca: LVIII (58) · Serial: 25105340 · Sandra K');
  assert.equal(label({...yt,numeroMarcaActual:'',marcaAnterior:'058',serial:'000719'}),'YT · 29 · Marca: LVIII (058) · Serial: 000719 · Sandra K');

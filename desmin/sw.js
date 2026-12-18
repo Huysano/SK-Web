@@ -1,5 +1,5 @@
-const CACHE='sk-desmin-shell-20261217-065314';
-const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=20261216-105438','../produccion/history-query.js?v=20261213-170506',
+const CACHE='sk-desmin-shell-20261217-234723';
+const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=20261217-234723','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
  "./",
@@ -19,12 +19,12 @@ const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=2026
  "../record-text-limits.js?v=desmin-20261211-094057",
  "../movement-time.js?v=desmin-20261211-094057",
  "../inventory-reference.js?v=desmin-20261211-094057",
- "../asset-record-rules.js?v=20261217-065314",
+ "../asset-record-rules.js?v=20261217-234723",
  "../asset-field-compat.js?v=desmin-20261211-094057",
  "../asset-search.js?v=20261216-033740",
  "../spare-groups.js?v=desmin-20261211-094057",
  "../plaza/spare-picker.js?v=desmin-20261211-094057",
- "../date-calendar.js?v=desmin-20261211-094057",
+ "../date-calendar.js?v=20261217-234723",
  "../consumption-query-v2.js?v=desmin-20261211-094057",
  "app.js?v=20261217-065314",
  "../produccion/warehouse-store.js?v=20261217-065314",

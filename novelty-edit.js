@@ -5,9 +5,14 @@
  const clean=value=>String(value||'').trim();
  const personLabel=person=>[person.nombre,person.documento].filter(Boolean).join(' · ');
  const description=value=>clean(value).replace(/\s*\([^()]*\)\s*$/,'').trim();
+ let opening=false;
  async function open(id,selected){
   if(!window.SKAdminAuth?.isAdmin?.())throw new Error('Solo un administrador puede editar novedades.');
-  if(document.getElementById('noveltyEditDialog'))return;
+  if(opening||document.getElementById('noveltyEditDialog'))return;
+  opening=true;
+  try{await openEditor(id,selected)}finally{opening=false}
+ }
+ async function openEditor(id,selected){
   const local=await read('novelties',id);
   if(selected&&local?.syncState==='pending')throw new Error('Esta novedad tiene cambios pendientes. Sincroniza antes de editarla.');
   const original=selected||local;
@@ -16,7 +21,6 @@
   const [asset,people,currentDocuments]=await Promise.all([assetForOperation(original.assetId),all('personal'),window.SKActasAdmin.rows('ACTA')]);
   const documents=[...new Map([...(window.SKHistoryClient?.documentIndex?.()||[]).filter(row=>!row.deleted&&row.tipo!=='OFICIO'),...currentDocuments].map(row=>[row.id,row])).values()];
   if(!asset||asset.deleted)throw new Error('Este activo ya no está disponible.');
-  if(document.getElementById('noveltyEditDialog'))return;
   const dialog=document.createElement('dialog');dialog.id='noveltyEditDialog';dialog.setAttribute('aria-labelledby','noveltyEditTitle');
   dialog.innerHTML='<h2 id="noveltyEditTitle">Editar novedad</h2><p class="editAsset"></p><form><div class="editFields"></div><p class="editFeedback" role="status" hidden></p><div class="editActions"><button type="button" class="secondary">Cancelar</button><button type="submit">Guardar cambios</button></div></form>';
   dialog.querySelector('.editAsset').textContent=assetLabel(asset);
@@ -108,7 +112,7 @@
   cancel.onclick=()=>dialog.close();dialog.addEventListener('cancel',event=>{if(saving)event.preventDefault()});
   dialog.addEventListener('close',()=>dialog.remove(),{once:true});
   form.onsubmit=async event=>{
-   event.preventDefault();if(saving)return;
+   event.preventDefault();if(saving||!dialog.open)return;
    const values=Object.fromEntries(new FormData(form));
    if(values.ubicacion)values.ubicacion=values.ubicacion===catalogLabel('asset.location',original.ubicacion)
     ?original.ubicacion:(window.SKFormOptions?.catalogValue?.('asset.location',values.ubicacion)??values.ubicacion);
@@ -129,12 +133,14 @@
    try{
     await assetForOperation(asset.id);
     await window.skSyncApi.editNovelty({id,assetId:asset.id,baseRevision:original.updatedAt||original.createdAt||'',operationId,values});
-   }catch(error){feedback.textContent=error.message;return;}
-   finally{saving=false;form.inert=false;cancel.disabled=save.disabled=false;}
+   }catch(error){
+    saving=false;form.inert=false;cancel.disabled=save.disabled=false;
+    feedback.textContent=error.message;return;
+   }
    dialog.close();
    const status=document.querySelector('#noveltySaveStatus');
    if(status){delete status.dataset.noveltyId;status.hidden=false;status.textContent='✓ Cambios guardados en la novedad.';}
-   try{await refresh();await window.SKAssetHistoryUI.showSaved(id)}catch(error){console.error(error)}
+   try{await refresh({savedNoveltyId:id})}catch(error){console.error(error)}
   };
   document.body.append(dialog);dialog.showModal();
  }
