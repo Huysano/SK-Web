@@ -99,3 +99,13 @@ test('home with two modules shows confirmation only after both have synchronized
  assert.equal(c.byId('headerSyncNote').textContent,'Todos los registros confirmados.');
  assert.equal(c.byId('pendingBadge').textContent,'✓');
 });
+
+test('warehouse home keeps the short local date below its sync button',()=>{
+ const c=headerContext(),at='2026-11-11T12:00:00Z';
+ c.window.SKProductionWarehouse={permits:(_,scope)=>scope==='warehouse',
+  syncSummary:()=>({name:'Bodega',at,confirmed:at,total:1,rejected:0})};
+ c.paintProductionSyncHeader();
+ const date=new Date(at).toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',hour:'numeric',minute:'2-digit'});
+ assert.equal(c.byId('headerLastSync').textContent,'Sinc. '+date);
+ assert.equal(c.byId('pendingBadge').textContent,'1');
+});

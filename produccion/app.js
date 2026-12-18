@@ -737,8 +737,13 @@ function paintProductionSyncHeader(){
  badge.setAttribute('aria-label',badge.title);
  const times=sources.map(source=>Date.parse(source.at)).filter(Number.isFinite);
  const date=new Date(Math.max(...times));
- byId('headerLastSync').textContent=Number.isNaN(date.getTime())?'SIN SINCRONIZAR':
-  (count?'Datos: ':'Sinc. ')+date.toLocaleDateString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'})+' '+date.toLocaleTimeString('es-CO',{timeZone:'America/Bogota',hour:'numeric',minute:'2-digit'});
+ const lastSync=byId('headerLastSync'),timeZone='America/Bogota';
+ if(!times.length)lastSync.textContent='SIN SINCRONIZAR';
+ else if(sources.length===1&&sources[0].name==='Bodega'){
+  lastSync.textContent='Sinc. '+date.toLocaleString('es-CO',{timeZone,day:'2-digit',month:'2-digit',hour:'numeric',minute:'2-digit'});
+ }else{
+  lastSync.textContent=(count?'Datos: ':'Sinc. ')+date.toLocaleDateString('es-CO',{timeZone,day:'2-digit',month:'2-digit',year:'numeric'})+' '+date.toLocaleTimeString('es-CO',{timeZone,hour:'numeric',minute:'2-digit'});
+ }
  byId('refreshOfflineData').disabled=busy;
 }
 function paintSync(){

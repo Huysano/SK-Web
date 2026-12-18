@@ -80,7 +80,6 @@ main form,main .tableWrap{color:#172033}
 #logout,#updateProduction{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;padding:0;background:#eef4f8;color:#102f45}
 #updateProduction svg{width:32px;height:32px}
 .productionIdentity{min-width:0;margin:0 0 5px;text-align:center}
-body:has(#productionHome:enabled) #productionSync{display:none}
 #workspace{margin-top:0}
 body>main:has(#workspace:not([hidden])){margin-top:4px;padding-top:6px}
 #status:empty,#countStatus:empty{display:none}
@@ -93,7 +92,7 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 .productionIdentity #productionBreadcrumb{display:block;margin-top:2px;font-size:.72rem;line-height:1.2;color:#d5e4ee}
 #workspace #productionNavigation{margin:3px 0 6px}
 #workspace #productionNavigation:has(#mechanicTitle[hidden]){margin:0}
-#productionSync,#productionHomePath{display:grid;justify-items:center;gap:3px}
+#productionHomePath{display:grid;justify-items:center;gap:3px}
 #productionSync #sync{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:8px 9px;background:#eef3f7;color:#173d59;border:1px solid #cbd7df;box-shadow:0 2px 7px #0002}
 #productionSync small{display:block;font-size:.61rem;line-height:1.2;white-space:nowrap}
 #productionSync .plazaSyncCloud{font-size:1.15rem;line-height:1}
@@ -185,13 +184,11 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 .productionBrand{align-items:flex-start;gap:2px;min-width:0}
 .productionHeaderActions{flex-direction:row;align-items:center;gap:4px}
 body:has(#workspace[hidden]) #updateProduction{display:none}
-.productionHeaderLogo{display:block;width:auto;height:45px}
+.productionHeaderLogo{display:block;width:44px;height:44px;margin:10px 20px 10px 0;transform:scale(1.45);transform-origin:left center}
 .productionBrand .appVersionStamp{margin:0;font-size:.64rem;line-height:1.15}
 .productionBrand time{white-space:normal}
-#productionHeader #headerSyncNote{max-width:100%;white-space:normal;text-align:center}
 #headerSyncNote:empty{display:none}
-@media(max-width:520px){#productionHeader{padding-inline:9px}.productionHeaderLogo{height:36px}}
-@media(max-width:370px){#productionHeader.productionAppHeader{grid-template-columns:minmax(80px,1fr) auto minmax(130px,1.4fr)}}
+@media(max-width:520px){#productionHeader{padding-inline:9px}}
 #record .productionSaveText{display:inline-block;transform:scale(1.4)}
 #countTable{min-width:1050px}#countHistoryPanel label{min-width:0}
 #offlineEntry{max-width:560px;margin:8px auto;padding:22px;background:#fff;color:#172033;border:1px solid #cbd7df;border-radius:16px}
@@ -219,19 +216,19 @@ body:has(#workspace[hidden]) #updateProduction{display:none}
 #incomeChangePending p{padding:12px;border:1px solid #7896a8;border-radius:8px;overflow-wrap:anywhere}
 #incomeChangePending span{display:block;margin:8px 0}
 </style>
-<link rel="stylesheet" href="warehouse.css?v=20261218-111230"><script defer src="../movement-time.js?v=1"></script><script defer src="warehouse-store.js?v=20261218-073921"></script>
+<link rel="stylesheet" href="warehouse.css?v=20261218-140042"><script defer src="../movement-time.js?v=1"></script><script defer src="warehouse-store.js?v=20261218-073921"></script>
 <script defer src="../sync-config.js"></script><script defer src="../spare-catalog.js"></script><script defer src="../spare-groups.js?v=20261124-otros-nombres"></script><script defer src="sync-protocol.js?v=20261213-170506"></script><link rel="stylesheet" href="consumption-reports.css?v=4-cabecera"><script defer src="purchase-workbook.js?v=20261120-codigo-elemento"></script><script defer src="consumption-reports.js?v=20261213-170506"></script><script defer src="../asset-sort.js?v=20261218-002206"></script>
-<script defer src="../asset-record-rules.js?v=20261218-101241"></script><script defer src="../asset-field-compat.js?v=2"></script><script defer src="../asset-search.js?v=20261216-033740"></script><script defer src="../app-entry.js?v=20261217-150303"></script><script defer src="history-query.js?v=20261213-170506"></script><script defer src="app.js?v=20261218-135027"></script><script defer src="consumption-pdf.js?v=1"></script><script defer src="../consumption-query-v2.js?v=20261201-registrado-por"></script>
+<script defer src="../asset-record-rules.js?v=20261218-101241"></script><script defer src="../asset-field-compat.js?v=2"></script><script defer src="../asset-search.js?v=20261216-033740"></script><script defer src="../app-entry.js?v=20261217-150303"></script><script defer src="history-query.js?v=20261213-170506"></script><script defer src="app.js?v=20261218-140042"></script><script defer src="consumption-pdf.js?v=1"></script><script defer src="../consumption-query-v2.js?v=20261201-registrado-por"></script>
 <script defer src="install-ui.js?v=20261217-065314"></script><script defer src="../plaza/spare-picker.js?v=20261124-ver-buscadores"></script><script defer src="warehouse.js?v=20261218-135027"></script>
 <link rel="stylesheet" href="../date-calendar.css?v=4"><script defer src="../date-calendar.js?v=20261217-234723"></script><link rel="stylesheet" href="../inventory-reference.css?v=20261218-111230"><script src="../inventory-reference.js?v=20261218-070535"></script><link rel="stylesheet" href="../app-update-icon.css?v=20261127-version-visible"><script src="../record-text-limits.js?v=texto150-20261204-092549"></script><link rel="stylesheet" href="../login.css?v=20261212-125457">
 <link rel="stylesheet" href="../asset-directory.css?v=20261217-234723">
 </head>
 <body>
-<header id="productionHeader" class="productionAppHeader" hidden><div class="productionBrand"><div class="productionHeaderActions"><img class="productionHeaderLogo" src="./produccion-perforadora-192.png" width="44" height="44" alt="Producción"><button id="updateProduction" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" width="42" height="42" viewBox="-3 -3 34 34" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="appUpdateArrows" stroke="#214b63" stroke-width="2.1" d="M14 0a14 14 0 0 0-14 14m0 0-1.5-4m1.5 4 4-2.8m11 16a14 14 0 0 0 14-14m0 0-4 2.8m4-2.8 1.5 4"/><g class="appUpdateGear"><path fill="#416a89" d="M12 5h4l.5 2.4 1.6.9 2.4-.8 2 3.5-1.8 1.7v2.6l1.8 1.7-2 3.5-2.4-.8-1.6.9-.5 2.4h-4l-.5-2.4-1.6-.9-2.4.8-2-3.5 1.8-1.7v-2.6L5.5 11l2-3.5 2.4.8 1.6-.9z"/><circle cx="14" cy="14" r="4" fill="#eef4f8" stroke="#214b63"/></g></svg></button></div><div class="appVersionStamp">Versión <time datetime="2026-12-18T13:50:27-05:00">18/12/2026 · 13:50</time></div></div>
+<header id="productionHeader" class="productionAppHeader" hidden><div class="productionBrand"><div class="productionHeaderActions"><img class="productionHeaderLogo" src="./produccion-perforadora-192.png" width="44" height="44" alt="Producción"><button id="updateProduction" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" width="42" height="42" viewBox="-3 -3 34 34" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="appUpdateArrows" stroke="#214b63" stroke-width="2.1" d="M14 0a14 14 0 0 0-14 14m0 0-1.5-4m1.5 4 4-2.8m11 16a14 14 0 0 0 14-14m0 0-4 2.8m4-2.8 1.5 4"/><g class="appUpdateGear"><path fill="#416a89" d="M12 5h4l.5 2.4 1.6.9 2.4-.8 2 3.5-1.8 1.7v2.6l1.8 1.7-2 3.5-2.4-.8-1.6.9-.5 2.4h-4l-.5-2.4-1.6-.9-2.4.8-2-3.5 1.8-1.7v-2.6L5.5 11l2-3.5 2.4.8 1.6-.9z"/><circle cx="14" cy="14" r="4" fill="#eef4f8" stroke="#214b63"/></g></svg></button></div><div class="appVersionStamp">Versión <time datetime="2026-12-18T14:00:42-05:00">18/12/2026 · 14:00</time></div></div>
 <div id="productionHomePath" role="navigation" aria-label="Ubicación en Producción">
  <button id="productionHome" type="button" disabled>INICIO</button>
 </div>
-<div id="productionSync" hidden><div class="productionHeaderActions"><button id="sync" type="button"><span class="plazaSyncCloud" aria-hidden="true">☁</span><svg class="plazaSyncArrows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14 5l2-2"/><path d="M16 16h4v4"/></svg><span id="syncLabel" class="plazaSyncLabel">SINCRONIZAR</span><span id="pendingBadge" class="pendingBadge" aria-live="polite"></span></button><button id="logout" type="button" aria-label="Cerrar sesión"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></button></div><small id="headerLastSync" class="headerLastSync">SIN SINCRONIZAR</small><small id="headerSyncNote" role="status"></small></div></header>
+</header>
 <main>
 <div id="installBeforeLogin">
 <button type="button" id="installProduction" aria-describedby="installProductionHelp">INSTALAR</button>
@@ -427,4 +424,12 @@ body:has(#workspace[hidden]) #updateProduction{display:none}
 <section id="queries" data-compact-detail aria-labelledby="consumptionQueryTitle"></section>
 </div>
 </section>
+<div id="productionHomeActions">
+ <div id="productionSync" hidden>
+  <button id="sync" type="button"><span class="plazaSyncCloud" aria-hidden="true">☁</span><svg class="plazaSyncArrows" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 0 0-14-5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14 5l2-2"/><path d="M16 16h4v4"/></svg><span id="syncLabel" class="plazaSyncLabel">SINCRONIZAR</span><span id="pendingBadge" class="pendingBadge" aria-live="polite"></span></button>
+  <div class="productionSyncDetails"><small id="headerLastSync" class="headerLastSync">SIN SINCRONIZAR</small><small id="headerSyncNote" role="status"></small></div>
+ </div>
+ <img id="productionHomeLogo" src="./produccion-perforadora-512.png" width="512" height="512" alt="Producción">
+ <button id="logout" type="button" aria-label="Cerrar sesión"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></button>
+</div>
 </main></body></html>
