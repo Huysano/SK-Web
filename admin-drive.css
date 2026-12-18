@@ -1,0 +1,90 @@
+#skDriveEntry[hidden],#skDriveDialog [hidden]{display:none!important}
+#skDriveOpen{
+ display:flex;align-items:center;gap:12px;width:100%;min-height:46px;padding:9px 14px;
+ border:1px solid #1d4965;border-radius:10px;color:white;background:#173d59;
+ font:650 1rem/1.3 system-ui,sans-serif;text-align:left
+}
+#skDriveOpen::before,#skDriveRows .sdFolder button::before{
+ content:"";flex:none;width:23px;height:18px;border-radius:3px;
+ background:linear-gradient(#d79620 0 32%,#ffcf60 33%,#efb133);
+ clip-path:polygon(0 0,40% 0,52% 19%,100% 19%,100% 100%,0 100%)
+}
+#skDriveOpen::after{content:"›";margin-left:auto;font-size:1.4rem;line-height:1}
+#skDriveDialog{
+ width:min(790px,96vw);max-width:none;max-height:92vh;max-height:92dvh;margin:auto;
+ border:1px solid #b9cbd6;border-radius:16px;padding:0;box-shadow:0 18px 56px #081e3244;
+ font:400 15px/1.4 system-ui,sans-serif;text-align:left;color:#173d59;background:#f4f7fa
+}
+#skDriveDialog[open],#skDriveBody,#skDriveExplorer,#skDrivePreview{display:flex;flex-direction:column;min-height:0}
+#skDriveDialog::backdrop{background:#041a2ebf}
+#skDriveDialog :is(button,a){
+ display:inline-flex;align-items:center;justify-content:center;flex:none;width:auto;min-width:0;min-height:40px;
+ margin:0;padding:7px 12px;border:1px solid #bfd0dc;border-radius:9px;box-shadow:none;background:white;
+ font:600 14px/1.25 system-ui,sans-serif;color:#173d59;text-transform:none;text-decoration:none;letter-spacing:normal
+}
+#skDriveDialog :is(a,button,input,textarea):focus-visible{outline:2px solid #2082b2;outline-offset:-2px}
+#skDriveDialog .sdHead,#skDriveDialog .sdTools,#skDriveDialog .sdFooter{display:flex;align-items:center;gap:8px}
+#skDriveDialog .sdHead{padding:10px 14px;background:#10344e;color:white;border-bottom:3px solid #f3bd3e}
+#skDriveTitle{margin-right:auto;font-size:18px;line-height:1.2}
+#skDriveDialog .sdHead button{background:#204762;color:#fff;border-color:#66829a}
+#skDriveDialog #skDriveClose{font-size:24px;width:40px;padding:0}
+#skDriveDialog .sdPrimary{background:#173d59;border-color:#173d59;color:white}
+#skDriveMessage{margin:12px 14px 0;padding:9px 12px;border-radius:8px;background:#e1eff6;overflow-wrap:anywhere;font-size:14px}
+#skDriveMessage:empty,#skDriveBody:not(:has(> :not([hidden]))){display:none}
+#skDriveMessage.sdError{background:#ffebe7;color:#922b1e}
+#skDriveBody{padding:12px 14px}
+#skDriveDialog[aria-busy=true] #skDriveBody{opacity:.62}
+#skDriveExplorer,#skDrivePreview{gap:10px}
+#skDrivePath{display:flex;align-items:center;gap:7px;min-height:36px;white-space:nowrap;overflow:auto}
+#skDrivePath strong{font-size:16px}
+#skDriveDialog #skDrivePath button{background:transparent;padding:4px 2px;min-height:32px;border:0;text-decoration:underline;color:#195b84}
+#skDriveDialog :is(input[type=search],textarea){font:400 16px/1.3 system-ui,sans-serif;min-width:0;min-height:40px;padding:8px 10px;background:white}
+#skDriveDialog #skDriveRefresh{width:40px;padding:0;font-size:22px}
+#skDriveRows{
+ list-style:none;padding:0;margin:0;overflow:auto;overscroll-behavior:contain;
+ background:white;border:1px solid #d2dee7;border-radius:10px;min-height:4rem
+}
+#skDriveRows li+li{border-top:1px solid #e0e8ee}
+#skDriveRows .sdEmpty{text-align:center;padding:22px 10px;color:#4c6272}
+#skDriveRows .sdItem{display:grid;width:100%;grid-template-columns:24px minmax(0,1fr) auto 42px;gap:3px 10px;min-height:49px;border:0;border-radius:0;text-align:left;font-size:15px}
+#skDriveRows .sdName,#skDriveDialog .sdOption span{overflow-wrap:anywhere}
+#skDriveRows .sdFile button::before{
+ content:"";display:block;width:17px;height:22px;border:1px solid #7e9fb5;border-radius:2px;justify-self:center;
+ background:linear-gradient(135deg,#fff 50%,#99b9cc 50%) top right/7px 7px no-repeat,linear-gradient(#e9f3f9 48%,#88a8bc 48% 54%,#e9f3f9 54% 68%,#88a8bc 68% 74%,#e9f3f9 74%)
+}
+#skDriveRows .sdFile .sdName{font-weight:500}
+#skDriveRows .sdAction{grid-column:4;justify-self:end;color:#1c5d87;font-size:13px}
+#skDriveRows .sdFolder .sdAction{font-size:22px}
+#skDriveDialog small,#skDriveDialog .sdFooter{display:block;color:#52697a;font-size:13px;font-weight:400;font-variant-numeric:tabular-nums}
+#skDriveDialog .sdFooter{display:flex;justify-content:space-between}
+#skDriveConfig{overflow:auto;overscroll-behavior:contain;padding:2px}
+#skDriveConfig>strong{font-size:17px}
+#skDriveConfig p{margin:7px 0 14px;color:#425e71;font-size:14px;overflow-wrap:anywhere}
+#skDriveConfig label{letter-spacing:normal;text-transform:none;font-size:14px;margin-top:12px}
+#skDriveConfig textarea{resize:vertical}
+#skDriveConfig .sdOption{display:flex;align-items:center;flex-direction:row;gap:10px;padding:9px 11px;border:1px solid #d2dee7;border-radius:9px;margin:5px 0;background:white;cursor:pointer}
+#skDriveConfig .sdOption input{flex:none;width:20px;height:20px;min-height:0;margin:0;accent-color:#174564}
+#skDriveConfig .sdOption:has(input:checked){background:#e6f2f7;border-color:#8eb5c9}
+#skDriveDialog #skDriveRetry{align-self:start}
+#skDriveName{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;margin-right:auto}
+#skDriveViewer{display:grid;place-items:center;overflow:auto;min-height:0;background:white;border-radius:10px;text-align:center}
+#skDriveViewer p{padding:10px}
+#skDriveViewer object{width:100%;height:65vh;height:65dvh}
+#skDriveViewer img{display:block;max-width:100%;max-height:65vh;max-height:65dvh;object-fit:contain}
+@media(hover:hover){
+ #skDriveRows .sdItem:hover{background:#edf5fa}
+ #skDriveOpen:hover,#skDriveDialog :is(button:not(.sdItem),a):hover{filter:brightness(.94)}
+}
+@media(max-width:590px){
+ #skDriveDialog .sdHead,#skDriveBody{padding:9px}
+ #skDriveDialog .sdHead,#skDriveDialog .sdTools{gap:6px}
+ #skDriveTitle{font-size:16px}
+ #skDriveDialog :is(button,a){padding:7px 9px;font-size:13px}
+ #skDriveDialog #skDriveRefresh{width:35px}
+ #skDriveRows .sdItem{grid-template-columns:23px minmax(0,1fr) auto;gap:2px 9px;min-height:48px}
+ #skDriveRows .sdFile button::before,#skDriveRows .sdFile .sdAction{grid-row:1/3}
+ #skDriveRows .sdAction{grid-column:3}
+ #skDriveRows small{grid-column:2;font-size:12px}
+ #skDriveDialog #skDriveUpload{padding:7px}
+ #skDriveDialog input[type=search]{padding:7px}
+}

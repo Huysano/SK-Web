@@ -154,6 +154,7 @@ let adminReadContext_=null;
 function doPost(e){adminReadContext_=null;try{const q=JSON.parse(e.postData.contents||'{}');
 if(['adminFormatsListV1','adminCargoSearch'].includes(q.action))adminReadContext_={id:'',data:null};
 checkDirectRecordText_(q);
+if(q.action==='adminDriveV1')return adminDrive_(q,verifyAdminToken_(q.token));
 if(q.action==='adminCloseTestAssetV1')return adminCloseTestAsset_(q,verifyAdminToken_(q.token));
 if(q.action==='historyQueryV1'){if(typeof historyQuery_!=='function')throw new Error('Instala el módulo de historial en el servicio central.');return historyQuery_(q);}
 if(q.action==='sessionPulse'||q.action==='sessionLogout')return presenceSignal_(q);
@@ -4075,4 +4076,188 @@ function createAssetHistory(){
   });
  }
  return {currentObservation,reportFields,reportIndex,warehouseArea,isPlazaLocation,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+}
+
+// Documentos de SK Web. Las raíces se guardan solo en las propiedades del proyecto.
+// El único punto de entrada externo es doPost con la sesión verificada de Web Admin.
+const SK_DRIVE_CONFIG_='SK_ADMIN_DRIVE_V1';
+const SK_DRIVE_LIMIT_=8*1024*1024;
+const SK_DRIVE_MIME_={
+ pdf:'application/pdf',doc:'application/msword',docx:'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+ xls:'application/vnd.ms-excel',xlsx:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+ ppt:'application/vnd.ms-powerpoint',pptx:'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+ jpg:'image/jpeg',jpeg:'image/jpeg',png:'image/png',webp:'image/webp',heic:'image/heic',
+ txt:'text/plain',csv:'text/csv',zip:'application/zip'
+};
+function driveFail_(message){throw Object.assign(new Error(message),{driveMessage:true})}
+function driveConfig_(){
+ const raw=PropertiesService.getScriptProperties().getProperty(SK_DRIVE_CONFIG_);
+ return raw?JSON.parse(raw):{revision:'',folders:[]};
+}
+function driveEmail_(){return DriveApp.getRootFolder().getOwner().getEmail().toLowerCase()}
+function driveSettings_(cfg){
+ return {revision:cfg.revision,configured:!!cfg.folders.length,folders:cfg.folders,accountEmail:driveEmail_()};
+}
+function driveId_(id){
+ if(typeof id!=='string'||!/^[-_a-zA-Z0-9]{10,180}$/.test(id))driveFail_('El identificador de Drive no es válido.');
+ return id;
+}
+function driveLink_(input){
+ const text=typeof input==='string'?input.trim():'';
+ const match=text.match(/^https:\/\/drive\.google\.com\/drive\/(?:u\/\d+\/)?folders\/([\w-]+)\/?(?:[?#][^\s]*)?$/i);
+ if(!match&&!/^[\w-]{10,180}$/.test(text))driveFail_('Copia el enlace de la carpeta en Drive. El enlace de Mi unidad no identifica una carpeta.');
+ return driveId_(match?match[1]:text);
+}
+function driveRoot_(folder,email){
+ if(!folder||folder.isTrashed()||folder.getId()===DriveApp.getRootFolder().getId())driveFail_('Selecciona una carpeta compartida de documentos.');
+ const ownerEmail=folder.getOwner()?.getEmail()?.toLowerCase();
+ if(!ownerEmail||ownerEmail===email)driveFail_('Selecciona una carpeta de la otra cuenta, compartida con SK Web.');
+ if(folder.getSharingAccess()!==DriveApp.Access.PRIVATE)driveFail_('La carpeta debe tener acceso general restringido.');
+ if(folder.getAccess(email)!==DriveApp.Permission.EDIT)driveFail_('Comparte la carpeta con la cuenta central como Editor.');
+ return {id:folder.getId(),name:folder.getName(),ownerEmail};
+}
+function driveDiscover_(){
+ const email=driveEmail_(),folders=[];
+ for(const name of ['ACTAS','OFICIOS','Formatos','INFORMES DE GESTIÓN']){
+  const it=DriveApp.getFoldersByName(name);
+  while(it.hasNext()){
+   const folder=it.next();
+   try{folders.push(driveRoot_(folder,email))}catch(error){if(!error.driveMessage)throw error}
+  }
+ }
+ return {folders};
+}
+function driveLocked_(fn){
+ const lock=LockService.getScriptLock();
+ if(!lock.tryLock(8000))driveFail_('La central está ocupada. Vuelve a intentarlo.');
+ try{return fn()}finally{lock.releaseLock()}
+}
+function driveSave_(q){
+ if(!Array.isArray(q.folderUrls)||q.folderUrls.length>24)driveFail_('Elige hasta 24 carpetas para conectar.');
+ const email=driveEmail_();
+ const folders=[...new Set(q.folderUrls.map(driveLink_))].map(id=>driveRoot_(DriveApp.getFolderById(id),email));
+ const cfg={revision:Utilities.getUuid(),folders};
+ driveLocked_(()=>{
+  if(driveConfig_().revision!==q.revision)driveFail_('Otra sesión cambió la configuración. Vuelve a abrir los ajustes.');
+  PropertiesService.getScriptProperties().setProperty(SK_DRIVE_CONFIG_,JSON.stringify(cfg));
+ });
+ return driveSettings_(cfg);
+}
+function driveParent_(item){
+ const parents=item.getParents();
+ if(!parents.hasNext())driveFail_('El elemento no está en las carpetas conectadas.');
+ const parent=parents.next();
+ if(parents.hasNext())driveFail_('No se pudo verificar la carpeta del elemento.');
+ return parent;
+}
+// Reconstruir la ruta en Drive en cada petición. No se confía en la ruta del cliente.
+function drivePath_(cfg,folder){
+ const path=[],seen=new Set();
+ while(folder&&!folder.isTrashed()){
+  const id=folder.getId();
+  if(seen.has(id))break;
+  seen.add(id);
+  const root=cfg.folders.find(f=>f.id===id);
+  if(root){
+   const live=driveRoot_(folder,driveEmail_());
+   if(root.ownerEmail!==live.ownerEmail)driveFail_('La carpeta cambió de propietario. Revisa la conexión.');
+   path.unshift({id,name:live.name});
+   return [{id:'',name:'Documentos'},...path];
+  }
+  path.unshift({id,name:folder.getName()});
+  folder=driveParent_(folder);
+ }
+ driveFail_('La carpeta no está disponible.');
+}
+function driveSkip_(file){
+ return file.isTrashed()||file.getMimeType()==='application/vnd.google-apps.shortcut';
+}
+function driveList_(q,cfg){
+ if(q.folderId===''||q.folderId==null){
+  const items=cfg.folders.map(f=>({id:f.id,name:f.name,folder:true,mime:'application/vnd.google-apps.folder',size:0,modified:''}));
+  return {configured:!!items.length,canUpload:false,path:[{id:'',name:'Documentos'}],items,nextCursor:''};
+ }
+ const folder=DriveApp.getFolderById(driveId_(q.folderId)),path=drivePath_(cfg,folder);
+ const cache=CacheService.getScriptCache(),items=[];
+ let dirs=true,token='',nextCursor='';
+ if(q.cursor){
+  const state=JSON.parse(cache.get('sk-drive:'+driveId_(q.cursor))||'null');
+  if(!state||state.id!==q.folderId||state.revision!==cfg.revision)driveFail_('La lista cambió o venció. Actualiza la carpeta.');
+  dirs=state.dirs;token=state.token;
+ }
+ // Los tokens internos de Drive no se envían al navegador.
+ let count=0;
+ for(;;){
+  const it=dirs?(token?DriveApp.continueFolderIterator(token):folder.getFolders()):
+   (token?DriveApp.continueFileIterator(token):folder.getFiles());
+  while(count<50&&it.hasNext()){
+   const item=it.next();count++;
+   if(dirs?item.isTrashed():driveSkip_(item))continue;
+   items.push({id:item.getId(),name:item.getName(),folder:dirs,modified:item.getLastUpdated().toISOString(),
+    mime:dirs?'application/vnd.google-apps.folder':item.getMimeType(),size:dirs?0:item.getSize()});
+  }
+  if(it.hasNext()){
+   nextCursor=Utilities.getUuid();
+   cache.put('sk-drive:'+nextCursor,JSON.stringify({revision:cfg.revision,id:q.folderId,dirs,token:it.getContinuationToken()}),900);
+   break;
+  }
+  if(!dirs)break;
+  dirs=false;token='';
+ }
+ return {configured:true,canUpload:true,path,items,nextCursor};
+}
+function driveSize_(size){
+ if(size>SK_DRIVE_LIMIT_)driveFail_('El archivo supera el límite de 8 MB.');
+}
+function driveDownload_(q,cfg){
+ const file=DriveApp.getFileById(driveId_(q.fileId));
+ if(!file||driveSkip_(file))driveFail_('El archivo no está disponible.');
+ drivePath_(cfg,driveParent_(file));
+ const type=file.getMimeType(),native=type.startsWith('application/vnd.google-apps.');
+ if(native&&!/^application\/vnd\.google-apps\.(document|spreadsheet|presentation|drawing)$/.test(type))
+  driveFail_('Este tipo de archivo de Google no admite descarga desde SK Web.');
+ if(!native)driveSize_(file.getSize());
+ const bytes=(native?file.getAs('application/pdf'):file.getBlob()).getBytes();
+ driveSize_(bytes.length);
+ const name=file.getName().replace(/[\\/\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g,'_');
+ return {name:native?name+'.pdf':name,mime:native?'application/pdf':type,base64:Utilities.base64Encode(bytes)};
+}
+function driveUpload_(q,cfg){
+ const name=typeof q.name==='string'?q.name.trim().normalize('NFC'):'';
+ const extension=name.match(/^.+\.([a-z0-9]+)$/i)?.[1]?.toLowerCase();
+ if(!name||name.length>200||/^[.]|[\\/:*?"<>|\u0000-\u001f\u202a-\u202e\u2066-\u2069]/.test(name))driveFail_('Revisa el nombre del archivo.');
+ if(!Object.prototype.hasOwnProperty.call(SK_DRIVE_MIME_,extension))driveFail_('Formato de archivo no admitido.');
+ const data=q.base64;
+ if(typeof data!=='string'||!data||data.length%4||data.length>4*Math.ceil(SK_DRIVE_LIMIT_/3)||!/^[A-Za-z0-9+/]+={0,2}$/.test(data))
+  driveFail_('Envía un archivo válido, de hasta 8 MB.');
+ const bytes=Utilities.base64Decode(data);
+ driveSize_(bytes.length);
+ const blob=Utilities.newBlob(bytes,SK_DRIVE_MIME_[extension],name);
+ const folder=DriveApp.getFolderById(driveId_(q.folderId));
+ drivePath_(cfg,folder);
+ return driveLocked_(()=>{
+  if(driveConfig_().revision!==cfg.revision)driveFail_('Las carpetas cambiaron. Vuelve a abrir Documentos.');
+  if(folder.getSharingAccess()!==DriveApp.Access.PRIVATE)driveFail_('Solo puedes subir a carpetas con acceso general restringido.');
+  const matches=folder.getFilesByName(name);
+  while(matches.hasNext())if(!matches.next().isTrashed())driveFail_('Ya existe un archivo con este nombre en la carpeta. Verifica la lista o cambia el nombre.');
+  folder.createFile(blob);
+  return {name};
+ });
+}
+function adminDrive_(q,auth){
+ if(!isAdmin_(auth))throw new Error('Solo los administradores de SK Web pueden usar Documentos de Drive.');
+ try{
+  const cfg=driveConfig_();
+  let result;
+  if(q.op==='settings'||q.op==='configure'||q.op==='discover'){
+   if(auth.role!=='owner')driveFail_('Solo el administrador maestro puede configurar las carpetas.');
+   result=q.op==='settings'?driveSettings_(cfg):q.op==='configure'?driveSave_(q):driveDiscover_();
+  }else if(q.op==='list')result=driveList_(q,cfg);
+  else if(q.op==='download')result=driveDownload_(q,cfg);
+  else if(q.op==='upload')result=driveUpload_(q,cfg);
+  else driveFail_('Operación de documentos no admitida.');
+  return json_({ok:true,...result});
+ }catch(error){
+  return json_({ok:false,error:error.driveMessage?error.message:'No se pudo completar la operación en Drive. Verifica la carpeta y los permisos de la cuenta central.'});
+ }
 }

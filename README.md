@@ -51,6 +51,17 @@ La [aplicación DESMIN](https://controlesmineras.github.io/SK-Web/desmin/) abre 
 La aplicación operativa independiente vive en `/plaza/` y comparte `sk-web-central.json` con SK Web. El servidor limita Plaza a lectura operativa y escritura exclusiva de ingresos y entregas.
 
 
+## Enlaces → Documentos de Drive
+
+Con una sesión en línea de SK Web, el administrador maestro y los administradores pueden navegar por las carpetas conectadas, previsualizar PDF, JPG y PNG, descargar y subir archivos. Los documentos, hojas, presentaciones y dibujos de Google se descargan como PDF. El límite por archivo es de 8 MB. No se sobrescriben ni se eliminan archivos. Las cargas se guardan con la cuenta que ejecuta la central.
+
+1. Actualiza la implementación web existente de Apps Script con `backend/apps-script/Code.gs`, ejecutada como su titular. Se utiliza el permiso de Drive que ya requiere la central.
+2. En la cuenta propietaria, comparte solo las carpetas de documentos con esa cuenta central como **Editor**. Mantén el acceso general **Restringido**.
+3. El administrador maestro puede seleccionar **Configuración → Buscar carpetas compartidas** para ACTAS, OFICIOS, Formatos e INFORMES DE GESTIÓN. También puede pegar enlaces de carpetas, uno por línea. Verifica la cuenta propietaria y pulsa **Guardar carpetas**.
+4. Para desconectar, desmarca las carpetas y guarda. La operación conserva los documentos originales. El permiso de Google Drive se retira por separado desde la cuenta propietaria.
+
+Las carpetas quedan en las propiedades privadas del proyecto. El servidor verifica la sesión y la ruta en cada operación. No sigue accesos directos ni permite navegar fuera de las carpetas seleccionadas. El explorador no guarda documentos en la cola offline. Pruebas locales con datos simulados mediante `node --test scripts/test-admin-drive.cjs`.
+
 ## Consulta de documentos en Admin
 
 Hacer consultas → Consultar documentos · Actas y oficios muestra los registros existentes en una pantalla de solo lectura. Incluye un selector ACTAS/OFICIOS, con ACTAS seleccionado inicialmente, búsqueda por número (exacto), área, motivo, asunto o destinatario, y fechas desde/hasta opcionales e inclusivas. Las actas se ordenan por consecutivo de mayor a menor; los oficios, por fecha de origen del más antiguo al más reciente (los que no tienen fecha aparecen al final). Se usa la fecha del documento, no la de carga o sincronización. Limpiar filtros conserva el tipo seleccionado. Las actas anteriores sin campo tipo siguen apareciendo como actas.
