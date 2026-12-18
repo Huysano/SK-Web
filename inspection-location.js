@@ -37,19 +37,46 @@ function createInspectionLocation(){
   const location=form.elements.ubicacion,label=location.closest('label');
   location.lang='es-CO';location.spellcheck=true;location.setAttribute('autocorrect','off');
   const field=document.createElement('div'),edit=document.createElement('button');
-  field.className='novLocationField';label.replaceWith(field);field.append(label,edit);
+  const select=document.createElement('select'),custom=document.createElement('label');
+  const other=new Option('Otra ubicación…','');
+  field.className='novLocationField';label.replaceWith(field);
+  location.replaceWith(select);
+  custom.append('Otra ubicación',location);
+  field.append(label,edit,custom);
   edit.type='button';edit.textContent='Editar detalle';edit.setAttribute('aria-haspopup','dialog');
   const available=()=>!location.disabled&&!location.readOnly;
-  const parts=value=>split(window.SKAssetRules.displayLocation(value));
-  let previous=location.value,dialog=null,applying=false;
-  function reset(){
+  const display=value=>window.SKAssetRules.displayLocation(value);
+  const parts=value=>split(display(value));
+  const catalogLabel=value=>window.SKFormOptions?.optionLabel?.('asset.location',value)??value;
+  let previous=location.value,dialog=null,applying=false,enteringOther=false;
+  function closeDetail(){
    if(dialog){dialog.close();dialog.remove();dialog=null;}
-   previous='';edit.hidden=true;
+  }
+  function reset(){
+   closeDetail();
+   enteringOther=false;
+   update();
   }
   function update(){
-   const active=available()&&parts(clean(location.value)||currentLocation());
-   if(!active&&dialog)reset();
-   edit.hidden=!active;
+   const raw=clean(location.value),before=catalogLabel(display(currentLocation()));
+   const inMine=parts(raw),locked=!available();
+   if(locked)closeDetail();
+   const catalog=window.SKFormOptions?.values('asset.location')||['Plaza Blending','Socavón','Extraviado'];
+   const values=suggestions([...catalog.map(catalogLabel),'Socavón','Desechado/a',parts(before)?'':before]
+    .map(value=>/^socav[oó]n(?: \(interior de mina\))?$/i.test(clean(value))?'Socavón':value));
+   if(locked&&raw&&!values.includes(raw))values.push(raw);
+   const options=values.map(value=>{
+    if(value!=='Socavón')return new Option(value,value);
+    const detail=inMine&&display(raw).replace(/^socav[oó]n[,·]?\s*/i,'');
+    return new Option('Socavón (interior de mina)'+(detail?' · '+detail:''),'Socavón');
+   });
+   select.replaceChildren(new Option(before?'Sin cambio · '+before:'Sin cambio',''),...options,other);
+   select.disabled=locked;
+   select.value=inMine?'Socavón':raw;
+   const free=!locked&&(enteringOther||Boolean(raw&&!inMine&&!values.includes(raw)));
+   if(free)other.selected=true;
+   custom.hidden=!free;
+   edit.hidden=locked||free||!parts(raw||currentLocation());
    if(!dialog)previous=location.value;
   }
   function apply(value){
@@ -59,13 +86,14 @@ function createInspectionLocation(){
    applying=false;
    update();
   }
-  function open(){
+  function open(fromSelect=false){
    if(dialog||!available())return;
    const raw=clean(location.value);
    const selected=parts(raw||currentLocation());
-   if(!selected)return;
-   const initial=selected.nivel||selected.corteLugar?selected:parts(previous||currentLocation())||selected;
-   const restore=previous;
+   if(!fromSelect&&!selected)return;
+   const initial=selected&&(selected.nivel||selected.corteLugar)?selected:
+    (selected&&parts(previous||currentLocation()))||{nivel:'',corteLugar:''};
+   const restore=fromSelect?location.value:previous;
    dialog=document.createElement('dialog');
    dialog.className='novLocationDialog';
    dialog.setAttribute('aria-labelledby','novLocationTitle');
@@ -85,9 +113,11 @@ function createInspectionLocation(){
    const detail=dialog.querySelector('form'),{nivel,corteLugar}=detail.elements;
    nivel.value=initial.nivel;corteLugar.value=initial.corteLugar;
    nivel.addEventListener('beforeinput',e=>{if(e.data&&/\D/.test(e.data))e.preventDefault();});
-   function finish(value){
-    reset();apply(value);
-    location.focus({preventScroll:true});
+   function finish(value,accepted=false){
+    closeDetail();
+    if(accepted)enteringOther=false;
+    if(location.value!==value)apply(value);else update();
+    (custom.hidden?select:location).focus({preventScroll:true});
    }
    detail.querySelector('[type="button"]').onclick=()=>finish(restore);
    dialog.oncancel=e=>{e.preventDefault();finish(restore);};
@@ -101,7 +131,7 @@ function createInspectionLocation(){
      const message=detail.querySelector('[role="alert"]');
      message.textContent=error.message;message.hidden=false;return;
     }
-    finish(value);
+    finish(value,true);
    };
    document.body.append(dialog);
    dialog.showModal();
@@ -111,15 +141,28 @@ function createInspectionLocation(){
    if(applying||dialog||!available()||event.isComposing)return;
    if(event.type==='change'||/^socab[oó]n$/i.test(clean(location.value)))location.value=correctPlace(location.value);
    const value=clean(location.value);
-   edit.hidden=!available()||!parts(value||currentLocation());
+   edit.hidden=true;
    if(/^socav[oó]n$/i.test(value)||(event.type==='change'&&parts(value)))open();
    else if(event.type==='change')previous=location.value;
   }
-  edit.onclick=open;
+  select.onchange=()=>{
+   if(!available())return;
+   if(other.selected){
+    enteringOther=true;
+    apply('');
+    location.focus();
+   }else if(select.value==='Socavón'){
+    open(true);
+   }else{
+    enteringOther=false;
+    apply(select.value);
+   }
+  };
+  edit.onclick=()=>open();
   location.addEventListener('focus',()=>{if(!dialog)previous=location.value;});
   location.addEventListener('input',input);
   location.addEventListener('change',input);
-  form.addEventListener('reset',reset);
+  form.addEventListener('reset',()=>{closeDetail();queueMicrotask(reset)});
   form.closest('dialog')?.addEventListener('close',reset);
   update();
   return {update,reset};

@@ -432,6 +432,9 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 #noveltyEditDialog .editFields label[hidden]{display:none}
 .novRoleField{position:relative;min-width:0}
 .novLocationField{position:relative;min-width:0}
+.novLocationField select{width:100%;min-width:0;text-overflow:ellipsis}
+.novLocationField>label+button+label{margin-top:.45rem}
+.novLocationField>label[hidden]{display:none}
 .novLocationField>button{
   position:absolute;top:-.35rem;right:0;padding:.3rem .1rem;min-height:0;width:auto;
   color:#185979;background:transparent;font-size:.84rem;text-decoration:underline

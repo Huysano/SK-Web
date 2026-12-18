@@ -142,14 +142,7 @@ async function update(){
   // Conservar el estado histórico aunque haya sido retirado del catálogo.
   if(current&&!states.includes(current))states.push(current);
   fill(form.elements.estado,states,current,visible?.estado?'Sin cambio · '+visible.estado:'Sin cambio');
-  const locations=document.querySelector('#novLocationOptions');
-  if(locations){
-    const values=window.SKFormOptions?.values('asset.location')||['Bodega de Superficie','Socavón','Extraviado'];
-    const choices=window.SKInspectionLocation.suggestions([...values,'Desechado/a',window.SKAssetRules.displayLocation(asset?.ubicacion)].map(value=>catalogLabel('asset.location',value)));
-    locations.replaceChildren(...choices.map(value=>new Option(value,value)));
-  }
   if(changed){delete form.elements.estado.dataset.beforeActa;form.elements.ubicacion.readOnly=false;delete form.elements.ubicacion.dataset.beforeRetirement;form.elements.ubicacion.value='';inspectionLocation.reset();}
-  form.elements.ubicacion.placeholder=visible?.ubicacion?'Sin cambio · '+catalogLabel('asset.location',window.SKAssetRules.displayLocation(visible.ubicacion)):'Sin cambio';
   updateFields();
   window.SKAssetHistoryUI?.select('novelty',assetId).catch(console.error);
 }

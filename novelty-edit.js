@@ -74,7 +74,7 @@
   responsibleField.append(responsibleLabel,help);
   personField('Bodeguero/a que entrega o recibe','bodegueroId','bodegueroNombre','documentoBodeguero','nombreBodeguero');
   const state=choices('Estado','estado',options(rescuer?'asset.state.autorrescatador':'asset.state.standard'),original.estado);
-  const location=field('Ubicación','ubicacion','input','text',catalogLabel('asset.location',original.ubicacion));location.setAttribute('list','novLocationOptions');
+  const location=field('Ubicación','ubicacion','input','text',catalogLabel('asset.location',original.ubicacion));location.placeholder='Escribe la ubicación';
   const inspectionLocation=window.SKInspectionLocation.attach(form);
   const color=choices('Color del visor','estadoVisor',options('asset.viewerColor'),original.estadoVisor,'Seleccionar color…');
   const acta=choices('Acta','actaId',[],'','Seleccionar acta registrada…');

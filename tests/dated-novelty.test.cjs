@@ -386,57 +386,126 @@ test('Novedades filtra la bodega de nivel 4 solo en sugerencias y admite nombres
  assert.equal(format('4','380w'),'Socavón, Nivel 4, Corte 380w');
  assert.equal(format('4','Frente GUÍA-7b · PLomo18 · La Ye'),'Socavón, Nivel 4, Frente GUÍA-7b · PLomo18 · La Ye');
 });
-test('seleccionar Socavón abre una sola ventana, permite cancelar o editar y respeta ubicaciones bloqueadas',()=>{
- let popup,edit;
- const input=()=>Object.assign(new EventTarget(),{value:'',focus(){},select(){}});
- const location=Object.assign(input(),{value:'Taller',setAttribute(){},closest:()=>({replaceWith(){}})});
- const form=Object.assign(new EventTarget(),{elements:{ubicacion:location},closest:()=>null});
+function inspectionControls(value,{currentLocation='',editing=false}={}){
+ let popup=null,selector;
+ const buttons=[];
+ function node(tag){
+  return Object.assign(new EventTarget(),{tagName:tag.toUpperCase(),value:'',dataset:{},children:[],
+   focus(){},select(){},replaceWith(){},before(){},after(){},setAttribute(){},removeAttribute(){},
+   append(...children){this.children.push(...children);},
+   replaceChildren(...children){this.children=children;},
+   getAttribute(){return null;}
+  });
+ }
+ const label=node('label');
+ const location=Object.assign(node('input'),{name:'ubicacion',value,closest:()=>label});
+ const host={append(dialog){assert.ok(!popup);popup=dialog;}};
+ const outerDialog=Object.assign(new EventTarget(),host);
+ const form=Object.assign(new EventTarget(),{elements:{ubicacion:location},closest:()=>editing?outerDialog:null});
+ const catalog=['Bodega de Superficie','Bodega de Producción-N. 4','Socavón','Extraviado','Desechado/a','Patio norte'];
+ class Option {
+  constructor(text,value){this.text=this.textContent=this.label=text;this.value=value;}
+ }
  const document={
-  body:{append(node){assert.ok(!popup);popup=node;}},
+  body:host,
   createElement(tag){
-   if(tag==='div')return {append(_label,button){edit=button;}};
-   if(tag==='button')return {setAttribute(){}};
-   assert.equal(tag,'dialog');
-   const cancel={},message={};
-   const detail={elements:{nivel:input(),corteLugar:input()},querySelector:key=>key.includes('alert')?message:cancel};
-   return {setAttribute(){},showModal(){this.open=true;},close(){this.open=false;},remove(){popup=null;},
-    querySelector:()=>detail,detail,cancel,message};
+   const control=node(tag);
+   if(tag==='button')buttons.push(control);
+   if(tag==='select'){
+    selector=control;
+    Object.defineProperty(selector,'options',{get(){return this.children;}});
+    selector.add=option=>selector.append(option);
+   }
+   if(tag==='dialog'){
+    const cancel={},message={};
+    const detail={elements:{nivel:node('input'),corteLugar:node('input')},querySelector:key=>key.includes('alert')?message:cancel};
+    Object.assign(control,{showModal(){this.open=true;},close(){this.open=false;},remove(){popup=null;},
+     querySelector:()=>detail,detail,cancel,message});
+   }
+   return control;
   }
  };
- const ctx=vm.createContext({window:{},document,Event});
+ const SKFormOptions={values:key=>key==='asset.location'?catalog:[],optionLabel:(_key,text)=>text==='Bodega de Superficie'?'Plaza Blending':text};
+ const ctx=vm.createContext({window:{SKFormOptions},document,Event,Option});
  for(const file of ['asset-record-rules.js','inspection-location.js'])vm.runInContext(read(file),ctx);
- const controller=ctx.window.SKInspectionLocation.attach(form);
- const set=value=>{
-  location.value=value;
-  for(const type of ['input','change'])location.dispatchEvent(new Event(type));
+ const controller=ctx.window.SKInspectionLocation.attach(form,{currentLocation:()=>currentLocation});
+ return {location,controller,selector,catalog,get popup(){return popup;},
+  edit:()=>buttons.find(button=>!button.hidden&&!button.disabled&&/Editar detalle/i.test(button.textContent)),
+  choose(text){
+   const option=selector.options.find(option=>option.textContent===text);
+   assert.ok(option,'Debe estar disponible en el selector: '+text);
+   selector.value=option.value;
+   for(const item of selector.options)item.selected=item===option;
+   const event=new Event('change');
+   selector.dispatchEvent(event);
+   selector.onchange?.(event);
+  },
+  type(value){location.value=value;for(const type of ['input','change'])location.dispatchEvent(new Event(type));},
+  accept(){popup.detail.onsubmit({preventDefault(){}});}
  };
- const accept=()=>popup.detail.onsubmit({preventDefault(){}});
- assert.ok(edit.hidden);
- set('Socavón');
- assert.equal(popup.open,true);
- popup.cancel.onclick();
- assert.equal(location.value,'Taller');
- assert.ok(!popup&&edit.hidden);
- set('socabon');
- assert.equal(popup.open,true);
- popup.cancel.onclick();
- set('guia   Norte 380w');
- assert.equal(location.value,'Guía Norte 380w');
- assert.ok(!popup&&edit.hidden);
- set('Socavon');
- const {nivel,corteLugar}=popup.detail.elements;
- nivel.value='4e2';accept();
- assert.match(popup.message.textContent,/solo números/);
- nivel.value='4';corteLugar.value='374';accept();
- assert.equal(location.value,'Socavón, Nivel 4, Corte 374');
- assert.ok(!popup&&!edit.hidden);
- edit.onclick();
- assert.equal(popup.detail.elements.nivel.value,'4');
- assert.equal(popup.detail.elements.corteLugar.value,'Corte 374');
- popup.detail.elements.nivel.value='8';popup.oncancel({preventDefault(){}});
- assert.equal(location.value,'Socavón, Nivel 4, Corte 374');
- location.readOnly=true;controller.update();edit.onclick();
- assert.ok(!popup&&edit.hidden);
+}
+test('registro y edición ofrecen el catálogo de ubicaciones sin escribir y conservan el valor al cancelar Socavón',()=>{
+ for(const [value,options] of [
+  ['',{currentLocation:'Bodega de Producción-N. 4'}],
+  ['',{}],
+  ['Taller',{editing:true}]
+ ]){
+  const ui=inspectionControls(value,options);
+  assert.ok(ui.selector&&!ui.selector.hidden&&!ui.selector.disabled);
+  const names=ui.selector.options.map(option=>option.textContent);
+  for(const name of ['Plaza Blending','Extraviado','Desechado/a','Patio norte','Socavón (interior de mina)'])assert.ok(names.includes(name),name);
+  assert.equal(names.at(-1),'Otra ubicación…');
+  ui.choose('Socavón (interior de mina)');
+  const first=ui.popup;
+  assert.equal(first.open,true);
+  ui.choose('Socavón (interior de mina)');
+  assert.equal(ui.popup,first,'Dos cambios no duplican la ventana');
+  assert.equal(first.detail.elements.nivel.value,'');
+  assert.equal(first.detail.elements.corteLugar.value,'');
+  first.detail.elements.nivel.value='6';
+  first.detail.elements.corteLugar.value='Guía norte';
+  first.cancel.onclick();
+  assert.equal(ui.location.value,value);
+  assert.equal(ui.popup,null);
+  ui.choose('Patio norte');
+  assert.equal(ui.location.value,'Patio norte');
+  assert.equal(ui.popup,null);
+  ui.choose('Socavón (interior de mina)');
+  ui.popup.detail.elements.nivel.value='4';
+  ui.popup.detail.elements.corteLugar.value='374';
+  ui.accept();
+  assert.equal(ui.location.value,'Socavón, Nivel 4, Corte 374');
+ }
+});
+test('una ubicación libre, el detalle del socavón y el bloqueo por estado siguen funcionando',()=>{
+ const ui=inspectionControls('Taller');
+ ui.choose('Otra ubicación…');
+ ui.type('guia   Norte 380w');
+ assert.equal(ui.location.value,'Guía Norte 380w');
+ assert.equal(ui.popup,null);
+ for(const typed of ['Socavón','socabon']){
+  ui.type(typed);
+  assert.equal(ui.popup.open,true);
+  ui.popup.cancel.onclick();
+  assert.equal(ui.location.value,'Guía Norte 380w');
+ }
+ ui.choose('Socavón (interior de mina)');
+ const {nivel,corteLugar}=ui.popup.detail.elements;
+ nivel.value='4e2';ui.accept();
+ assert.match(ui.popup.message.textContent,/solo números/);
+ nivel.value='4';corteLugar.value='374';ui.accept();
+ assert.equal(ui.location.value,'Socavón, Nivel 4, Corte 374');
+ ui.edit().onclick();
+ assert.equal(ui.popup.detail.elements.nivel.value,'4');
+ assert.equal(ui.popup.detail.elements.corteLugar.value,'Corte 374');
+ ui.popup.detail.elements.nivel.value='8';ui.popup.oncancel({preventDefault(){}});
+ assert.equal(ui.location.value,'Socavón, Nivel 4, Corte 374');
+ for(const state of ['readOnly','disabled']){
+  ui.location[state]=true;ui.controller.update();
+  assert.ok(ui.selector.hidden||ui.selector.disabled);
+  assert.equal(ui.edit(),undefined);
+  ui.location[state]=false;ui.controller.update();
+ }
 });
 test('una revista guarda una sola ubicación en la ficha local, el historial y la corrección central',()=>{
  const {split,format}=require('../inspection-location.js');
