@@ -3,19 +3,11 @@
 #productionModuleHome>p{text-align:center}
 /* La perforadora completa se reconoce sin texto ni recortes. */
 #productionHomeActions{
- display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);grid-template-rows:1fr auto 1fr;
+ display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
  align-items:center;justify-items:center;column-gap:4px;max-width:36rem;margin:20px auto 0;
 }
 #workspace[hidden]+#productionHomeActions,body:has(#productionHome:enabled) #productionHomeActions{display:none}
-#productionHomeLogo{grid-area:1/2/4/3;display:block;width:clamp(7rem,15vw,9rem);height:auto;mix-blend-mode:lighten}
-#productionHomeActions #productionSync{display:contents}
-#productionHomeActions #sync{grid-area:2/1}
-#productionHomeActions #logout{grid-area:2/3}
-#productionHomeActions .productionSyncDetails{
- grid-area:3/1;align-self:start;justify-self:stretch;display:grid;gap:3px;padding-top:3px;color:#fff;text-align:center
-}
-#productionHomeActions .productionSyncDetails small{white-space:normal;overflow-wrap:anywhere}
-#productionHomeActions #headerLastSync{opacity:.72}
+#productionHomeLogo{display:block;width:clamp(7rem,15vw,9rem);height:auto;mix-blend-mode:lighten}
 @media(max-width:390px){
  #productionHomeActions{margin-inline:-10px;column-gap:12px}
  #productionHomeLogo{width:clamp(5rem,calc(50vw - 5rem),7rem)}
