@@ -61,13 +61,17 @@ function archivoCopiar_(SQL, fuente, sourceId, data, bytes) {
     const guardar = db.prepare("INSERT OR REPLACE INTO registros VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     try {
       const pruebas = new Set((data.assets || []).filter((r) => r.isTestAsset === true).map((r) => r.id).concat((data.closedTestAssets || []).map((r) => r.id)));
+      const esPrueba = (serie, r) => !!(r == null ? void 0 : r.assetId) && (pruebas.has(r.assetId) || serie === "warehouseMovements" && r.isTestAsset === true);
       const movimientosBodega = new Map((data.warehouseMovements || []).filter((r) => r == null ? void 0 : r.id).map((r) => [r.id, r]));
       for (const serie of fuente.series) {
         if (data[serie] !== void 0 && !Array.isArray(data[serie])) throw Error("Colección central inválida: " + serie);
         const vistos = /* @__PURE__ */ new Set();
         for (const r of data[serie] || []) {
-          const padre = fuente.clave === "produccion" && serie === "incomes" && ((r == null ? void 0 : r.sourceWarehouseMovementId) || (r == null ? void 0 : r.sourceDeliveryId) && "plaza-" + r.sourceDeliveryId);
-          if ((r == null ? void 0 : r.assetId) && (pruebas.has(r.assetId) || serie === "warehouseMovements" && r.isTestAsset === true) || !archivoConfirmado_(fuente.clave, serie, r) || padre && !archivoConfirmado_("produccion", "warehouseMovements", movimientosBodega.get(padre))) {
+          const padres = fuente.clave === "produccion" && serie === "incomes" ? [r == null ? void 0 : r.sourceWarehouseMovementId, (r == null ? void 0 : r.sourceDeliveryId) && "plaza-" + r.sourceDeliveryId].filter(Boolean) : [];
+          if (esPrueba(serie, r) || !archivoConfirmado_(fuente.clave, serie, r) || padres.some((id) => {
+            const padre = movimientosBodega.get(id);
+            return esPrueba("warehouseMovements", padre) || !archivoConfirmado_("produccion", "warehouseMovements", padre);
+          })) {
             resumen.omitidos++;
             continue;
           }

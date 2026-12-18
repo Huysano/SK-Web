@@ -53,16 +53,19 @@ function archivoCopiar_(SQL, fuente, sourceId, data, bytes) {
     try {
       const pruebas = new Set((data.assets || []).filter(r=>r.isTestAsset===true).map(r=>r.id)
         .concat((data.closedTestAssets || []).map(r=>r.id)));
+      const esPrueba = (serie,r) => !!r?.assetId &&
+        (pruebas.has(r.assetId) || (serie==='warehouseMovements' && r.isTestAsset===true));
       const movimientosBodega = new Map((data.warehouseMovements || []).filter(r=>r?.id).map(r=>[r.id,r]));
       for (const serie of fuente.series) {
         if (data[serie] !== undefined && !Array.isArray(data[serie])) throw Error('Colección central inválida: '+serie);
         const vistos = new Set();
         for (const r of data[serie] || []) {
-          const padre = fuente.clave === 'produccion' && serie === 'incomes' &&
-            (r?.sourceWarehouseMovementId || (r?.sourceDeliveryId && 'plaza-'+r.sourceDeliveryId));
-          if ((r?.assetId && (pruebas.has(r.assetId) || (serie==='warehouseMovements' && r.isTestAsset===true))) ||
-              !archivoConfirmado_(fuente.clave, serie, r) ||
-              (padre && !archivoConfirmado_('produccion','warehouseMovements',movimientosBodega.get(padre)))) {
+          const padres = fuente.clave==='produccion' && serie==='incomes'
+            ? [r?.sourceWarehouseMovementId,r?.sourceDeliveryId && 'plaza-'+r.sourceDeliveryId].filter(Boolean) : [];
+          if (esPrueba(serie,r) || !archivoConfirmado_(fuente.clave,serie,r) || padres.some(id=>{
+            const padre=movimientosBodega.get(id);
+            return esPrueba('warehouseMovements',padre) || !archivoConfirmado_('produccion','warehouseMovements',padre);
+          })) {
             resumen.omitidos++; continue;
           }
           if (vistos.has(r.id)) throw Error('Identificador repetido dentro de '+serie+'. Revisa la fuente.');

@@ -813,7 +813,24 @@ function initialCustodyArea_(row){
   const label=String(row.areaAsignadaRevision.value??row.areaAsignada??'').trim().replace(/^Bodega Plaza Blending$/i,'Plaza Blending');
   return custodyAreas_().find(x=>x.toLowerCase()===warehouseReference_(label).toLowerCase())||'';
 }
-function collaboratorSyncCapabilities_(){return{testAssetLifecycleV1:typeof historyTestAssetArchiveReady_==='function'&&historyTestAssetArchiveReady_(),assetCustodyV1:true,operationalHistoryV1:typeof historyQuery_==='function',collaboratorRevisionsV1:true,actaYearDeletionV1:true,actaYearDateDeletionV2:true,archiveDateCorrectionV1:true,unnumberedActasV1:true}}
+function testAssetBookHasHistory_(book){
+ return ['historyState','historyReceipts','historyWarehouseBase','historySpareBase','historyCutIndex','historyDocumentIndex'].some(key=>book&&Object.prototype.hasOwnProperty.call(book,key));
+}
+function testAssetLifecycleReady_(book){
+ const historyParts=[typeof historyTestAssetArchiveReady_,typeof historySqlQuery_,typeof historyArchiveVersion_,typeof historySqlEngine_,
+  typeof historyQuery_,typeof historyReceipt_,typeof historyKey_,typeof historyOperationalMovements_];
+ if(historyParts.some(type=>type!=='undefined')){
+  return historyParts.every(type=>type==='function')&&historyTestAssetArchiveReady_();
+ }
+ if(testAssetBookHasHistory_(book))return false;
+ // En el proyecto de un solo archivo, los respaldos independientes tienen sus
+ // propias propiedades. Un puntero histórico en este proyecto exige sus módulos.
+ try{
+  const properties=PropertiesService.getScriptProperties().getProperties();
+  return !Object.keys(properties).some(key=>/^SK_HISTORY_(?:SQL_|ARCHIVE_)/.test(key)||/^SQLITE_COPIA_(?:central|produccion|production|desmin|obras|selectivos)$/.test(key));
+ }catch{return false;}
+}
+function collaboratorSyncCapabilities_(book){return{testAssetLifecycleV1:testAssetLifecycleReady_(book),assetCustodyV1:true,operationalHistoryV1:typeof historyQuery_==='function',collaboratorRevisionsV1:true,actaYearDeletionV1:true,actaYearDateDeletionV2:true,archiveDateCorrectionV1:true,unnumberedActasV1:true}}
 function nextRevision_(previous){return new Date(Math.max(Date.now(),(Date.parse(previous)||0)+1)).toISOString()}
 function plazaIncomeCapabilities_(){return{assetCustodyV1:true,operationalHistoryV1:typeof historyQuery_==='function',assetAvailabilityV1:true,selectivosWarehouseV1:true,obrasWarehouseV1:true,desminWarehouseV1:true,collaboratorRevisionsV1:true,movementReceiptsV1:true,independentMovementGroupsV1:true,inventoryLoansV1:true,loanReturnsV1:true,externalIncomeV1:true,mineExitsV1:true,mineReturnOwnerV2:true,mineSegoviaV1:true,mineSegoviaRepairOnly:true,mineRepairDestinationV1:true,externalMarkSeparator:'-',minePrefixes:{'Providencia':'P','El Silencio':'S','Carla':'C','Alianza':'L'}}}
 function validatePlazaIncomeContext_(row,asset){
@@ -934,8 +951,6 @@ function testAssetCentralRows_(cloud,assetId){
 }
 function adminCloseTestAsset_(q,auth){
  if(auth?.role!=='owner')throw new Error('Solo el administrador maestro puede cerrar una prueba.');
- if(typeof historyTestAssetArchiveReady_!=='function'||!historyTestAssetArchiveReady_()||typeof testWarehousePlans_!=='function'||typeof applyTestWarehousePlan_!=='function'||typeof testAssetMarkRelease_!=='function')
-  throw new Error('Actualiza todos los módulos centrales antes de cerrar una prueba.');
  const id=q.assetId;
  if(typeof id!=='string'||!id.trim()||id.length>150||typeof q.expectedMark!=='string'||typeof q.expectedUpdatedAt!=='string'||!q.expectedUpdatedAt)
   throw new Error('Sincroniza y selecciona la ficha de prueba antes de cerrarla.');
@@ -945,6 +960,7 @@ function adminCloseTestAsset_(q,auth){
   if(!fileId)throw new Error('No se encontró la base central de la prueba.');
   // La recuperación automática de traslados modificaría los libros durante la validación.
   const cloud=readFile_(fileId),receipts=cloud.closedTestAssets||[];
+  if(!testAssetLifecycleReady_(cloud))throw new Error('Revisa los módulos de historial de la central antes de cerrar una prueba.');
   let receipt=receipts.find(row=>row.id===id);
   if(receipt?.status==='closed')return json_({ok:true,alreadyClosed:true,assetId:id,markReleased:receipt.markReleased||'',updatedAt:cloud.updatedAt});
   const asset=(cloud.assets||[]).find(row=>row.id===id);
@@ -1656,7 +1672,7 @@ function adminSync_(incoming,since,auth,productionVersions,historyClient){
   const id=findFile_(),cloud=id?readFile_(id,lock):{},baseUpdatedAt=cloud.updatedAt||'',changes={},recovered=completePendingAssetMarks_(cloud);
   if(typeof historyRequireClient_==='function')historyRequireClient_(cloud,{operationalHistoryV1:historyClient});
   const submitted=incoming||{};
-  if(submitted.assets?.some(row=>row?.isTestAsset===true&&row.syncState==='pending')&&!collaboratorSyncCapabilities_().testAssetLifecycleV1)
+  if(submitted.assets?.some(row=>row?.isTestAsset===true&&row.syncState==='pending')&&!testAssetLifecycleReady_(cloud))
    throw new Error('Actualiza los módulos de historial de la central antes de sincronizar activos de prueba.');
   incoming=pendingAfterTestClosure_(submitted,cloud.closedTestAssets);
   if(['assets','novelties','blendingIncomes','blendingDeliveries'].some(name=>submitted[name]?.length!==incoming[name]?.length))since='';
@@ -1677,8 +1693,8 @@ function adminSync_(incoming,since,auth,productionVersions,historyClient){
   const hasPending=Object.keys(incoming||{}).some(name=>Array.isArray(incoming[name])&&incoming[name].some(x=>x&&x.id&&x.syncState==='pending'));
   if(!hasPending){
    if(recovered)writeFile_(id,cloud);
-   if(!recovered&&since&&baseUpdatedAt===since)return respond(cloud,{ok:true,capabilities:collaboratorSyncCapabilities_(),notModified:true,updatedAt:baseUpdatedAt});
-   return respond(cloud,{ok:true,capabilities:collaboratorSyncCapabilities_(),data:cloud,updatedAt:cloud.updatedAt||''});
+   if(!recovered&&since&&baseUpdatedAt===since)return respond(cloud,{ok:true,capabilities:collaboratorSyncCapabilities_(cloud),notModified:true,updatedAt:baseUpdatedAt});
+   return respond(cloud,{ok:true,capabilities:collaboratorSyncCapabilities_(cloud),data:cloud,updatedAt:cloud.updatedAt||''});
   }
   Object.keys(incoming||{}).forEach(name=>{if(name==='schema'||name==='updatedAt'||!Array.isArray(incoming[name]))return;changes[name]=incoming[name].filter(x=>x&&x.id&&x.syncState==='pending').map(x=>Object.assign({},x,{syncState:'synced'}))});
   if(deletions.length){
@@ -1728,8 +1744,8 @@ function adminSync_(incoming,since,auth,productionVersions,historyClient){
   validateAssetSerials_(cloud.assets||[],(changes.assets||[]).filter(row=>editedAssets.has(row.id)),Array.from(criterionRows.values()));
   const marking=assignAssetMarks_(cloud,changes.assets||[],auth);if(changes.assets)changes.assets=marking.assets;delete changes.assetMarkRegistry;delete changes.warehouseQuantityHistory;delete changes.warehouseInventories;
   const merged=merge_(cloud,changes);if(marking.registry.length)merged.assetMarkRegistry=marking.registry;writeFile_(id,merged);
-  if(!recovered&&since&&baseUpdatedAt===since&&!marking.changed&&!marking.assets.some(asset=>asset.markingPolicy==='letters-v1'||asset.legacyUnmarked))return respond(merged,{ok:true,capabilities:collaboratorSyncCapabilities_(),acknowledged:true,updatedAt:merged.updatedAt});
-  return respond(merged,{ok:true,capabilities:collaboratorSyncCapabilities_(),data:merged,updatedAt:merged.updatedAt});
+  if(!recovered&&since&&baseUpdatedAt===since&&!marking.changed&&!marking.assets.some(asset=>asset.markingPolicy==='letters-v1'||asset.legacyUnmarked))return respond(merged,{ok:true,capabilities:collaboratorSyncCapabilities_(merged),acknowledged:true,updatedAt:merged.updatedAt});
+  return respond(merged,{ok:true,capabilities:collaboratorSyncCapabilities_(merged),data:merged,updatedAt:merged.updatedAt});
  }finally{lock.releaseLock()}
 }
 
@@ -3006,18 +3022,20 @@ function testWarehousePlans_(central,assetId){
  const criteria=new Map((central.inventoryCriteria||[]).map(item=>[item.id,item]));
  const plans=[];
  for(const target of [PROD_,...SATELLITES_]){
+  const version=typeof historyArchiveVersion_==='function'?historyArchiveVersion_(target.id):null;
   const file=productionDataFile_(target);
   if(!file){
-   if(historyArchiveVersion_(target.id))throw new Error('Falta la base operativa de '+target.label+' asociada a su archivo.');
+   if(version)throw new Error('Falta la base operativa de '+target.label+' asociada a su archivo.');
    continue;
   }
   const book=productionReadData_(file,target),all=book.warehouseMovements||[];
-  if(historyArchiveVersion_(target.id)&&historySqlQuery_(target.id,{assetId,limit:1}).total)
+  if(typeof historyArchiveVersion_!=='function'&&testAssetBookHasHistory_(book))throw new Error('Revisa los módulos de historial de '+target.label+' antes de cerrar la prueba.');
+  if(version&&historySqlQuery_(target.id,{assetId,limit:1}).total)
    throw new Error('Hay movimientos archivados del activo en '+target.label+'. Revisa el histórico antes de cerrar.');
   const rows=all.filter(row=>row.assetId===assetId),ids=new Set(rows.map(row=>row.id));
   if(ids.size!==rows.length)throw new Error('Hay movimientos repetidos de prueba en '+target.label+'.');
   for(const row of rows){
-   const item=criteria.get(row.itemId),receipt=historyReceipt_(book,'warehouseMovements',row.id);
+   const item=criteria.get(row.itemId),receipt=book.historyReceipts?.warehouseMovements?.['$'+row.id];
    if(row.isTestAsset!==true||!row.id||row.quantity!==1||item?.isFixedAsset!==true||truthy_(item.isYtSpare)||
       row.target!=='warehouse'||row.bridgePending||row.status!=='synced'||receipt?.v||Number(receipt?.e||0)!==0)
     throw new Error('Hay un movimiento sin confirmar, sin identificar como prueba o con efecto de saldo en '+target.label+'.');
@@ -3045,7 +3063,7 @@ function applyTestWarehousePlan_(plan,assetId){
  for(const row of rows)if(remove.has(row.id)&&(row.assetId!==assetId||row.isTestAsset!==true||JSON.stringify(row)!==expected.get(row.id)))
   throw new Error('Un movimiento de prueba cambió. Revisa el cierre de '+plan.target.label+'.');
  book.warehouseMovements=remaining;
- for(const id of remove)if(book.historyReceipts?.warehouseMovements)delete book.historyReceipts.warehouseMovements[historyKey_(id)];
+ for(const id of remove)if(book.historyReceipts?.warehouseMovements)delete book.historyReceipts.warehouseMovements['$'+id];
  // El cliente reemplaza las filas hasta este corte, incluidas las que tenía de la prueba.
  book.warehouseRevision=(Number(book.warehouseRevision)||0)+1;
  book.warehouseCleanupRevision=book.warehouseRevision;

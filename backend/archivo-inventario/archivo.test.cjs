@@ -106,3 +106,21 @@ test('una escritura incompleta o IDs ambiguos no cambian el archivo vigente ni l
   await assert.rejects(h.ctx.copiarHistorialConfirmado(),/repetido/);assert.equal(h.propiedades.get(clave),vigente);
   central.blendingIncomes.pop();await h.ctx.copiarHistorialConfirmado();assert.equal(h.leer('central','SELECT * FROM registros').length,1);
 });
+
+test('los ingresos derivados solo se archivan cuando todas sus referencias pertenecen a movimientos operativos confirmados',async()=>{
+  const h=entorno(),source=(id,assetId,prueba)=>({id,assetId,isTestAsset:prueba,status:'synced'});
+  const ingreso=(id,refs)=>({id,partId:'p',cantidad:1,createdAt:hora,...refs});
+  const operativos=[source('plaza-real','operativo',false),source('real-bodega','operativo',false)];
+  h.entrada('sk-web-central.json',{blendingIncomes:[]});
+  h.entrada('sk-web-production.json',{
+    warehouseMovements:[...operativos,source('plaza-ensayo','prueba',true),source('ensayo-bodega','prueba',true)],
+    incomes:[ingreso('aceptado',{sourceDeliveryId:'real'}),ingreso('desde-plaza',{sourceDeliveryId:'ensayo'}),
+      ingreso('desde-bodega',{sourceWarehouseMovementId:'ensayo-bodega'}),
+      ingreso('referencias-mixtas',{sourceWarehouseMovementId:'real-bodega',sourceDeliveryId:'ensayo'}),
+      ingreso('sin-padre',{sourceWarehouseMovementId:'faltante'})]
+  });
+  await h.ctx.copiarHistorialConfirmado();
+  assert.deepEqual(h.leer('produccion',"SELECT id FROM registros WHERE serie='incomes' ORDER BY id"),[{id:'aceptado'}]);
+  assert.deepEqual(h.leer('produccion',"SELECT id FROM registros WHERE serie='warehouseMovements' ORDER BY id"),
+    [{id:'plaza-real'},{id:'real-bodega'}]);
+});

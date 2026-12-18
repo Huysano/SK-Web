@@ -13,7 +13,7 @@ function runtime(cloud=fixture()){
  const lock={waitLock(){assert.equal(s.held,false);s.held=true},releaseLock(){assert(s.held);s.held=false;s.release++}};
  const c=vm.createContext({});vm.runInContext(code,c);
  s.held=false;
- Object.assign(c,{historyTestAssetArchiveReady_:()=>true,LockService:{getScriptLock:()=>lock},findFile_:()=>'id',readFile_:()=>plain(s.cloud),
+ Object.assign(c,{testAssetLifecycleReady_:()=>true,LockService:{getScriptLock:()=>lock},findFile_:()=>'id',readFile_:()=>plain(s.cloud),
   writeFile_:(id,value)=>{assert(s.held);s.cloud=plain(value);s.writes++},json_:value=>plain(value),
   testAssetMarkRelease_:(cloud,asset,mark)=>({ownerMine:'sandra k',code:mark}),
   testWarehousePlans_:()=>{if(s.breakAt==='preflight')throw Error('preflight');return s.books.slice()},

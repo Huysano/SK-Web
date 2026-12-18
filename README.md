@@ -16,9 +16,11 @@ Primera etapa: aplicación local-first para tablet con Personal, registro de act
 
 ## Servicio central e historial
 
-La instalación actual incluye cuatro archivos: `Code.gs`, `OperacionHistorial.gs`, `Historial.gs` y `MotorHistorial.gs`, además del manifiesto. Usa el [paquete completo](backend/archivo-inventario/SK-Web-Apps-Script.zip) y sigue las [instrucciones de instalación](backend/archivo-inventario/README.md). Primero se actualiza la implementación web; después se ejecuta `activarHistorialInventario` en el mismo proyecto. Las indicaciones de versiones anteriores que mencionan solo `Code.gs` quedan sustituidas por este paquete.
+La central admite dos configuraciones. Con un solo archivo, `Code.gs` administra los JSON de Drive y el archivador independiente puede generar copias SQLite. Para actualizar una instalación de ese tipo se reemplaza el contenido de `Código.gs` y se actualiza la implementación web existente.
 
-El JSON conserva Personal, catálogo, saldos, fichas de activos con su estado vigente, registros de los últimos siete días y operaciones todavía abiertas. El historial completo se consulta en SQLite por fechas y páginas. Las consultas mantienen los permisos de cada aplicación y no vuelven a guardar el archivo completo en el dispositivo.
+La configuración con historial integrado utiliza también `OperacionHistorial.gs`, `Historial.gs` y `MotorHistorial.gs`. Para instalar o actualizar ese servicio, usa el [paquete completo](backend/archivo-inventario/SK-Web-Apps-Script.zip) y sus [instrucciones](backend/archivo-inventario/README.md).
+
+Con el historial integrado y el recorte activo, el JSON conserva Personal, catálogo, saldos, fichas de activos con su estado vigente, registros de los últimos siete días y operaciones todavía abiertas. El historial completo se consulta en SQLite por fechas y páginas. Las consultas mantienen los permisos de cada aplicación y no vuelven a guardar el archivo completo en el dispositivo.
 
 El primer corte conserva los saldos registrados. Los conteos físicos y sus diferencias se registran desde **SK Web → Inventario de bodega**, con rol Administrador. El archivado comprueba la copia antes de retirar registros del JSON; mantiene los préstamos abiertos, traslados sin recibir y controles de reintentos. Los pendientes locales se conservan al actualizar.
 
@@ -187,4 +189,4 @@ En SK Web, el administrador maestro puede marcar **Activo de prueba** al crear u
 
 Para terminar, abre la ficha sincronizada en el mismo módulo, con internet, y pulsa **Eliminar prueba y liberar marca**. La central comprueba las referencias en las bodegas, retira los movimientos propios y libera la marca al completar el cierre. Los dispositivos reconcilian sus pendientes en la siguiente sincronización. El cierre se puede reintentar si se interrumpe.
 
-La opción se habilita al sincronizar con la implementación central actualizada de `Code.gs`, `Historial.gs` y `OperacionHistorial.gs`. Si se mantiene el archivador independiente anterior, actualízalo también para que excluya los movimientos de prueba de las copias SQLite.
+Antes de crear la primera prueba, actualiza el archivador independiente si está activo. En la central de un solo archivo, actualiza `Código.gs` y su implementación web. En la central con historial integrado, actualiza el paquete completo. La opción se habilita tras sincronizar. Una instalación parcial o una base ya recortada requiere sus módulos de historial para comprobar el cierre.

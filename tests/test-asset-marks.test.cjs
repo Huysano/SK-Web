@@ -7,7 +7,7 @@ function backend(initial={}){
  const ctx=vm.createContext({LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})}});
  vm.runInContext(source,ctx);
  let cloud=structuredClone(initial);
- ctx.historyTestAssetArchiveReady_=()=>true;
+ ctx.PropertiesService={getScriptProperties:()=>({getProperties:()=>({})})};
  ctx.findFile_=()=>'fixture';
  ctx.readFile_=()=>structuredClone(cloud);
  ctx.writeFile_=(_,value)=>{cloud=JSON.parse(JSON.stringify(value));};
