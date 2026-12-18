@@ -471,6 +471,25 @@ body:has(.adminHomeMenuOverlay) > #adminBack{display:none}
 @media(max-width:720px){#noveltyEditDialog .editFields{grid-template-columns:minmax(0,1fr)}}
 /* Las etiquetas conservan su énfasis. Los valores, incluso los de solo lectura, tienen peso normal. */
 :is(#noveltyForm,#noveltyEditDialog) :is(input,select,option,textarea,.skCalendarMirror,.assetPersonDetails,.novSelectedAsset span){font-weight:400!important}
+#novDescriptionButton,
+#novDescriptionMenu button{
+  font:400 1rem/1.2 system-ui,sans-serif;color:#173d59;text-align:left;
+  text-transform:none;letter-spacing:normal;white-space:normal;overflow-wrap:anywhere;
+}
+#novDescriptionButton{
+  width:100%;min-height:44px;padding:4px 10px;border:1px solid #ccd8e0;background:#fff;
+}
+#novDescriptionMenu{
+  display:grid;grid-auto-rows:max-content;gap:4px;max-height:320px;overflow:auto;margin-top:5px;padding:5px;
+  border:1px solid #ccd8e0;border-radius:8px;background:#fff;
+}
+#novDescriptionMenu[hidden]{display:none}
+#novDescriptionMenu button{
+  min-height:35px;padding:2px 8px;background:#f7f9fa;
+}
+#novDescriptionMenu .novDescriptionHint,#novDescriptionButton .novDescriptionHint{
+  margin-left:.35em;color:#526474;font-size:.95em;
+}
 #novAssetSearchStatus:empty{display:none}
 #assetNoveltyQuery .novNote{overflow-wrap:anywhere}
 #assetNoveltyQuery .novNote summary{cursor:pointer;color:#235777;font-size:.8rem}
