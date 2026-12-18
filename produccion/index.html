@@ -53,20 +53,28 @@ main form,main .tableWrap{color:#172033}
 #stockLookupTable :is(th,td):nth-child(2),#warehousePanel:has([data-view="stock"][aria-pressed="true"]) table :is(td:not([colspan]),th):nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
 @media(max-width:480px){.stockLookupFilters{grid-template-columns:1fr}}
 #sheetPurchasesExcel{margin-bottom:10px}
-#record #partOptions{--reference-width:36px;gap:2px 6px;margin-top:3px;padding:2px}
+#record #partOptions{--reference-width:36px;--stock-width:7.65rem;gap:2px 6px;margin-top:3px;padding:2px}
+#partOptions:has(.inventoryReferenceLink){--link-column:var(--reference-width)}
+#partOptions:has(.partCodeCopy){--code-column:8.5rem}
 #record #partOptions .partResult{
- display:flex;align-items:center;min-width:0;gap:2px;border:1px solid #cbd9e2;
+ display:grid;grid-template-columns:var(--link-column,0px) minmax(0,1fr) var(--code-column,0px);
+ align-items:center;min-width:0;gap:0;border:1px solid #cbd9e2;
  background:#fff;border-radius:6px
 }
 #record #partOptions .selectPart{
- flex:1;min-width:0;align-self:stretch;grid-template-columns:minmax(0,1fr) auto;
- gap:2px 6px;min-height:29px;align-content:center;padding:2px 5px;border:0;
+ grid-column:2;grid-row:1;min-width:0;align-self:stretch;grid-template-columns:minmax(0,1fr);
+ gap:2px 6px;min-height:29px;align-content:stretch;padding:2px 5px;border:0;
  border-radius:5px;font-size:.83rem;font-weight:500;line-height:1.2
 }
+#record #partOptions .selectPart:has(.partAvailable){grid-template-columns:minmax(0,1fr) var(--stock-width)}
 #record #partOptions .spareName{display:inline;font:inherit}
 #record #partOptions :is(.spareUse,.inventoryAliasMatch){font-size:.78rem;line-height:1.2;overflow-wrap:anywhere}
-#record #partOptions .partAvailable{grid-column:2;grid-row:1;white-space:nowrap;font-size:.78rem}
-#record #partOptions .inventoryReferenceLink{min-height:29px;padding:0;font-size:.75rem}
+#record #partOptions .partAvailable{
+ grid-column:2;grid-row:1;place-self:stretch;display:flex;align-items:center;justify-content:space-between;
+ gap:3px;padding-inline:7px 3px;border-left:1px solid #d7e1e7;font-size:.78rem;font-weight:400
+}
+#record #partOptions .partAvailable strong{font-size:.86rem;font-weight:700;color:#173d59;overflow-wrap:anywhere}
+#record #partOptions .inventoryReferenceLink{grid-area:1/1;min-height:29px;padding:0;font-size:.75rem}
 #record button.partCodeCopy{
  display:inline-flex;align-items:center;justify-content:center;gap:4px;width:auto;max-width:100%;
  min-height:25px;padding:2px 5px;border:0;border-radius:5px;background:#e8f1f7;color:#154760;
@@ -75,7 +83,7 @@ main form,main .tableWrap{color:#172033}
 #record button.partCodeCopy svg{flex:none;width:15px;height:15px}
 @media(min-width:421px){.partCodeCopy span::before{content:"Cód. "}}
 #record button.partCodeCopy:is(:hover,:focus-visible){background:#d4e7f4;outline:1px solid #427b94}
-#record #partOptions .partCodeCopy{flex:none;max-width:36%;margin-right:2px}
+#record #partOptions .partCodeCopy{grid-area:1/3;min-width:0;margin-right:2px}
 #partCopyNotice:not(:empty){
  position:fixed;bottom:calc(1rem + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
  width:max-content;max-width:calc(100% - 9rem);overflow-wrap:anywhere;z-index:70;pointer-events:none;
@@ -111,13 +119,23 @@ main form,main .tableWrap{color:#172033}
  #record button.partCodeCopy{min-height:29px}
 }
 @media(max-width:520px){
- #record #partOptions .partResult:has(.partCodeCopy) .selectPart{grid-template-columns:minmax(0,1fr)}
- #record #partOptions .partResult:has(.partCodeCopy) .partAvailable{grid-area:auto;justify-self:start}
  #draft li{gap:4px;padding-inline:4px}
  #draft .spareName{font-size:.86rem}
  .quantityStepper{grid-template-columns:4.5rem auto;gap:4px}
  .quantityButtons{flex-direction:column-reverse;gap:2px}
  #draft .quantityButtons button{height:31px}
+}
+@media(max-width:620px),(min-width:961px) and (max-width:1199px){
+ #record #partOptions{--stock-width:4.2rem;--reference-width:32px}
+ #partOptions:has(.partCodeCopy){--code-column:6.5rem}
+ #partOptions .partCodeCopy span::before{content:none}
+ #record #partOptions .partAvailable{flex-direction:column;justify-content:center;gap:0;font-size:.7rem;padding-inline:2px;line-height:1.05}
+ #record #partOptions .partAvailable strong{align-self:stretch;text-align:right;padding-right:5px}
+ #record #partOptions .partCodeCopy{gap:2px;padding-inline:2px}
+}
+@media(max-width:520px){
+ #record #partOptions .partResult{grid-template-columns:var(--link-column,0px) minmax(0,1fr)}
+ #record #partOptions .partCodeCopy{grid-area:2/2;justify-self:start;max-width:calc(100% - 8px);margin:0 4px 2px;padding-inline:5px}
 }
 @media(max-width:420px){
  .quantityStepper{grid-template-columns:3.1rem auto}
@@ -196,6 +214,52 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 #record :is(.skCalendarText,.skCalendarEditor,.skCalendarIcon){height:34px;min-height:34px}
 #record :is(.skCalendarEditor,.skCalendarMirror){padding:0 4px;font-size:1rem}
 #record .skCalendarIcon{flex-basis:30px;width:30px}
+@media(min-width:360px) and (max-width:659px){
+ #record .recordControl:has(>input[type="search"]){
+  display:grid;grid-template-columns:clamp(6.5rem,28vw,9rem) minmax(0,1fr);gap:0
+ }
+ #record .recordControl:has(>input[type="search"]) .recordCaption{
+  display:grid;place-items:center;text-align:center;padding:2px 4px;line-height:1.1;
+  font-size:.71rem;letter-spacing:normal;background:#eef4f8;color:#21465f;
+  border:1px solid #cbd3da;border-right:0;border-radius:8px 0 0 8px
+ }
+ #record .recordControl>input[type="search"]{border-radius:0 8px 8px 0;padding-inline:5px}
+}
+@media(min-width:660px){
+ #record{--caption:clamp(7.5rem,19vw,13rem)}
+ #record .recordControl{display:grid;grid-template-columns:var(--caption) minmax(0,1fr);gap:0}
+ #record .equipmentTypes{position:relative;padding-inline-start:var(--caption)}
+ #record .equipmentTypes legend{position:absolute;inset:0 auto 0 0;width:var(--caption);margin:0}
+ #record :is(.recordCaption,.equipmentTypes legend),#record .quantityField label{
+  display:flex;align-items:center;justify-content:center;flex-direction:row;
+  background:#eef4f8;color:#21465f;border:1px solid #cbd3da;border-right:0;
+  border-radius:8px 0 0 8px;padding:2px 8px;font-size:.81rem;line-height:1.15;
+  text-align:center;letter-spacing:.015em
+ }
+ #record :is(.recordCaption,.equipmentTypes legend){min-height:38px}
+ #record .equipmentTypes label,#record .skCalendarControls{height:38px}
+ #record :is(.recordControl>input,.skCalendarControls,.equipmentTypes label:first-of-type,.quantityField input){
+  border-start-start-radius:0;border-end-start-radius:0
+ }
+ #record :is(.skCalendarEditor,.skCalendarMirror){padding-inline:9px}
+ #record .quantityStepper{grid-template-columns:auto auto}
+ #record .quantityField{grid-template-columns:auto 3.6rem;gap:0}
+ #record .quantityField label{padding-inline:5px;font-size:.73rem}
+ #record .quantityField input{height:var(--control)}
+}
+@media(min-width:660px) and (max-width:960px){
+ #record :is(.recordCaption,.equipmentTypes legend){font-size:.75rem}
+ #record .recordEquipment .equipmentTypes{grid-template-columns:1fr minmax(max-content,1.8fr);font-size:.85rem}
+ #record .shiftOptions{grid-template-columns:3fr 4fr 5fr}
+}
+@media(min-width:961px) and (max-width:1199px){
+ .quantityField label span{display:none}
+ .quantityField abbr{display:inline}
+ #record .quantityField{grid-template-columns:auto 3rem}
+ #draft .partCodeCopy span::before{content:none}
+ #draft li{gap:5px}
+ #draft small{column-gap:4px}
+}
 #accessStatus{margin:8px 0}
 #accessStatus:empty{display:none}
 .productionViews{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:16px}
@@ -289,13 +353,13 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 </style>
 <link rel="stylesheet" href="warehouse.css?v=20261218-141021"><script defer src="../movement-time.js?v=1"></script><script defer src="warehouse-store.js?v=20261218-073921"></script>
 <script defer src="../sync-config.js"></script><script defer src="../spare-catalog.js"></script><script defer src="../spare-groups.js?v=20261124-otros-nombres"></script><script defer src="sync-protocol.js?v=20261213-170506"></script><link rel="stylesheet" href="consumption-reports.css?v=4-cabecera"><script defer src="purchase-workbook.js?v=20261120-codigo-elemento"></script><script defer src="consumption-reports.js?v=20261213-170506"></script><script defer src="../asset-sort.js?v=20261218-002206"></script>
-<script defer src="../asset-record-rules.js?v=20261218-101241"></script><script defer src="../asset-field-compat.js?v=2"></script><script defer src="../asset-search.js?v=20261216-033740"></script><script defer src="../app-entry.js?v=20261217-150303"></script><script defer src="history-query.js?v=20261213-170506"></script><script defer src="app.js?v=20261218-144137"></script><script defer src="consumption-pdf.js?v=1"></script><script defer src="../consumption-query-v2.js?v=20261201-registrado-por"></script>
+<script defer src="../asset-record-rules.js?v=20261218-101241"></script><script defer src="../asset-field-compat.js?v=2"></script><script defer src="../asset-search.js?v=20261216-033740"></script><script defer src="../app-entry.js?v=20261217-150303"></script><script defer src="history-query.js?v=20261213-170506"></script><script defer src="app.js?v=20261218-145257"></script><script defer src="consumption-pdf.js?v=1"></script><script defer src="../consumption-query-v2.js?v=20261201-registrado-por"></script>
 <script defer src="install-ui.js?v=20261217-065314"></script><script defer src="../plaza/spare-picker.js?v=20261124-ver-buscadores"></script><script defer src="warehouse.js?v=20261218-135027"></script>
 <link rel="stylesheet" href="../date-calendar.css?v=4"><script defer src="../date-calendar.js?v=20261217-234723"></script><link rel="stylesheet" href="../inventory-reference.css?v=20261218-111230"><script src="../inventory-reference.js?v=20261218-070535"></script><link rel="stylesheet" href="../app-update-icon.css?v=20261127-version-visible"><script src="../record-text-limits.js?v=texto150-20261204-092549"></script><link rel="stylesheet" href="../login.css?v=20261212-125457">
 <link rel="stylesheet" href="../asset-directory.css?v=20261217-234723">
 </head>
 <body>
-<header id="productionHeader" class="productionAppHeader" hidden><div class="productionBrand"><img class="productionHeaderLogo" src="./produccion-perforadora-192.png" width="44" height="44" alt="Producción"><div class="appVersionStamp">Versión <time datetime="2026-12-18T14:41:37-05:00">18/12/2026 · 14:41</time></div></div>
+<header id="productionHeader" class="productionAppHeader" hidden><div class="productionBrand"><img class="productionHeaderLogo" src="./produccion-perforadora-192.png" width="44" height="44" alt="Producción"><div class="appVersionStamp">Versión <time datetime="2026-12-18T14:52:57-05:00">18/12/2026 · 14:52</time></div></div>
 <div id="productionHomePath" role="navigation" aria-label="Ubicación en Producción">
  <button id="productionHome" type="button" disabled>INICIO</button>
 </div>
@@ -395,7 +459,7 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 <div id="recordPanel" role="region" aria-labelledby="mechanicTitle" hidden>
 <form id="record">
 <div class="productionField recordDateShift">
-<label>Fecha<input name="fechaISO" type="text" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" required></label>
+<label class="recordControl"><span class="recordCaption">Fecha</span><input name="fechaISO" type="text" inputmode="numeric" placeholder="DD/MM/AAAA" maxlength="10" required></label>
 <fieldset class="equipmentTypes shiftOptions">
 <legend>Turno</legend>
 <label><input type="radio" name="turno" value="D" checked required> Día</label>
@@ -409,11 +473,11 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 <label><input type="radio" name="tipoEquipo" value="YT" checked> YT</label>
 <label><input type="radio" name="tipoEquipo" value="Columna"> Columna</label>
 </fieldset>
-<label>Inventario de origen<input id="inventoryOrigin" readonly></label>
+<label class="recordControl"><span class="recordCaption">Inventario de origen</span><input id="inventoryOrigin" readonly></label>
 </div>
 <div id="machinePicker" class="productionField">
 <input type="hidden" name="assetId">
-<label>EQUIPO
+<label class="recordControl"><span class="recordCaption">Equipo</span>
 <input id="machineSearch" type="search" placeholder="Modelo, marca, serial, mina o ubicación…" autocomplete="off" aria-controls="machineOptions">
 </label>
 <div id="machineOptions" class="machineOptions" hidden></div>
@@ -422,11 +486,11 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 <span id="partCopyNotice" role="status"></span>
 <ul id="draft" class="productionField" hidden></ul>
 <div id="partPicker" class="productionField">
-<label>Seleccionar repuesto<input id="partSearch" type="search" placeholder="Ítem, código o nombre" autocomplete="off" aria-controls="partOptions"></label>
+<label class="recordControl"><span class="recordCaption">Seleccionar repuesto</span><input id="partSearch" type="search" placeholder="Ítem, código o nombre" autocomplete="off" aria-controls="partOptions"></label>
 <div id="partOptions" class="machineOptions partOptions spareResults" hidden></div>
 </div>
 <div id="responsiblePicker" class="productionField">
-<label>Mecánico o responsable<input id="personSearch" type="search" autocomplete="off" placeholder="Buscar por documento o nombre…" aria-controls="responsibleOptions"></label>
+<label class="recordControl"><span class="recordCaption">Mecánico o responsable</span><input id="personSearch" type="search" autocomplete="off" placeholder="Documento o nombre" aria-controls="responsibleOptions"></label>
 <div id="responsibleOptions" class="machineOptions partOptions" hidden></div>
 </div>
 <input type="hidden" name="responsableId">

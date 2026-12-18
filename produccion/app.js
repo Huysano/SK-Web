@@ -468,7 +468,13 @@ function paintPartCards(container,rows,origin,query,choose){
   button.append(partDescription(row,query));
   if(Array.isArray(state.incomes)){
    const quantity=document.createElement('span');quantity.className='partAvailable';
-   quantity.textContent='Existencia: '+stockFor(row,origin);button.append(quantity);
+   const amount=stockFor(row,origin);
+   if(container===partCards){
+    const number=document.createElement('strong');
+    number.textContent=amount;
+    quantity.append('Existencia: ',number);
+   }else quantity.textContent='Existencia: '+amount;
+   button.append(quantity);
   }
   button.onclick=()=>{if(!saving)choose(row)};
   if(container===partCards)return consumptionOption(button,row);
