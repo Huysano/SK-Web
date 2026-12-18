@@ -3,6 +3,11 @@
  'use strict';
  const collator=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
  const esc=value=>String(value??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+ const upTip='M2.5 5.5 6 2l3.5 3.5',downTip='M2.5 10.5 6 14l3.5-3.5';
+ function sortArrow(direction){
+  const tips=direction===1?upTip:direction===-1?downTip:upTip+downTip;
+  return '<svg viewBox="0 0 12 16" width=".75em" height="1em" style="vertical-align:-.13em" focusable="false" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2v12'+tips+'"/></svg>';
+ }
  const valueOf=value=>{
   const text=String(value??'').trim();
   return /^(?:—|no aplica|sin registro)$/i.test(text)?'':text;
@@ -58,7 +63,7 @@
   function heading(id){
    const {key,title,name}=fields.get(String(id));
    const items=active(),index=items.findIndex(item=>item.key===key),entry=items[index];
-   const arrow=entry?(entry.dir===1?'↑':'↓')+'<sup>'+(index+1)+'</sup>':'↕';
+   const arrow=sortArrow(entry?.dir)+(entry?'<sup>'+(index+1)+'</sup>':'');
    const hint=entry?'Prioridad '+(index+1)+'. '+toggleHint(entry):'Ordenar por '+name+' en orden ascendente';
    return button(key,'toggle',hint,esc(title)+' <span aria-hidden="true">'+arrow+'</span>','assetSortHeading');
   }

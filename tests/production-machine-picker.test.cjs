@@ -26,7 +26,7 @@ test('el buscador de consumos muestra la baja de la YT28 19 y permite elegir una
  }
  const cells=row=>Array.from(row.innerHTML.matchAll(/<span>(.*?)<\/span>/g),m=>m[1].replaceAll(/<\/?mark>|<span class="assetExternalMine">/g,''));
  const rows=search('');
- assert.match(results.rows[0].innerHTML,/data-sort-key="number"[^>]*Número de clase[^>]*># <span aria-hidden="true">↕/);
+ assert.match(results.rows[0].innerHTML,/data-sort-key="number"[^>]*Número de clase[^>]*># <span aria-hidden="true"><svg\b/);
  assert.match(results.rows[0].innerHTML,/data-sort-key="clase"[^>]*>Clase /);
  assert.match(results.rows[0].innerHTML,/>Mina propietaria .*?>Asignada a .*?>Ubicación /);
  assert.match(results.rows[0].innerHTML,/data-sort-key="observations"[^>]*>Observaciones /);

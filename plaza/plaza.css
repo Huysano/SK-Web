@@ -221,6 +221,14 @@
  .plazaAssetQueryHeading{align-items:stretch}.plazaAssetQueryHeading button{width:100%}
  .plazaAssetFilters{grid-template-columns:minmax(0,1fr)}
  .plazaAssetTableWrap tr{height:2.75rem}
+ .plazaAssetQuery .plazaAssetTableWrap td,
+ .plazaAssetQuery .plazaAssetTableWrap th button.assetSortHeading{padding-inline:.35rem}
+ .plazaAssetQuery .plazaAssetTableWrap th button.assetSortHeading{min-height:2.75rem}
+ .plazaAssetQuery .plazaAssetTableWrap td:not(:last-child){
+  max-width:min(52vw,17rem);white-space:normal;overflow-wrap:anywhere
+ }
+ .plazaAssetQuery .plazaAssetTableWrap td:nth-child(2){max-width:min(34vw,10rem)}
+ .plazaAssetQuery .plazaAssetTableWrap td:first-child{max-width:calc(6ch + .7rem)}
  :is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice{min-height:2.75rem}
 }
 @media(max-width:540px){

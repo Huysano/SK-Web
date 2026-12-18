@@ -110,8 +110,8 @@ test('Registros y Novedades muestran el consecutivo primero, sin usarlo ni resal
   assert.equal(novelty.innerHTML,html.replaceAll(' aria-pressed="false"',''));
   if(term==='7B'||term==='9C')assert.equal(html,'');
   else {
-   assert.match(html,/assetListHeader"><span class="assetClassNumber"><button[^>]*data-sort-key="number"[^>]*># <span aria-hidden="true">↕/);
-   assert.match(html,/data-sort-key="label"[^>]*>Clase <span aria-hidden="true">↕/);
+   assert.match(html,/assetListHeader"><span class="assetClassNumber"><button[^>]*data-sort-key="number"[^>]*># <span aria-hidden="true"><svg\b/);
+   assert.match(html,/data-sort-key="label"[^>]*>Clase <span aria-hidden="true"><svg\b/);
    assert.match(html,/<abbr title="Número de clase">#<\/abbr><\/span><span class="assetListValue">5A<\/span>/);
    if(term==='5A'){
     assert.doesNotMatch(html,/data-id="class-only"/);
@@ -253,11 +253,15 @@ test('las flechas agregan y alternan criterios, permiten moverlos y quitarlos si
   {id:'c',model:'29',mark:'2'},{id:'d',model:'28',mark:''},{id:'e',model:'27',mark:'1',external:true}
  ]);
  const ids=()=>order.order(rows,r=>r,r=>r.external).map(r=>r.id).join('');
- assert.match(order.heading('number'),/Ordenar por Número de clase.*↕/);
+ const arrowPath=key=>order.heading(key).match(/<svg\b[^>]*stroke="currentColor"[^>]*><path d="([^"]+)"/)[1];
+ const neutral=arrowPath('number');
+ assert.match(order.heading('number'),/Ordenar por Número de clase/);
  assert.equal(ids(),'abcde');
  order.change('model');order.change('mark');
  assert.equal(ids(),'bdcae');
- assert.match(order.heading('mark'),/↑<sup>2/);
+ const ascending=arrowPath('mark');
+ assert.notEqual(ascending,neutral);
+ assert.match(order.heading('mark'),/Cambiar a descendente.*<\/svg><sup>2/);
  assert.match(order.bar(),/1\. Modelo ↑.*2\. Marca ↑/);
  assert.equal(other.active().length,0);
  order.change('mark','earlier');
@@ -265,7 +269,9 @@ test('las flechas agregan y alternan criterios, permiten moverlos y quitarlos si
  assert.equal(order.change('mark','earlier'),false);
  order.change('mark');
  assert.equal(ids(),'abcde');
- assert.match(order.heading('mark'),/↓<sup>1/);
+ assert.notEqual(arrowPath('mark'),neutral);
+ assert.notEqual(arrowPath('mark'),ascending);
+ assert.match(order.heading('mark'),/Cambiar a ascendente.*<\/svg><sup>1/);
  assert.equal(order.active().length,2);
  order.change('mark','later');
  assert.equal(ids(),'bdace');

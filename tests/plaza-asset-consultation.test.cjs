@@ -49,7 +49,7 @@ test('consulta y selectores comparten columnas, orden, ubicación y búsqueda si
  for(const tag of ['span','th']){
   const heading=h.api.heading(tag,order);
   assert.deepEqual([...heading.matchAll(/<button [^>]+>([^<]+)</g)].map(match=>match[1].trim()),columns);
-  assert.equal((heading.match(/↕/g)||[]).length,columns.length);
+  assert.equal((heading.match(/<span aria-hidden="true"><svg\b/g)||[]).length,columns.length);
  }
  const html=h.api.pickerHTML(rows,query,asset=>({attributes:'data-asset="'+asset.id+'"',message:asset.id==='external'?'Solo consulta':''}),order);
  for(const markup of [html,rows.map(row=>h.api.cells(row,query,'query')).join('')]){

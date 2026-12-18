@@ -1,5 +1,5 @@
-const CACHE='sk-desmin-shell-20261217-234723';
-const files=['../asset-sort.js?v=20261216-105438','../asset-directory.css?v=20261217-234723','../produccion/history-query.js?v=20261213-170506',
+const CACHE='sk-desmin-shell-20261218-002206';
+const files=['../asset-sort.js?v=20261218-002206','../asset-directory.css?v=20261217-234723','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
  "./",
