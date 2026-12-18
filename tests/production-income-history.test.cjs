@@ -20,14 +20,15 @@ function runtime(){
  let local=structuredClone({...central,stockAdjustment:true,parts:[part],pending:[]});
  const c=vm.createContext({sessionPolicy,state:structuredClone(local),session:{token:'online',expiresAt:Date.now()+60000,user:{document:'doc',role:'admin'}},saving:false,syncing:false,syncRequested:false,syncFailed:false,syncConnectionFailed:false,countSelection:'',countDirty:false,countSaving:false,
   window:{addEventListener(){}},document:{addEventListener(){},hidden:false},setTimeout:()=>1,clearTimeout(){},setInterval(){},navigator:{onLine:true},crypto:{randomUUID},today:()=>date,readDate:()=>date,
-  status:message=>{c.message=message},stockStatus:(form,message)=>{c.formMessage=message},paintSync(){},paint(){},console:{error(){}},
+  status:message=>{c.message=message},stockStatus:(form,message)=>{c.formMessage=message},paintSync(){c.paintProductionSyncHeader()},paint(){},console:{error(){}},
   changeState:async(document,update)=>{if(update)local=structuredClone(update(structuredClone(local)));return structuredClone(local)},
   api:async(action,payload)=>backend.productionSync_(payload)});
  c.canSync=()=>c.session?.expiresAt>Date.now();
  vm.runInContext(fs.readFileSync('spare-catalog.js','utf8'),c);
  vm.runInContext(fs.readFileSync('produccion/sync-protocol.js','utf8'),c);
  c.catalog=()=>[part];
- const nodes=new Map();c.byId=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',close(){},showModal(){}});return nodes.get(id)};c.confirm=()=>true;c.displayDate=x=>x;
+ const nodes=new Map();c.byId=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',classList:{toggle(){}},setAttribute(){},close(){},showModal(){}});return nodes.get(id)};c.confirm=()=>true;c.displayDate=x=>x;
+ vm.runInContext(source.slice(source.indexOf('function paintProductionSyncHeader('),source.indexOf('function paintSync(')),c);
  vm.runInContext(source.slice(source.indexOf('function canSaveStock('),source.indexOf('const trailingParts=')),c);
  vm.runInContext(source.slice(source.indexOf('const incomeMovements='),source.indexOf('function filterParts(')),c);
  vm.runInContext(source.slice(source.indexOf('async function saveStock('),source.indexOf('for(const view of stockViews){')),c);
@@ -144,5 +145,7 @@ test('nineteen stale deletions remain reviewable without blocking a new income; 
  r.c.confirm=()=>false;await r.c.discardRejectedIncomeChanges();assert.equal(r.read().incomeChanges.length,19);
  r.c.confirm=()=>true;await r.c.discardRejectedIncomeChanges();assert.equal(r.read().incomeChanges.length,0);
  assert.deepEqual(r.central(),centralBefore);assert.equal(r.c.stockFor(part,'YT29'),7);
- await r.c.sync();assert.equal(r.c.syncFailed,false);assert.match(r.c.message,/SINCRONIZADO/);
+ await r.c.sync();assert.equal(r.c.syncFailed,false);
+ assert.equal(r.c.byId('headerSyncNote').textContent,'Todos los registros confirmados.');
+ assert.match(r.c.message,/rechazado\(s\) retirado/);
 });

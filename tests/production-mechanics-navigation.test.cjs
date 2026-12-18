@@ -21,6 +21,7 @@ function navigation(role){
  });
  const menu=byId('mechanicMenu');
  menu.querySelector=()=>buttons.find(button=>button.getAttribute('aria-pressed')==='true');
+ byId('productionQueries').querySelector=()=>({textContent:'CONSUMOS'});
  byId('showCountHistory').hidden=role==='mechanic';
  const c=vm.createContext({byId,mechanicMenu:menu,mechanicButtons:buttons,mechanicTitle:byId('mechanicTitle'),module:'mechanic',
   session:{user:{role}},permits:(user,scope)=>user.role==='admin'||scope==='mechanic',change:byId('back'),breadcrumb:byId('crumb'),countSaving:false,countDirty:false,
@@ -38,12 +39,14 @@ test('each mechanics action opens one panel and Back returns to the buttons, inc
  const {c,buttons,byId,menu,visiblePanels}=navigation('admin');
  c.showConsumptionView();
  assert.deepEqual(visiblePanels(),[]);assert.equal(menu.hidden,false);assert.equal(c.mechanicTitle.textContent,'MECÁNICA');
+ assert.equal(c.breadcrumb.textContent,'Mecánica');
  const titles=['INGRESOS','CONSUMOS','CONSULTAS','EXISTENCIAS','INVENTARIOS CERRADOS'];
  assert.equal(buttons.length,titles.length);
  for(const [index,button] of buttons.entries()){
   button.onclick();c.paintNavigation();
   assert.equal(menu.hidden,true);assert.deepEqual(visiblePanels(),[button.getAttribute('aria-controls')]);
   assert.equal(c.mechanicTitle.textContent,titles[index]);assert.equal(c.mechanicTitle.hidden,false);assert.equal(c.change.hidden,false);
+  assert.equal(c.breadcrumb.textContent,'Mecánica / '+titles[index]+(titles[index]==='CONSULTAS'?' / CONSUMOS':''));
   c.goBack();assert.equal(menu.hidden,false);assert.deepEqual(visiblePanels(),[]);assert.equal(button.focused,true);
  }
  byId('showCountHistory').onclick();c.leaveCurrent=()=>false;c.goBack();

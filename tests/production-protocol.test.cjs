@@ -68,13 +68,34 @@ test('discarding reviewed rejections preserves unsent work, newer conflicts and 
  assert.equal(summary.total,5);assert.equal(summary.rejected,2);assert.equal(summary.waiting,3);
 });
 
-test('header shows the latest downloaded data while still identifying unresolved work',()=>{
+function headerContext(){
  const app=fs.readFileSync('produccion/app.js','utf8'),nodes=new Map();
  const byId=id=>{if(!nodes.has(id))nodes.set(id,{classList:{toggle(){}},setAttribute(){}});return nodes.get(id)};
- const c=vm.createContext({window:context.window,state:{lastSyncAt:'2026-11-10T23:04:00Z',lastFetchedAt:'2026-11-11T10:36:00Z',incomeChanges:[{syncRejected:true}]},session:{user:{role:'admin'}},syncing:false,syncFailed:true,byId,paintInventoryPending(){},paintOfflineEntry(){}});
- vm.runInContext(app.slice(app.indexOf('function paintSync('),app.indexOf('let syncRequested=false')),c);c.paintSync();
+ const c=vm.createContext({window:{...context.window},state:{lastSyncAt:'2026-11-10T23:04:00Z',lastFetchedAt:'2026-11-11T10:36:00Z',incomeChanges:[{syncRejected:true}]},session:{user:{role:'admin'}},syncing:false,syncFailed:true,byId,paintInventoryPending(){},paintOfflineEntry(){}});
+ vm.runInContext(app.slice(app.indexOf('function paintProductionSyncHeader('),app.indexOf('let syncRequested=false')),c);
+ return c;
+}
+test('header shows the latest downloaded data while still identifying unresolved work',()=>{
+ const c=headerContext(),byId=c.byId;c.paintSync();
  assert.match(byId('headerLastSync').textContent,/Datos: 11\/11\/2026/);
  assert.match(byId('pendingBadge').title,/0 por enviar · 1 requieren revisión/);
  assert.equal(byId('reviewIncomeConflicts').hidden,false);
  c.session.user.role='assistant';c.paintSync();assert.equal(byId('reviewIncomeConflicts').hidden,true);
+});
+
+test('home with two modules shows confirmation only after both have synchronized',()=>{
+ const c=headerContext(),warehouse={name:'Bodega',total:2,rejected:1};
+ c.window.SKProductionWarehouse={permits:()=>true,syncSummary:()=>warehouse};
+ c.paintProductionSyncHeader();
+ assert.equal(c.byId('pendingBadge').textContent,'3');
+ assert.equal(c.byId('headerSyncNote').textContent,'1 por enviar · 2 requieren revisión');
+ c.state.incomeChanges=[];c.syncFailed=false;warehouse.total=0;warehouse.rejected=0;
+ c.paintProductionSyncHeader();
+ assert.match(c.byId('headerSyncNote').textContent,/Falta sincronizar Bodega/);
+ warehouse.at=warehouse.confirmed='2026-11-11T12:00:00Z';warehouse.failed=true;
+ c.paintProductionSyncHeader();
+ assert.match(c.byId('headerSyncNote').textContent,/Error de sincronización/);
+ warehouse.failed=false;c.paintProductionSyncHeader();
+ assert.equal(c.byId('headerSyncNote').textContent,'Todos los registros confirmados.');
+ assert.equal(c.byId('pendingBadge').textContent,'✓');
 });

@@ -2,7 +2,10 @@
 'use strict';
 const byId=id=>document.getElementById(id);
 const form=byId('record'),fields=form.elements;
-const status=message=>{byId('status').textContent=message};
+const status=(message,fromSync=false)=>{
+ const node=byId('status');node.textContent=message;
+ node.toggleAttribute('data-sync-feedback',fromSync);
+};
 const inventoryOrigin='29';
 byId('inventoryOrigin').value=inventoryOrigin;
 function createDeviceAccess(namespace) {
@@ -631,7 +634,18 @@ function filterMachines(){
  count.textContent=rules.assetCount(hits.length);count.hidden=machineOptions.hidden;
 }
 machineSearch.oninput=filterMachines;
+function paintProductionOperator(){
+ const user=session?.user;
+ if(!user)return;
+ const matches=row=>!row.deleted&&((user.personId&&row.id===user.personId)||String(row.documento??'').trim()===String(user.document).trim());
+ const warehousePeople=window.SKProductionWarehouse?.snapshot?.catalog?.personal||[];
+ const cargo=row=>String(row?.cargo||'').trim().replace(/^No informado$/i,'');
+ byId('operatorName').textContent=user.name;
+ byId('operatorRole').textContent=cargo((state.personal||[]).find(matches))||cargo(warehousePeople.find(matches))||
+  (user.roles?.length?user.roles:[user.role]).map(role=>roleLabels[role]||role).join(' · ');
+}
 function paint(){
+ paintProductionOperator();
  const selected=selectedMachine();
  fields.assetId.value=selected?.id??'';
  selectedMachineLabel=selected?labelAsset(selected):'';
@@ -698,26 +712,50 @@ byId('exportInventoryPending').onclick=()=>{
  const url=URL.createObjectURL(new Blob([JSON.stringify(data,null,2)],{type:'application/json'}));
  const link=document.createElement('a');link.href=url;link.download='Inventarios_pendientes_'+today()+'.json';document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 };
+function paintProductionSyncHeader(){
+ const warehouse=window.SKProductionWarehouse,summary=window.SKProductionSync.pendingSummary(state);
+ const sources=[];
+ if(!warehouse||session&&warehouse.permits(session.user,'mechanic')){
+  sources.push({name:'Mecánica',...summary,at:state.lastFetchedAt||state.lastSyncAt,confirmed:state.lastSyncAt,busy:syncing,failed:syncFailed});
+ }
+ if(warehouse&&session&&warehouse.permits(session.user,'warehouse'))sources.push(warehouse.syncSummary());
+ const count=sources.reduce((n,source)=>n+source.total,0),rejected=sources.reduce((n,source)=>n+source.rejected,0);
+ const busy=sources.some(source=>source.busy),failed=sources.some(source=>source.failed);
+ const missing=sources.filter(source=>!source.confirmed).map(source=>source.name);
+ const complete=sources.length>0&&!busy&&!failed&&!count&&!missing.length;
+ const label=busy?'Sincronizando':'Sincronizar',badge=byId('pendingBadge'),button=byId('sync');
+ button.disabled=busy;
+ button.classList.toggle('isSyncing',busy);
+ byId('syncLabel').textContent=label;
+ badge.className='pendingBadge'+(failed||rejected?' error':complete?' synced':'');
+ badge.textContent=count?String(count):busy?'↻':failed?'!':complete?'✓':'0';
+ const pendingLabel=count?(count-rejected)+' por enviar'+(rejected?' · '+rejected+' requieren revisión':''):'';
+ const note=[busy?'Sincronizando…':failed&&!count?'Error de sincronización':'',pendingLabel].filter(Boolean).join(' · ')
+  ||(complete?'Todos los registros confirmados.':missing.length?'Falta sincronizar '+missing.join(' y ')+'.':'Sin sincronizar');
+ byId('headerSyncNote').textContent=note;
+ badge.title=note;
+ badge.setAttribute('aria-label',badge.title);
+ const times=sources.map(source=>Date.parse(source.at)).filter(Number.isFinite);
+ const date=new Date(Math.max(...times));
+ byId('headerLastSync').textContent=Number.isNaN(date.getTime())?'SIN SINCRONIZAR':
+  (count?'Datos: ':'Sinc. ')+date.toLocaleDateString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'})+' '+date.toLocaleTimeString('es-CO',{timeZone:'America/Bogota',hour:'numeric',minute:'2-digit'});
+ byId('refreshOfflineData').disabled=busy;
+}
 function paintSync(){
  paintInventoryPending();
- const summary=window.SKProductionSync.pendingSummary(state),count=summary.total,badge=byId('pendingBadge'),button=byId('sync');
- const complete=Boolean(state.lastSyncAt)&&!count;
- const label=syncing?'Sincronizando':'Sincronizar';
- button.disabled=syncing;
- button.classList.toggle('isSyncing',syncing);
- byId('syncLabel').textContent=label;
- badge.className='pendingBadge'+(syncFailed?' error':!syncing&&complete?' synced':'');
- badge.textContent=count?String(count):syncing?'↻':syncFailed?'!':complete?'✓':'0';
- badge.title=count?summary.waiting+' por enviar · '+summary.rejected+' requieren revisión':syncing?label:syncFailed?'Error de sincronización':complete?'Todo sincronizado':'Sin sincronizar';
- badge.setAttribute('aria-label',badge.title);
+ const summary=window.SKProductionSync.pendingSummary(state);
+ if(state.lastSyncAt&&!syncing&&!syncFailed&&!summary.total){
+  const feedback=byId('status');
+  if(feedback.hasAttribute('data-sync-feedback'))status('');
+  for(const node of [feedback,...document.querySelectorAll('#mechanicsWorkspace [data-stock-status]')]){
+   const text=node.textContent.replace(/ · PENDIENTES? DE SINCRONIZAR\.$/,'.');
+   if(text!==node.textContent)node.textContent=text;
+  }
+ }
  const review=byId('reviewIncomeConflicts');
  review.hidden=!summary.incomeRejected||session?.user.role!=='admin';
  review.textContent='REVISAR CAMBIOS RECHAZADOS ('+summary.incomeRejected+')';
- const date=new Date(state.lastFetchedAt||state.lastSyncAt);
- byId('headerLastSync').textContent=Number.isNaN(date.getTime())?'SIN SINCRONIZAR':
-  (count?'Datos: ':'Sinc. ')+date.toLocaleDateString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric'})+' '+date.toLocaleTimeString('es-CO',{timeZone:'America/Bogota',hour:'numeric',minute:'2-digit'});
- byId('refreshOfflineData').disabled=syncing;
- paintOfflineEntry();window.SKProductionWarehouse?.paintHeader?.();
+ paintProductionSyncHeader();paintOfflineEntry();
 }
 let syncRequested=false,syncTimer=0,retryAfter=0,lastSyncAttempt=0;
 function scheduleSync(delay=1500){
@@ -745,8 +783,10 @@ async function sync(){
 async function performSync(){
  if(!session||!sessionPolicy.check())return {ok:false,error:'Inicia sesión para sincronizar.'};
  if(!navigator.onLine){syncFailed=true;syncConnectionFailed=true;paintSync();return {ok:false,error:'Sin conexión. Los registros siguen guardados.'};}
- if(!canSync()){syncFailed=true;paintSync();const error='Inicia sesión con internet para renovar la sincronización. Tus registros siguen guardados.';status(error);return {ok:false,error};}
+ if(!canSync()){syncFailed=true;paintSync();const error='Inicia sesión con internet para renovar la sincronización. Tus registros siguen guardados.';status(error,true);return {ok:false,error};}
  if(window.SKProductionWarehouse&&(window.SKProductionWarehouse.module==='warehouse'||!window.SKProductionWarehouse.permits(session.user,'mechanic')))return window.SKProductionWarehouse.sync();
+ const warehouse=window.SKProductionWarehouse;
+ const syncBoth=warehouse&&!warehouse.module&&warehouse.permits(session.user,'warehouse');
  const active=session,document=active.user.document;let syncError='',countAttempted=false,again;
  syncing=true;syncFailed=false;syncConnectionFailed=false;lastSyncAttempt=Date.now();paintSync();
  try{
@@ -775,9 +815,9 @@ async function performSync(){
     if(!syncFailed)sessionPolicy.synced(active.token);
     syncError=fresh.pending.find(row=>row.syncError)?.syncError||fresh.incomeChanges.find(row=>row.syncError)?.syncError||fresh.countSyncError||'';
     const summary=window.SKProductionSync.pendingSummary(fresh);
-    status(!syncFailed?'SINCRONIZADO · todos los registros confirmados.':summary.rejected?
+    if(syncFailed)status(summary.rejected?
      'Datos actualizados · '+summary.waiting+' por enviar · '+summary.rejected+' requieren revisión. '+(summary.incomeRejected?'Abre REVISAR CAMBIOS RECHAZADOS para ver el motivo y conservar la versión central.':syncError):
-     'Sincronización parcial · '+summary.waiting+' pendiente(s). '+syncError);
+     'Sincronización parcial · '+summary.waiting+' pendiente(s). '+syncError,true);
     paint();
    }
    const sentIds=new Set(received.map(row=>row.id));
@@ -790,10 +830,15 @@ async function performSync(){
    deviceAccess.revokeToken(active.token);
    if(session===active){byId('logout').click();byId('accessStatus').textContent=error.message+'. Los registros pendientes siguen guardados.';}
   }
-  if(session===active){syncFailed=true;syncConnectionFailed=error.connectionFailure===true;status(error.message);}
+  if(session===active){syncFailed=true;syncConnectionFailed=error.connectionFailure===true;status(error.message,true);}
   console.error('Sincronización de Producción:',error);
  }finally{syncing=false;paintSync();}
- return {ok:!syncFailed,error:syncError};
+ const mechanicResult={ok:!syncFailed,error:syncError};
+ if(syncBoth&&session===active&&warehouse.permits(active.user,'warehouse')){
+  const warehouseResult=await warehouse.sync();
+  if(!warehouseResult.ok)return warehouseResult;
+ }
+ return mechanicResult;
 }
 function resumeSync(){
  if(!document.hidden&&!sync.promise&&Date.now()-lastSyncAttempt>=30000)scheduleSync(300);
@@ -1008,6 +1053,7 @@ function showQueryType(panel){
   byId(target).hidden=target!==panel;
  }
  byId('consumptionInventory').hidden=panel==='incomeQueries';
+ window.SKProductionWarehouse?.paintNavigation?.();
  if(panel==='incomeQueries')paintIncomeQueries();
  else if(panel==='queries')window.dispatchEvent(new Event('skweb-open-queries'));
  else paintConsumptionReport();
@@ -1101,7 +1147,7 @@ async function openWorkspace({offlineAccess=!navigator.onLine}={}){
  const active=session;
  const stored=await changeState(active.user.document);
  if(session!==active)return;
- state=stored;
+ state=stored;status('');
  byId('showCountHistory').hidden=!['admin','assistant'].includes(session.user.role);
  if(countAccount!==session.user.document){
   countAccount=session.user.document;countReport=null;countStatus('');
@@ -1110,8 +1156,6 @@ async function openWorkspace({offlineAccess=!navigator.onLine}={}){
  }
  placeInstallControls(document.querySelector('.productionToolbar'));
  byId('access').hidden=true;byId('productionHeader').hidden=false;byId('workspace').hidden=offlineAccess;byId('productionSync').hidden=offlineAccess;byId('offlineEntry').hidden=true;syncFailed=false;
- byId('operatorName').textContent=session.user.name;
- byId('operatorRole').textContent=(session.user.roles||[session.user.role]).map(role=>roleLabels[role]||role).join(' · ');
  for(const view of stockViews){
   view.form.elements.fechaISO.value=displayDate(today());
  }
@@ -1286,9 +1330,9 @@ byId('refreshOfflineData').onclick=async event=>{
  }
  button.disabled=true;feedback.textContent='Actualizando los datos…';
  try{
-  await sync();
+  const result=await sync();
   if(session!==active)return;
-  if(syncFailed){feedback.textContent=byId('status').textContent||'No se pudo actualizar. Puedes continuar con los datos guardados.';paintOfflineEntry();}
+  if(syncFailed||result?.ok===false){feedback.textContent=result?.error||byId('status').textContent||'No se pudo actualizar. Puedes continuar con los datos guardados.';paintOfflineEntry();}
   else byId('continueOffline').click();
  }finally{button.disabled=false}
 };

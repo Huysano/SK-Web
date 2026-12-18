@@ -5,6 +5,7 @@
  const scope=satellite?window.SKWarehouseScope:'production',name=satellite||'Producción';
  const headingText=satellite?'BODEGA '+name.toUpperCase():'BODEGA DE PRODUCCIÓN';
  let account='',snapshot={},view='home',warehouseDirty=false,busy=false,savingMovement=false,module='',exportRows=[],timer,activeSync;
+ let warehouseSyncFailed=false;
  const spareGroups=window.SKSpareGroups;
  const stockExpanded=new Map();
  let selectedReturnId='',openingHistoryFrom='home',selectedDirectoryId='',classSource;
@@ -107,7 +108,10 @@
   infoToggle.setAttribute('aria-expanded',String(expanded));
  }
  infoToggle.onclick=()=>showWarehouseInfo(warehouseNote.hidden);
- const tell=message=>{feedback.textContent=message};
+ const tell=(message,fromSync=false)=>{
+  feedback.textContent=message;
+  if(!satellite)feedback.toggleAttribute('data-sync-feedback',fromSync);
+ };
  const openingHistoryButton=button(openingHistoryLabel,()=>setView('openingHistory'));
  openingHistoryButton.hidden=true;form.after(openingHistoryButton);
  form.addEventListener('input',()=>{warehouseDirty=true});form.addEventListener('change',()=>{warehouseDirty=true});
@@ -941,6 +945,7 @@
   }
  }
  function paintWarehouse(){
+  if(!satellite)window.paintProductionOperator?.();
   const ready=snapshot.settings?.enabled;
   if(!snapshot.catalog){
    warehouseNote.textContent='Para registrar movimientos, sincroniza una vez y descarga los criterios de la bodega. Mientras tanto, puedes abrir las pantallas.';
@@ -963,15 +968,20 @@
   if(view==='return'){renderReturns();if(!form.hidden)recipientPicker.refresh();}
   else if(!form.hidden){choices();recipientPicker.refresh();}
   if(!form.hidden)updateKeeper();
-  renderTable();paintNavigation();if(module==='warehouse')paintHeader();
+  renderTable();paintNavigation();paintHeader();
+ }
+ function syncSummary(){
+  const rows=pending();
+  return {name:'Bodega',total:rows.length,rejected:rows.filter(row=>row.syncRejected).length,
+   at:snapshot.syncedAt,confirmed:snapshot.syncedAt,busy,failed:warehouseSyncFailed};
  }
  function paintHeader(){
+  if(!satellite){paintProductionSyncHeader();return;}
   if(module!=='warehouse'||!session)return;
   const count=pending().length,badge=byId('pendingBadge');badge.textContent=count?String(count):busy?'↻':snapshot.syncedAt?'✓':'0';badge.className='pendingBadge'+(!count&&snapshot.syncedAt?' synced':'');badge.title=count+' movimientos de bodega pendientes';
   byId('headerLastSync').textContent=snapshot.syncedAt?'Sinc. '+new Date(snapshot.syncedAt).toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',hour:'numeric',minute:'2-digit'}):'SIN SINCRONIZAR';
   byId('sync').disabled=busy;
-  if(satellite&&busy)tell('Sincronizando…');
-  if(!satellite)byId('status').textContent=count?'BODEGA · '+count+' movimientos pendientes.':busy?'BODEGA · SINCRONIZANDO…':snapshot.syncedAt?'BODEGA · Todos los movimientos confirmados.':'BODEGA · Sincroniza para descargar los datos.';
+  if(busy)tell('Sincronizando…');
  }
  async function load(){
   if(!session)return;const active=session;account=active.user.document;const local=await store.read(account);if(session===active){snapshot=local;paintWarehouse();}
@@ -981,11 +991,22 @@
   const child=module==='warehouse'?view!=='home':module==='mechanic'&&mechanicMenu.hidden;
   change.hidden=!module||!both&&!child;
   mechanicTitle.hidden=module!=='mechanic';
-  breadcrumb.hidden=module!=='warehouse';
-  if(!breadcrumb.hidden){
+  breadcrumb.hidden=false;
+  if(module==='warehouse'){
    const query=historyQueries.get(view);
    const label=query?['Consultas',query.section,query.label].filter(Boolean).join(' / '):view==='home'?'':actions.find(([,key])=>key===view)?.[0]||view;
    breadcrumb.textContent=label?'Bodega / '+label:'Bodega';
+  }else if(module==='mechanic'){
+   const path=['Mecánica'];
+   if(child)path.push(mechanicTitle.textContent);
+   if(!byId('productionQueries').hidden){
+    const tab=byId('productionQueries').querySelector('.productionViews button[aria-pressed="true"]');
+    if(tab)path.push(tab.textContent);
+   }
+   breadcrumb.textContent=path.join(' / ');
+  }else{
+   breadcrumb.textContent='Inicio';
+   breadcrumb.hidden=Boolean(satellite);
   }
   byId('productionHome').disabled=!module||!both&&!child;
  }
@@ -1037,13 +1058,17 @@
    else void load().then(()=>{if(navigator.onLine)void synchronize()});
   }else if(module==='mechanic'){showConsumptionView();paint();paintSync();if(navigator.onLine)scheduleSync(0);}
   paintNavigation();
+  if(!satellite)paintHeader();
  }
  async function synchronize(){
   if(activeSync)return activeSync;
   const active=session;if(!active||!permits(active.user,'warehouse'))return {ok:true};
-  if(!navigator.onLine||!canSync()){tell(!navigator.onLine?'Sin conexión. Los movimientos siguen guardados en este equipo.':'Inicia sesión con conexión para sincronizar la bodega.');return {ok:false};}
+  if(!navigator.onLine||!canSync()){
+   const error=!navigator.onLine?'Sin conexión. Los movimientos siguen guardados en este equipo.':'Inicia sesión con conexión para sincronizar la bodega.';
+   warehouseSyncFailed=true;paintHeader();tell(error,true);return {ok:false,error};
+  }
   activeSync=(async()=>{
-   busy=true;paintHeader();
+   busy=true;warehouseSyncFailed=false;paintHeader();
    try{
     let again;
     do{
@@ -1063,10 +1088,15 @@
      again=(fresh.pending||[]).some(row=>!row.syncRejected);
     }while(again&&navigator.onLine);
     if(!pending().length)sessionPolicy.synced(active.token);
-    tell(pending().length?'Datos actualizados. Revisa los movimientos rechazados.':'Bodega sincronizada. Todos los movimientos confirmados.');return {ok:!pending().length};
+    if(pending().length)tell(satellite?'Datos actualizados. Revisa los movimientos rechazados.':'Datos actualizados. Revisa los movimientos pendientes.',true);
+    else if(satellite)tell('Bodega sincronizada. Todos los movimientos confirmados.');
+    else if(feedback.hasAttribute('data-sync-feedback'))tell('');
+    else if(feedback.textContent==='GUARDADO EN ESTE EQUIPO · PENDIENTE DE SINCRONIZAR.')tell('GUARDADO EN ESTE EQUIPO.');
+    return {ok:!pending().length};
    }catch(error){
     const message=/Web Admin|Solicitud no válida/i.test(error.message)?'El servidor aún no reconoce la bodega de '+name+'. Actualiza Code.gs, publica una nueva versión de la implementación y vuelve a sincronizar. Tus registros pendientes se conservan.':error.message;
-    tell(message);return {ok:false,error:message};
+    if(session===active){warehouseSyncFailed=true;tell(message,true);}
+    return {ok:false,error:message};
    }
    finally{busy=false;activeSync=null;if(session===active)paintWarehouse();}
   })();return activeSync;
@@ -1188,7 +1218,7 @@
    if(!index)tr.append(cell);
   });});target.document.body.append(heading,table);target.print();
  };
- window.SKProductionWarehouse={permits,roles,canEditMovementTime,paintNavigation,leaveCurrent,get module(){return module},get snapshot(){return snapshot},async open(){await load();choose('')},choose,sync:synchronize,paintHeader,close(){assetPicker.close();account='';snapshot={};module='';warehouseDirty=false;panel.hidden=true;home.hidden=true;mechanics.hidden=true;},resume(){if(session&&permits(session.user,'warehouse'))void synchronize()}};
+ window.SKProductionWarehouse={permits,roles,canEditMovementTime,paintNavigation,leaveCurrent,get module(){return module},get snapshot(){return snapshot},async open(){await load();choose('')},choose,sync:synchronize,syncSummary,paintHeader,close(){assetPicker.close();account='';snapshot={};module='';warehouseDirty=false;warehouseSyncFailed=false;panel.hidden=true;home.hidden=true;mechanics.hidden=true;},resume(){if(session&&permits(session.user,'warehouse'))void synchronize()}};
  byId('sync').addEventListener('click',event=>{if(module==='warehouse'){event.stopImmediatePropagation();void synchronize();}},true);
  window.addEventListener('online',()=>{if(module==='warehouse')void synchronize()});
  timer=setInterval(()=>{if(module==='warehouse'&&!document.hidden)void synchronize()},300000);
