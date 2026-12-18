@@ -86,8 +86,10 @@ main form,main .tableWrap{color:#172033}
  .quantityStepper{grid-template-columns:4.75rem var(--control);gap:4px}
  .quantityField label{font-size:.75rem}
 }
-#logout,#updateProduction{display:inline-grid;place-items:center;flex:none;width:36px;height:36px;padding:0;background:#eef4f8;color:#102f45}
-#updateProduction svg{width:32px;height:32px}
+#logout,#updateProduction{display:inline-grid;place-items:center;flex:none;width:56px;height:56px;padding:0;background:#eef4f8;color:#102f45}
+#updateProduction svg{width:82%;height:82%}
+#logout svg{width:70%;height:70%}
+@media(min-width:901px){#logout,#updateProduction{width:64px;height:64px}}
 .productionIdentity{min-width:0;margin:0 0 5px;text-align:center}
 #workspace{margin-top:0}
 body>main:has(#workspace:not([hidden])){margin-top:4px;padding-top:6px}
@@ -104,13 +106,18 @@ main:not(:has([hidden] #queries,#queries[hidden]))>#status{margin-top:0}
 #productionHomePath,#productionSync{display:grid;justify-items:center;gap:3px}
 body:has(#productionHome:enabled) #productionSync{display:none}
 #productionSync #headerSyncNote{max-width:100%;white-space:normal;overflow-wrap:anywhere;text-align:center;opacity:1}
-#productionSync #sync{display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:40px;padding:8px 9px;background:#eef3f7;color:#173d59;border:1px solid #cbd7df;box-shadow:0 2px 7px #0002}
+#productionSync #sync{display:inline-flex;align-items:center;justify-content:center;gap:7px;width:136px;max-width:100%;min-height:56px;padding:6px 8px;background:#eef3f7;color:#173d59;border:1px solid #cbd7df;box-shadow:0 2px 7px #0002}
 #productionSync small{display:block;font-size:.61rem;line-height:1.2;white-space:nowrap}
-#productionSync .plazaSyncCloud{font-size:1.15rem;line-height:1}
-#productionSync .plazaSyncArrows{width:22px;height:22px}
+#productionSync .plazaSyncCloud{font-size:1.65rem;line-height:1}
+#productionSync .plazaSyncArrows{width:32px;height:32px}
 #productionSync .plazaSyncLabel{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-#productionSync .pendingBadge{display:inline-grid;place-items:center;min-width:21px;height:21px;padding:0 5px;border-radius:99px;background:#ffe09a;color:#573900;font-size:.7rem}
-#productionSync .synced{background:transparent;color:#167340;font-size:1.05rem;padding:0;min-width:14px}
+#productionSync .pendingBadge{display:inline-grid;place-items:center;min-width:26px;height:26px;padding:0 5px;border-radius:99px;background:#ffe09a;color:#573900;font-size:.88rem}
+#productionSync .synced{background:transparent;color:#167340;font-size:1.45rem;padding:0;min-width:18px}
+@media(max-width:390px){
+ #productionSync #sync{min-height:50px;gap:4px;padding-inline:4px}
+ #productionSync .plazaSyncCloud{font-size:1.4rem}
+ #productionSync .plazaSyncArrows{width:28px;height:28px}
+}
 #productionSync .error{background:#f9d2cd;color:#8b2920}
 #productionSync #sync.isSyncing{color:#fff;background:#2f765a;border-color:#4d8e79}
 @media(prefers-reduced-motion:no-preference){
@@ -248,7 +255,7 @@ body:has(#productionHome:enabled) #productionSync{display:none}
 <link rel="stylesheet" href="../asset-directory.css?v=20261217-234723">
 </head>
 <body>
-<header id="productionHeader" class="productionAppHeader" hidden><div class="productionBrand"><img class="productionHeaderLogo" src="./produccion-perforadora-192.png" width="44" height="44" alt="Producción"><div class="appVersionStamp">Versión <time datetime="2026-12-18T14:25:27-05:00">18/12/2026 · 14:25</time></div></div>
+<header id="productionHeader" class="productionAppHeader" hidden><div class="productionBrand"><img class="productionHeaderLogo" src="./produccion-perforadora-192.png" width="44" height="44" alt="Producción"><div class="appVersionStamp">Versión <time datetime="2026-12-18T14:30:35-05:00">18/12/2026 · 14:30</time></div></div>
 <div id="productionHomePath" role="navigation" aria-label="Ubicación en Producción">
  <button id="productionHome" type="button" disabled>INICIO</button>
 </div>
