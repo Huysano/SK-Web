@@ -140,8 +140,6 @@
 #stockQuery tbody tr:last-child td{border-bottom:0}
 #stockQuery :is(th,td):nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
 #stockQuery td small{display:block;color:#536879}
-#stockQuery [data-stock-group]{display:flex;align-items:center;gap:.6rem;width:100%;padding:.65rem .8rem;text-align:left;background:#eaf2f6;color:#173d59;border:1px solid #b7ceda;cursor:pointer}
-#stockQuery [data-stock-group]:hover{background:#dceaf1}
 @media(min-width:1000px){
   main:has(#stockQuery.active){padding-block-start:6px}
   #app:has(#stockQuery.active) #plazaNavigation{margin-block:0 2px}
@@ -149,15 +147,13 @@
   #app:has(#stockQuery.active) #plazaShiftInfo{padding:2px 0;column-gap:0}
   #app:has(#stockQuery.active) #plazaShiftInfo span{margin-right:9px}
   #stockQuery{--stock-gap:clamp(14px,1.35vw,22px);padding:14px 18px 18px}
-  #stockQuery .stockToolbar,#stockFolders:not([hidden]){
+  #stockQuery .stockToolbar{
     display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;
     gap:8px var(--stock-gap);margin-bottom:12px
   }
   #stockQueryTitle{margin:0;font-size:1.35rem;line-height:1.2}
   #stockQuery .stockFilter{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:12px}
   #stockSearch{margin:0;min-width:0;min-height:42px;padding:8px 12px}
-  #stockQuery [data-stock-group]{display:grid;grid-template-columns:auto minmax(0,1fr) auto;min-height:42px;padding:.5rem .75rem;font-size:.92rem}
-  #stockQuery [data-stock-group]::after{content:"";width:.5rem;height:.5rem;border:solid #40617a;border-width:2px 2px 0 0;transform:rotate(45deg);margin-right:.2rem}
   #stockQuery .stockTableWrap{overflow:visible;border:0;border-radius:0}
   #stockQuery .stockTableWrap:not(.stockPaired){width:calc((100% - var(--stock-gap))/2)}
   #stockQuery table{--stock-col:5.5rem;table-layout:fixed;border-collapse:separate;border-spacing:0}

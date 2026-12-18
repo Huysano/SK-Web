@@ -922,7 +922,8 @@
    });
    toggle.dataset.stockGroup=entry.type;toggle.setAttribute('aria-expanded',String(entry.expanded));
    const icon=el('span',entry.expanded?'📂':'📁');icon.setAttribute('aria-hidden','true');toggle.prepend(icon);
-   cell.colSpan=headers.length;cell.append(toggle);tr.append(cell);return tr;
+   // La categoría se abre desde Elemento y no tiene cantidad ni ficha propias.
+   cell.append(toggle);tr.append(cell,el('td'),el('td'));return tr;
   }));
   if(!rows.length&&(view==='openingHistory'||historyQuery)){
    const message=view==='openingHistory'?(query?'No hay saldos de apertura que coincidan.':'Aún no hay saldos de apertura registrados.')

@@ -26,6 +26,15 @@ a.inventoryReferenceLink{display:inline-block;padding:.25rem .4rem;color:#165775
 #inventoryStockQuery th{background:#edf3f6;color:#172f40}
 #inventoryStockQuery :is(th,td):nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
 #inventoryStockQuery #stockQueryCount{display:block;margin:.5rem 0}
+/* Una carpeta tiene la misma tipografía y altura que los demás elementos. */
+#stockQuery [data-stock-group],#warehouseTable [data-stock-group],#stockQueryContent [data-folder]{
+  display:flex;align-items:center;width:100%;min-width:0;
+  padding:.35rem 0;margin:-.35rem 0;white-space:normal;overflow-wrap:anywhere;
+  text-align:left;font:inherit;color:inherit;background:transparent;border:0;border-radius:0;cursor:pointer
+}
+[data-stock-group] span,#stockQueryContent [data-folder]::before{line-height:1;margin-right:.4rem}
+#stockQueryContent [data-folder]::before{content:"📂"}
+[data-stock-group]:focus-visible,#stockQueryContent [data-folder]:focus-visible{outline:2px solid #397497;outline-offset:1px}
 #queryStockReference:not([hidden]){display:flex;align-items:center;gap:.7rem;flex-wrap:wrap;color:#173d59;background:#eaf1f6;padding:.5rem 1rem;border-radius:8px}
 
 #queryStockSummary:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:stretch;gap:.4rem;margin:.8rem 0}

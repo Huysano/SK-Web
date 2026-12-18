@@ -31,17 +31,17 @@ assert.deepEqual(ids('Columna 29','YC77'),[]);
 vm.runInContext(functionSource('stockLayout'),ctx);
 const entries=ctx.stockEntries([...ctx.catalog,{id:'i3',name:'Balde'}],'','');
 const desktop=ctx.stockLayout(entries,true),mobile=ctx.stockLayout(entries,false);
-assert.deepEqual(Array.from(desktop.folders),['YT 29','YT 28','Columna 29']);
 assert.equal(desktop.paired,true);
-assert.deepEqual(Array.from(desktop.rows,pair=>Array.from(pair,entry=>entry.item.id)),[['i3','i1'],['i2']]);
+assert.deepEqual(Array.from(desktop.rows,pair=>Array.from(pair,entry=>entry.type||entry.item.id)),[
+ ['YT 29','YT 28'],['Columna 29','i3'],['i1','i2']
+]);
 assert.equal(mobile.paired,false);
-assert.equal(mobile.folders.length,0);
 assert.ok(mobile.rows.every(row=>row.length===1));
 assert.deepEqual(Array.from(mobile.rows.flat()),Array.from(entries));
-for(const key of ['Guantes','repuestos','sin coincidencias']){
+for(const key of ['Guantes','repuestos','Columna29','sin coincidencias']){
  const found=ctx.stockEntries(ctx.catalog,'',key),layout=ctx.stockLayout(found,true);
- assert.equal(layout.paired,false);
- assert.equal(layout.rows.flat().length+layout.folders.length,found.length);
+ assert.equal(layout.paired,found.length>1);
+ assert.deepEqual(Array.from(layout.rows.flat()),Array.from(found));
 }
 const spareRows=ctx.stockEntries([...ctx.catalog,{...parts[0],id:'yt3',spareItemNumber:'3'}],'YT 29','');
 assert.deepEqual(Array.from(ctx.stockLayout(spareRows,true).rows[0],e=>e.item.id),['yt','yt3']);

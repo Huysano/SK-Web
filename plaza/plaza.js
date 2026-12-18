@@ -1731,15 +1731,9 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     return [...folders.map(type=>({type})),...common.map(item=>({item}))];
   }
   function stockLayout(entries,wide){
-    const folders=[],rows=[];
-    // Mantener el orden al leer de izquierda a derecha, incluso al filtrar.
-    for(const entry of entries){
-      if(wide&&entry.type){folders.push(entry.type);continue}
-      const last=rows[rows.length-1];
-      if(wide&&last?.length===1)last.push(entry);
-      else rows.push([entry]);
-    }
-    return {folders,rows,paired:rows[0]?.length===2};
+    const rows=[],perRow=wide?2:1;
+    for(let i=0;i<entries.length;i+=perRow)rows.push(entries.slice(i,i+perRow));
+    return {rows,paired:perRow===2&&entries.length>1};
   }
   function stockFolderButton(type){
     const button=document.createElement('button');button.type='button';button.dataset.stockGroup=type;
@@ -1748,8 +1742,9 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
   }
   function appendStockCells(row,{type,item},query){
     if(type){
-      const cell=row.insertCell();cell.colSpan=3;
-      cell.append(stockFolderButton(type));return;
+      row.insertCell().append(stockFolderButton(type));
+      // La carpeta ocupa una entrada de la tabla, sin saldo ni ficha propios.
+      row.insertCell();row.insertCell();return;
     }
     const groups=window.SKSpareGroups,name=stockGroup?groups.partName(item):itemName(item);
     const label=row.insertCell();label.textContent=name;
@@ -1767,9 +1762,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     search.placeholder=stockGroup?'Buscar por ítem, código o nombre…':'Buscar elemento o carpeta…';
     const entries=stockEntries(data.inventoryCriteria||[],stockGroup,search.value);
     const layout=stockLayout(entries,wideQueries?.matches);
-    const folders=$('#stockFolders'),wrap=$('#stockQuery .stockTableWrap');
-    folders.replaceChildren(...layout.folders.map(stockFolderButton));
-    folders.hidden=!layout.folders.length;
+    const wrap=$('#stockQuery .stockTableWrap');
     wrap.hidden=!layout.rows.length;
     wrap.classList.toggle('stockPaired',layout.paired);
     for(const header of wrap.querySelectorAll('th:nth-child(n+4)'))header.hidden=!layout.paired;
