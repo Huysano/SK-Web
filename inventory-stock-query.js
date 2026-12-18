@@ -23,7 +23,7 @@
  }
  function assetDetail(item){
   const tr=document.createElement('tr'),cell=tr.insertCell(),list=document.createElement('ul');
-  cell.colSpan=4;list.className='stockAssetList';list.setAttribute('aria-label','Activos de '+item.name);
+  cell.colSpan=3;list.className='stockAssetList';list.setAttribute('aria-label','Activos de '+item.name);
   for(const asset of item.assets){
    const values=window.SKAssetOwnership.pickerValues(asset);
    const entry=document.createElement('li');
@@ -46,7 +46,6 @@
   if(folder&&item.sparePartCode){
    const code=document.createElement('small');code.textContent=item.sparePartCode;cell.append(code);
   }
-  row.insertCell().textContent=item.unit;
   row.insertCell().textContent=item.quantity==null?'—':quantity.format(item.quantity);
   row.insertCell().append(reference.link(item.referenceUrl,name));
   return row;
@@ -61,7 +60,7 @@
   for(const {type,label,item} of entries){
    if(type){
     const row=document.createElement('tr'),cell=row.insertCell(),open=button(label);
-    open.dataset.folder=type;cell.colSpan=4;cell.append(open);rows.push(row);
+    open.dataset.folder=type;cell.colSpan=3;cell.append(open);rows.push(row);
    }else{
     rows.push(itemRow(item,query));
     if(item.id===expandedId&&item.assets?.length)rows.push(assetDetail(item));
@@ -69,7 +68,7 @@
   }
   if(!rows.length){
    const row=document.createElement('tr'),cell=row.insertCell();
-   cell.colSpan=4;cell.textContent=query?'No hay elementos que coincidan.':'No hay elementos en esta bodega.';rows.push(row);
+   cell.colSpan=3;cell.textContent=query?'No hay elementos que coincidan.':'No hay elementos en esta bodega.';rows.push(row);
   }
   body.replaceChildren(...rows);
  }

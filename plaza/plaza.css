@@ -138,7 +138,7 @@
 #stockQuery th,#stockQuery td{padding:.6rem .7rem;border-bottom:1px solid #dce5ea}
 #stockQuery thead{background:#eaf1f6;color:#173d59;font-size:.83rem}
 #stockQuery tbody tr:last-child td{border-bottom:0}
-#stockQuery :is(th,td):nth-child(3){text-align:right;font-variant-numeric:tabular-nums}
+#stockQuery :is(th,td):nth-child(2){text-align:right;font-variant-numeric:tabular-nums}
 #stockQuery td small{display:block;color:#536879}
 #stockQuery [data-stock-group]{display:flex;align-items:center;gap:.6rem;width:100%;padding:.65rem .8rem;text-align:left;background:#eaf2f6;color:#173d59;border:1px solid #b7ceda;cursor:pointer}
 #stockQuery [data-stock-group]:hover{background:#dceaf1}

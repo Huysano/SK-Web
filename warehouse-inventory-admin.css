@@ -89,7 +89,7 @@
 #stockQueryContent table{width:100%;min-width:0}
 #stockQueryContent td,#stockQueryContent th{padding:.4rem .5rem;text-align:left;white-space:normal}
 #stockQueryContent td:first-child{overflow-wrap:anywhere}
-#stockQueryContent td:nth-child(3){font-variant-numeric:tabular-nums}
+#stockQueryContent td:nth-child(2){font-variant-numeric:tabular-nums}
 #stockQueryContent td small{display:block}
 #stockQueryContent [data-asset-group]{cursor:pointer}
 #stockQueryContent :is([data-toggle-assets],[data-folder]){font:inherit;font-weight:650;text-align:left;color:#173d59}

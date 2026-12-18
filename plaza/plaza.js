@@ -1695,7 +1695,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     const rows=entries.map(({type,item})=>{
       const row=document.createElement('tr');
       if(type){
-        const cell=row.insertCell();cell.colSpan=4;
+        const cell=row.insertCell();cell.colSpan=3;
         const button=document.createElement('button');button.type='button';button.dataset.stockGroup=type;
         const folder=document.createElement('span');folder.textContent='📂';folder.setAttribute('aria-hidden','true');
         button.append(folder,groups.groupName(type));cell.append(button);return row;
@@ -1706,7 +1706,6 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       if(stockGroup&&item.sparePartCode){
         const code=document.createElement('small');code.textContent='Código: '+item.sparePartCode;label.append(code);
       }
-      row.insertCell().textContent=item.unit||item.unidadMedida||item.CI_UNIDAD_MEDIDA||'Unidad';
       if(!stockBalances.has(item.id))stockBalances.set(item.id,queryStock(item));
       row.insertCell().textContent=stockBalances.get(item.id);
       row.insertCell().append(window.SKInventoryReference.link(item.referenceUrl,name));return row;

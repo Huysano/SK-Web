@@ -593,7 +593,7 @@
  function stockRows(query,matchLines){
   const values=new Map();
   const items=criteria().filter(row=>{
-   const cells=[[itemLabel(row),row.isYtSpare&&row.sparePartCode].filter(Boolean).join(' · '),row.unit||'Unidad',balance(row)];
+   const cells=[[itemLabel(row),row.isYtSpare&&row.sparePartCode].filter(Boolean).join(' · '),balance(row)];
    values.set(row.id,[...cells,window.SKInventoryReference.url(row.referenceUrl)]);
    const type=spareGroups.key(row);
    if(type&&(/\bitem\s*\d+\b/.test(query)||/^\d+$/.test(query)))return spareGroups.matches(row,query);
@@ -809,7 +809,7 @@
    renderAssetDirectory(find('#warehouseTable'),directory,{limit:assetDirectoryLimit,more:()=>{assetDirectoryLimit+=250;renderTable()},order:directoryOrder,redraw:renderTable});
    return;
   }else if(view==='stock'){
-   headers=['ELEMENTO','UNIDAD','DISPONIBLE','FICHA'];
+   headers=['ELEMENTO','DISPONIBLE','FICHA'];
    ({rows,display,truncated}=stockRows(query,matchLines));
   }else if(view==='loans'||historyQuery?.loanFilter){
    headers=['FECHA','HORA REGISTRO','ELEMENTO / ACTIVO','QUIÉN RECIBIÓ','PRESTADO','PENDIENTE','ESTADO'];
@@ -850,7 +850,7 @@
    if(Array.isArray(entry)){
     entry.forEach((value,index)=>{
      const cell=el('td');
-     if(view==='stock'&&index===3)cell.append(window.SKInventoryReference.link(value,entry[0]));
+     if(view==='stock'&&headers[index]==='FICHA')cell.append(window.SKInventoryReference.link(value,entry[0]));
      else cell.textContent=value??'';
      if(index===nameColumn&&matchLines.get(entry))cell.insertAdjacentHTML('beforeend',matchLines.get(entry));
      tr.append(cell);
@@ -1122,7 +1122,7 @@
   const heading=target.document.createElement('h1');heading.textContent=(view==='assetDirectory'?'ACTIVOS FIJOS · ':view==='openingHistory'?'SALDOS DE APERTURA · ':'')+headingText;const table=target.document.createElement('table');
   exportRows.forEach((values,index)=>{const tr=(index?table.tBodies[0]||table.createTBody():table.createTHead()).insertRow();values.forEach((value,column)=>{
    const cell=index?tr.insertCell():target.document.createElement('th');
-   if(index&&view==='stock'&&column===3)cell.append(window.SKInventoryReference.link(value,values[0]));
+   if(index&&view==='stock'&&exportRows[0][column]==='FICHA')cell.append(window.SKInventoryReference.link(value,values[0]));
    else cell.textContent=value;
    if(!index)tr.append(cell);
   });});target.document.body.append(heading,table);target.print();

@@ -47,7 +47,7 @@
  function heading(){
   const group=document.createElement('span'),info=document.createElement('button');
   group.className='inventoryReferenceHeading';
-  info.type='button';info.className='inventoryReferenceInfo';info.textContent='i';
+  info.type='button';info.className='inventoryReferenceInfo';
   info.title=help;info.setAttribute('aria-label','Información sobre imagen o ficha técnica');
   info.setAttribute('aria-haspopup','dialog');info.addEventListener('click',showHelp);
   group.append(title,info);return group;
