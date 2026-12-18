@@ -488,11 +488,12 @@ const stockTable=warehouse=>!warehouse||warehouse==='plaza'?'inventoryStock':
  warehouse==='production'?productionQuantityCache:satelliteQuantityCaches[warehouse];
 function stockLocation(value){
  const location=norm(value);
- if(location==='bodega de superficie')return 'plaza';
+ if(location==='bodega de superficie'||location==='plaza blending')return 'plaza';
  if(['produccion','inventario de produccion','bodega de produccion'].includes(location)||
   /^bodega de produccion\s*[-–—]?\s*(?:n\.?|nivel)\s*4$/.test(location))return 'production';
  if(['bodega obras civiles','bodega sostenimiento','bodega de sostenimiento'].includes(location))return 'obras';
- return Object.keys(satelliteQuantityCaches).find(id=>location===norm('Bodega '+warehouseNames[id]))||'';
+ const area=window.SKAssetHistory?.warehouseArea?.(location);
+ return Object.keys(satelliteQuantityCaches).find(id=>area===warehouseNames[id]||location===norm('Bodega '+warehouseNames[id]))||'';
 }
 // El último movimiento de custodia manda. Estar asignado a un área o tener un préstamo allí no es ingresar a su bodega.
 function warehouseOfLastReceipt(asset,events){
@@ -514,35 +515,24 @@ function warehouseOfLastReceipt(asset,events){
  }
  return warehouse;
 }
-async function stockForQuery(warehouse){
- if(!Object.hasOwn(warehouseNames,warehouse))throw new Error('Bodega desconocida.');
- const external=warehouse!=='plaza',table=stockTable(warehouse);
- let warning='';
- if(external&&navigator.onLine){
-  try{await pullWarehouse(warehouse);}
-  catch(error){warning='No se pudieron actualizar los saldos de '+warehouseNames[warehouse]+'. '+error.message;}
- }
- const [catalog,stocks,adjustments,assets,novelties,blendingIncomes,blendingDeliveries]=await Promise.all(
-  ['inventoryCriteria',table,quantityAdjustments,'assets','novelties','blendingIncomes','blendingDeliveries'].map(all)
- );
- const meta=stocks.find(row=>!row.itemId),byId=new Map(stocks.filter(row=>row.itemId).map(row=>[row.itemId,row]));
- const known=!external||meta?.enabled===true;
- if(external&&!known&&!warning)warning=meta?.enabled===false?'La bodega aún no está activada.':'Aún no hay saldos descargados para esta bodega.';
- const pending=new Map(adjustments.filter(row=>!row.syncError&&(row.warehouse||'plaza')===warehouse).map(row=>[row.itemId,row.quantity]));
+// Las cinco columnas comparten catálogo, ajustes y una sola proyección de custodia.
+function stockColumns(catalog,assets,history,ids){
  const items=[],fixedById=new Map(),fixedByName=new Map();
  for(const criterion of catalog){
-  if(!criterion.id||criterion.deleted||criterion.active===false||criterion.recordType==='formOptions'||criterion.id==='SYSTEM-FORM-OPTIONS-V1'||
-    quantityRestriction(criterion,byId.get(criterion.id),warehouse))continue;
-  const item={...criterion,name:itemName(criterion)||'Sin nombre',unit:itemUnit(criterion)};
-  if(fixedCriterion(criterion)){
-   item.assets=[];item.quantity=0;fixedById.set(item.id,item);
+  if(!criterion.id||criterion.deleted||criterion.active===false||criterion.recordType==='formOptions'||criterion.id==='SYSTEM-FORM-OPTIONS-V1')continue;
+  const item={...criterion,name:itemName(criterion)||'Sin nombre',unit:itemUnit(criterion),quantities:{},assetsByWarehouse:{}};
+  if(quantityFlag(criterion.isYtSpare))item.isYtSpare=true;
+  if(fixedCriterion(item)){
+   fixedById.set(item.id,item);
    for(const alias of [item.name,itemSecondary(item),itemTertiary(item)]){
     const name=norm(alias);if(name&&!fixedByName.has(name))fixedByName.set(name,item);
    }
-  }else item.quantity=pending.get(item.id)??byId.get(item.id)?.quantity??(known&&!(warehouse==='production'&&quantityFlag(item.isYtSpare))?0:null);
+   for(const id of ids)if(!quantityRestriction(item,null,id))item.assetsByWarehouse[id]=[];
+  }
   items.push(item);
  }
- const rules=window.SKAssetHistory,project=rules.batchProjector({novelties,blendingIncomes,blendingDeliveries});
+ if(!fixedById.size)return items;
+ const rules=window.SKAssetHistory,project=rules.batchProjector(history);
  const compacted=Boolean(window.SKHistoryClient?.state?.());
  for(const asset of assets){
   if(!asset.id||asset.deleted||asset.active===false||asset.isTestAsset===true)continue;
@@ -550,11 +540,86 @@ async function stockForQuery(warehouse){
   if(!item)continue;
   const projected=project(asset);
   const profile=compacted||!asset.warehouseLastMovement&&(asset.productionMovementRevision||Object.keys(satelliteQuantityCaches).some(key=>asset[key+'MovementRevision']))?asset:projected.asset;
-  if(rules.isRetired(profile)||rules.isLost(profile)||stockLocation(profile.ubicacion)!==warehouse)continue;
-  if(warehouseOfLastReceipt(asset,projected.events)!==warehouse)continue;
-  item.assets.push(profile);item.quantity=item.assets.length;
+  const warehouse=stockLocation(profile.ubicacion);
+  if(!item.assetsByWarehouse[warehouse]||rules.isRetired(profile)||rules.isLost(profile))continue;
+  if(warehouseOfLastReceipt(asset,projected.events)===warehouse)item.assetsByWarehouse[warehouse].push(profile);
  }
- return {items,sampledAt:external?meta?.sampledAt||'':localStorage.getItem('skWebServerUpdatedAt')||'',warning};
+ return items;
+}
+function stockColumn(items,warehouse,stocks,adjustments){
+ const meta=stocks.find(row=>!row.itemId),byId=new Map(stocks.filter(row=>row.itemId).map(row=>[row.itemId,row]));
+ const known=warehouse==='plaza'||meta?.enabled===true;
+ const pending=new Map(adjustments.filter(row=>!row.syncError&&(row.warehouse||'plaza')===warehouse).map(row=>[row.itemId,row.quantity]));
+ for(const item of items){
+  const stock=byId.get(item.id);
+  // Ausente = no aplica. null = falta confirmar el saldo. El cero es un saldo válido.
+  if(quantityRestriction(item,stock,warehouse)){delete item.quantities[warehouse];continue}
+  const zeroKnown=known&&!(warehouse==='production'&&item.isYtSpare===true);
+  const raw=item.assetsByWarehouse[warehouse]?.length??pending.get(item.id)??stock?.quantity??(zeroKnown?0:null);
+  const value=typeof raw==='string'&&raw.trim()?Number(raw):raw;
+  item.quantities[warehouse]=Number.isFinite(value)?value:null;
+ }
+ return {known,sampledAt:warehouse==='plaza'?localStorage.getItem('skWebServerUpdatedAt')||'':meta?.sampledAt||''};
+}
+function stockResult(items,sources,failures){
+ const warnings=[],sampledByWarehouse={};
+ for(const [id,{sampledAt,known}] of Object.entries(sources)){
+  sampledByWarehouse[id]=sampledAt;
+  if(failures.has(id))warnings.push('No se pudieron actualizar los saldos de '+warehouseNames[id]+'.');
+  else if(!known)warnings.push('Sin saldos descargados de '+warehouseNames[id]+'.');
+ }
+ for(const item of items){
+  const values=Object.values(item.quantities);
+  item.total=values.length&&values.every(Number.isFinite)?Number(values.reduce((sum,n)=>sum+n,0).toFixed(9)):null;
+ }
+ return {items,warnings,sampledByWarehouse};
+}
+// El servicio de saldos utiliza un bloqueo compartido. Reusar descargas y pedirlas en serie.
+const stockRequests=new Map();
+let stockRequestTail=Promise.resolve();
+function updateStockSource(id){
+ if(!stockRequests.has(id)){
+  const job=stockRequestTail.then(()=>pullWarehouse(id)).finally(()=>stockRequests.delete(id));
+  stockRequests.set(id,job);
+  stockRequestTail=job.catch(()=>{});
+ }
+ return stockRequests.get(id);
+}
+async function readStockMatrix(ids,{onCached,refresh=true,force=false}={}){
+ const [catalog,adjustments,assets,novelties,blendingIncomes,blendingDeliveries,...stocks]=await Promise.all(
+  ['inventoryCriteria',quantityAdjustments,'assets','novelties','blendingIncomes','blendingDeliveries',...ids.map(stockTable)].map(all)
+ );
+ const items=stockColumns(catalog,assets,{novelties,blendingIncomes,blendingDeliveries},ids);
+ const sources={},failures=new Set();
+ ids.forEach((id,index)=>{sources[id]=stockColumn(items,id,stocks[index],adjustments)});
+ const pending=refresh&&navigator.onLine?ids.filter(id=>{
+  if(id==='plaza')return false;
+  const age=Date.now()-Date.parse(sources[id].sampledAt);
+  return (force||!sources[id].known||!(age>=0&&age<60000))&&items.some(item=>!fixedCriterion(item)&&Object.hasOwn(item.quantities,id));
+ }):[];
+ if(pending.length){
+  if(onCached)onCached(stockResult(items.map(item=>({...item,quantities:{...item.quantities}})),sources,failures));
+  const updated=await Promise.all(pending.map(async id=>{
+   try{
+    await updateStockSource(id);
+    return [id,await all(stockTable(id))];
+   }catch{failures.add(id);return null}
+  }));
+  // Publicar todas las columnas y sus totales juntas, incluso si se filtra durante la descarga.
+  for(const [id,rows] of updated.filter(Boolean))sources[id]=stockColumn(items,id,rows,adjustments);
+ }
+ return stockResult(items,sources,failures);
+}
+function stockMatrixForQuery(options){return readStockMatrix(Object.keys(warehouseNames),options)}
+async function stockForQuery(warehouse){
+ if(!Object.hasOwn(warehouseNames,warehouse))throw new Error('Bodega desconocida.');
+ const result=await readStockMatrix([warehouse],{force:true});
+ const items=result.items.filter(item=>Object.hasOwn(item.quantities,warehouse)).map(item=>{
+  const {quantities,assetsByWarehouse,...criterion}=item;
+  if(assetsByWarehouse[warehouse])criterion.assets=assetsByWarehouse[warehouse];
+  return {...criterion,quantity:quantities[warehouse]};
+ });
+ return {items,sampledAt:result.sampledByWarehouse[warehouse],warning:result.warnings.join(' ')};
 }
 // Consulta de saldos
 async function pullWarehouse(warehouse){
@@ -1007,6 +1072,6 @@ async function openQuantities(options={}){
   if(document.activeElement===document.body&&section.classList.contains('active'))warehouseSwitch.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
  };
 }
-window.SKInventoryAdmin={mount,warehouseNames,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity,stockForQuery};window.addEventListener('load',()=>setTimeout(mount,120));
+window.SKInventoryAdmin={mount,warehouseNames,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity,stockForQuery,stockMatrixForQuery};window.addEventListener('load',()=>setTimeout(mount,120));
 })();
 

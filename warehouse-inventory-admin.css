@@ -76,27 +76,91 @@
 @media(max-width:800px){#warehouseInventory .warehouseInventoryToolbar{grid-template-columns:repeat(2,minmax(0,1fr))}#warehouseInventory .warehouseInventoryActions{gap:7px}#warehouseInventory .warehouseInventoryActions button{flex-basis:130px;font-size:.87rem}}
 @media(max-width:420px){#warehouseInventory .warehouseInventoryToolbar{grid-template-columns:minmax(0,1fr)}#warehouseInventory .warehouseInventoryTable{max-height:60vh}}
 
-#stockQueryWarehouses{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:.5rem;margin:.75rem 0}
-#stockQueryWarehouses button{display:flex;align-items:center;justify-content:center;gap:.5rem;line-height:1.2;background:#edf4f8;border:1px solid #aebfcb;color:#173d59}
-#stockQueryWarehouses img{width:2.5rem;height:2.5rem;object-fit:contain;flex:none}
-#stockQueryWarehouses [aria-pressed="true"]{background:#173d59;border-color:#91d7eb;color:white}
+/* Consulta consolidada: un criterio por fila y la misma columna para cada bodega. */
 #inventoryStockQuery [hidden]{display:none!important}
-#stockQueryContent h3{margin:.8rem 0}
-#stockQueryContent label{display:block;margin:.4rem 0}
-#stockQuerySearch{width:100%;padding:.55rem .7rem}
-#stockQueryStatus{margin:.35rem 0;font-size:.88rem}
-#stockQueryContent .tableWrap{margin-top:.5rem}
-#stockQueryContent table{width:100%;min-width:0}
-#stockQueryContent td,#stockQueryContent th{padding:.4rem .5rem;text-align:left;white-space:normal}
-#stockQueryContent td:first-child{overflow-wrap:anywhere}
-#stockQueryContent td:nth-child(2){font-variant-numeric:tabular-nums}
-#stockQueryContent td small{display:block}
+#stockQueryTitle{margin-bottom:.75rem}
+#stockQueryContent{min-width:0;color:#f8fafc}
+#stockQueryContent .stockQueryTools{display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:.7rem 1rem}
+#stockQueryContent label{font-size:.86rem}
+#stockQuerySearch{min-width:0;padding:.55rem .75rem}
+#stockQueryContent .stockLegend{display:inline-grid;grid-template-columns:auto 1fr;align-items:center;gap:.45rem;font-size:.9rem;color:#e1edf4}
+#stockQueryContent .stockProhibited{
+ display:inline-block;position:relative;box-sizing:border-box;width:1.05rem;height:1.05rem;flex:none;
+ border:2px solid currentColor;border-radius:50%;color:#bc7272;vertical-align:middle
+}
+#stockQueryContent .stockProhibited::after{
+ content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid currentColor;transform:translateY(-50%) rotate(45deg)
+}
+#stockQueryContent .stockLegend .stockProhibited{color:#eca7a7}
+#stockQueryStatus{margin:.45rem 0 0;color:#e6f0f5;font-size:.88rem}
+#stockQueryStatus:empty{display:none}
+#inventoryStockQuery #stockQueryContent .tableWrap{
+ margin-top:.85rem;max-height:clamp(16rem,calc(100vh - 19rem),78vh);max-height:clamp(16rem,calc(100dvh - 19rem),78dvh);
+ overflow:auto;overscroll-behavior-x:contain;border:1px solid #c9d8df;border-radius:10px;scroll-padding-top:5rem
+}
+#stockQueryContent .tableWrap:focus-visible{outline:3px solid #9dd6ef;outline-offset:2px}
+#inventoryStockQuery #stockQueryContent table{width:100%;min-width:61rem;border-collapse:separate;border-spacing:0;table-layout:fixed;color:#19374a}
+#stockQueryContent table th,#stockQueryContent table td{
+ padding:.5rem .6rem;white-space:normal;text-align:center;vertical-align:middle;
+ font-variant-numeric:tabular-nums;border-bottom:1px solid #dae3e9;overflow-wrap:anywhere;line-height:1.3
+}
+#stockQueryContent table th{position:sticky;top:0;z-index:2;background:#e7eff4;font-size:.88rem;color:#163c55;letter-spacing:0;text-transform:none}
+#stockQueryContent table th:first-child{width:32%;z-index:3}
+#stockQueryContent table th[data-warehouse]{padding-inline:.25rem}
+#stockQueryContent table th[data-warehouse] span{display:grid;grid-auto-flow:column;align-items:center;justify-content:center;justify-items:center;gap:.45rem}
+#inventoryStockQuery #stockQueryContent table td:not(:first-child){text-align:center}
+#stockQueryContent th img{display:block;flex:none;border-radius:7px;object-fit:contain}
+#stockQueryContent table th:last-child{width:8%;background:#c6e4e3;color:#103f44}
+#stockQueryContent table tr{--stock-row:#fff}
+#stockQueryContent table tbody tr:nth-child(even){--stock-row:#f5f8fa}
+#stockQueryContent table td{background:var(--stock-row)}
+#stockQueryContent table th:first-child,#stockQueryContent table td:first-child:not([colspan]){
+ position:sticky;left:0;text-align:left;box-shadow:inset -1px 0 #cddde5
+}
+#stockQueryContent table td:first-child:not([colspan]){z-index:1}
+#stockQueryContent table td:last-child:not([colspan]){background:#e5f4f2;color:#11494c;font-weight:800;border-left:1px solid #c8e2e1}
+#stockQueryContent table tbody tr:focus-within td,#stockQueryContent table tbody tr:hover td{background:#e8f3fa}
+#stockQueryContent table tbody .stockFolderRow td{background:#edf4f8;padding-block:.28rem}
+#stockQueryContent .stockItemLine{display:flex;align-items:center;justify-content:space-between;gap:.5rem;min-width:0}
+#stockQueryContent [data-reference-heading]{flex:none;font-size:.8rem}
+#stockQueryContent .inventoryReferenceLink{flex:none;margin-left:auto}
+#stockQueryContent td small{display:block;margin-top:.15rem;color:#536878}
 #stockQueryContent [data-asset-group]{cursor:pointer}
-#stockQueryContent :is([data-toggle-assets],[data-folder]){font:inherit;font-weight:650;text-align:left;color:#173d59}
-#stockQueryContent [data-toggle-assets]{padding:.25rem 0;background:transparent}
+#stockQueryContent [data-toggle-assets],#stockQueryContent [data-folder]{font:inherit;font-weight:650;text-align:left;color:#173d59;overflow-wrap:anywhere;min-width:0}
+#stockQueryContent [data-toggle-assets]{padding:.2rem 0;background:transparent}
 #stockQueryContent [data-toggle-assets]::before{content:"▸ ";color:#286181}
 #stockQueryContent [aria-expanded="true"]::before{content:"▾ "}
-#stockQueryContent [data-folder]{width:100%;padding:.45rem .55rem;background:#e1edf4}
-#stockQueryContent [data-folder]::before{content:"📂 ";font-size:.95rem}
-.stockQueryFolderPath{display:flex;align-items:center;gap:.7rem;flex-wrap:wrap}
-.stockAssetList{margin:0;padding:.2rem .5rem .2rem 1.5rem;color:#173d59;line-height:1.5}
+#stockQueryContent [data-folder]{width:100%;padding:.5rem .55rem;background:#e1edf4;border:1px solid #c3d8e4}
+#stockQueryContent [data-folder]:hover{background:#d4e7f1}
+#stockQueryContent [data-folder]::before{content:"📂 ";font-size:1rem}
+#stockQueryContent table td[colspan]{text-align:left}
+#stockQueryContent table .stockDetail td{padding:.75rem 1rem;background:#edf4f8}
+#stockQueryContent .stockAssetList{margin:0;padding:.2rem .5rem .5rem 1.5rem;color:#173d59;line-height:1.5}
+#stockQueryContent .stockQueryFolderPath{display:flex;align-items:center;row-gap:.4rem;flex-wrap:wrap;margin:0 0 .75rem}
+#stockQueryBack{padding:.5rem .8rem;margin-right:.7rem;background:#e4f0f6;color:#123f57}
+@media(max-width:1480px){
+ #stockQueryContent table th[data-warehouse] span{grid-auto-flow:row;gap:.2rem}
+ #stockQueryContent table th{font-size:.83rem;padding:.45rem .2rem}
+ #stockQueryContent table th:first-child{padding-inline:.6rem}
+}
+@media(max-width:900px){
+ #stockQueryContent .stockQueryTools{grid-template-columns:auto minmax(0,1fr);gap:.5rem}
+ #stockQueryContent .stockLegend{grid-column:1/-1;font-size:.82rem}
+ #inventoryStockQuery #stockQueryContent table{width:100%;min-width:calc(37rem + var(--element-width));--element-width:clamp(8.3rem,40vw,14rem);font-size:.88rem}
+ #stockQueryContent table th:first-child{width:var(--element-width)}
+ #stockQueryContent table th:last-child{width:4.6rem}
+ #stockQueryContent table th{font-size:.77rem}
+ #stockQueryContent th img{width:26px;height:26px}
+ #stockQueryContent table td{padding:.5rem .3rem}
+ #stockQueryContent .stockItemLine{flex-wrap:wrap;gap:.2rem}
+ #stockQueryContent .inventoryReferenceLink{margin-left:0}
+ #stockQueryContent [data-folder]{padding:.45rem .25rem}
+}
+@media(max-width:540px){
+ #stockQueryContent .stockQueryTools{grid-template-columns:minmax(0,1fr);gap:.35rem}
+ #stockQueryContent [data-reference-heading]{font-size:.68rem}
+ #stockQueryContent table th:first-child{padding-inline:.3rem}
+ #stockQueryContent table th{font-size:.73rem}
+ #inventoryStockQuery #stockQueryContent .tableWrap{margin-top:.55rem;max-height:60vh}
+ #stockQueryContent .stockDetail .stockAssetList{width:calc(100vw - 6rem)}
+}

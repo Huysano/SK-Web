@@ -553,3 +553,86 @@ test('la consulta de existencias y el conteo de SK Web excluyen la prueba inclus
   assert.equal(await h.api.availableFixedQuantity(criterion,'plaza'),count);
  }
 });
+
+test('existencias consolidadas separan cero, bodega no aplicable y saldo pendiente sin sumar datos incompletos',async()=>{
+ const h=await harness(),{put}=h.ctx;
+ h.ctx.navigator={onLine:false};h.ctx.localStorage={getItem:()=>''};
+ for(const item of [
+  {id:'c',name:'Alambre'},{id:'e',name:'Guantes',isEpp:true},
+  {id:'pin',name:'Pin',isYtSpare:true,spareEquipment:'YT 29'},
+  {id:'pieza',name:'Pieza',isYtSpare:true,spareEquipment:'Columna 29'},
+  {id:'viejo',name:'Retirado',active:false},{id:'cfg',recordType:'formOptions'}
+ ])await put('inventoryCriteria',item);
+ const tables=['inventoryStock','productionQuantityCache','desminQuantityCache','obrasQuantityCache','selectivosQuantityCache'];
+ for(const [index,table] of tables.entries()){
+  if(index)await put(table,{id:['snapshot-v1'],sampledAt:'2026-12-17T12:00:00Z',enabled:true});
+  await put(table,{id:'c',itemId:'c',quantity:[0.1,0.2,3,4,5][index]});
+  await put(table,{id:'pin',itemId:'pin',quantity:[0,9,99,99,99][index]});
+  await put(table,{id:'e',itemId:'e',quantity:6});
+ }
+ await put('inventoryStock',{id:'pieza',itemId:'pieza',quantity:4});
+ await put('inventoryQuantityAdjustments',{id:['obras','c'],warehouse:'obras',itemId:'c',quantity:8});
+ const result=await h.api.stockMatrixForQuery(),rows=Object.fromEntries(result.items.map(r=>[r.id,r]));
+ assert.equal(result.items.length,4);
+ assert.deepEqual({...rows.c.quantities},{plaza:0.1,production:0.2,desmin:3,obras:8,selectivos:5});
+ assert.equal(rows.c.total,16.3);
+ assert.deepEqual({...rows.pin.quantities},{plaza:0,production:9});assert.equal(rows.pin.total,9);
+ assert.deepEqual({...rows.e.quantities},{plaza:6});assert.equal(rows.e.total,6);
+ assert.deepEqual({...rows.pieza.quantities},{plaza:4,production:null});assert.equal(rows.pieza.total,null);
+ assert.deepEqual(Array.from(h.ctx.window.SKSpareGroups.entries(result.items),x=>x.type||x.item.id),['YT 29','Columna 29','c','e']);
+});
+
+test('cada activo se cuenta una vez en su bodega actual y el detalle no mezcla custodias',async()=>{
+ const h=await harness(),{put}=h.ctx;
+ vm.runInContext(fs.readFileSync('asset-history.js','utf8'),h.ctx);
+ h.ctx.navigator={onLine:false};h.ctx.localStorage={getItem:()=>''};
+ await put('inventoryCriteria',{id:'af',name:'Motosierra',secondaryName:'Sierra',isFixedAsset:true});
+ const at='2026-12-04T00:00:00Z';
+ const fixture={plaza:'Plaza Blending',production:'Producción',desmin:'Bodega DESMIN',obras:'Bodega de Sostenimiento',selectivos:'Bodega Selectivos'};
+ for(const [warehouseId,ubicacion] of Object.entries(fixture)){
+  const base={clase:'Sierra',ubicacion,warehouseReceipt:{warehouseId,at}};
+  await put('assets',{...base,id:warehouseId});
+  await put('assets',{...base,id:warehouseId+'-baja',estado:'Dado/a de baja'});
+  await put('assets',{...base,id:warehouseId+'-perdido',estado:'Extraviado'});
+  await put('assets',{...base,id:warehouseId+'-prueba',isTestAsset:true});
+ }
+ await put('assets',{id:'fuera',criteriaId:'af',ubicacion:'Operación',warehouseReceipt:{warehouseId:'plaza',at}});
+ const {items:[row]}=await h.api.stockMatrixForQuery();assert.equal(row.total,5);
+ for(const id of Object.keys(fixture)){
+  assert.equal(row.quantities[id],1);assert.deepEqual(Array.from(row.assetsByWarehouse[id],asset=>asset.id),[id]);
+ }
+});
+
+test('cada descarga de saldos se reutiliza, se ejecuta en serie y no se consulta el servidor por elemento ni por total',async()=>{
+ const h=await harness(),{put,window}=h.ctx;
+ h.ctx.navigator={onLine:true};h.ctx.localStorage={getItem:()=>''};
+ for(let i=0;i<10;i++)await put('inventoryCriteria',{id:'c'+i,name:'Criterio '+i});
+ const requests=[],cache=[];let busy=0,peak=0;
+ window.SKAdminAuth={request:async(action,{mode,warehouse})=>{
+  assert.equal(action,'adminWarehouseQuantityV1');assert.equal(mode,'list');
+  requests.push(warehouse);peak=Math.max(peak,++busy);
+  await new Promise(resolve=>setTimeout(resolve,5));busy--;
+  return {warehouse,enabled:true,sampledAt:new Date().toISOString(),protocol:warehouse+'-balances-v1',count:1,rows:[{itemId:'c0',quantity:5,updatedAt:'1|5'}]};
+ }};
+ const load=()=>h.api.stockMatrixForQuery({onCached:snapshot=>cache.push(snapshot.items[0].total)});
+ const [one,two]=await Promise.all([load(),load()]);
+ assert.deepEqual(cache,[null,null]);assert.equal(peak,1);
+ assert.deepEqual(requests,['production','desmin','obras','selectivos']);
+ assert.equal(one.items[0].total,20);assert.equal(two.items[0].total,20);
+ assert.equal(one.items[1].total,0);
+ assert.equal((await load()).items[0].total,20);assert.equal(requests.length,4);
+});
+
+test('una bodega sin descarga no se confunde con un cero y las demás conservan sus saldos',async()=>{
+ const h=await harness(),{put,window}=h.ctx;
+ h.ctx.navigator={onLine:true};h.ctx.localStorage={getItem:()=>''};
+ await put('inventoryCriteria',{id:'c',name:'Alambre'});
+ await put('inventoryStock',{id:'c',itemId:'c',quantity:12});
+ window.SKAdminAuth={request:async(action,{warehouse})=>{
+  if(warehouse==='obras')throw Error('Bodega sin conexión');
+  return {warehouse,enabled:true,sampledAt:new Date().toISOString(),protocol:warehouse+'-balances-v1',count:0,rows:[]};
+ }};
+ const {items:[item],warnings}=await h.api.stockMatrixForQuery();
+ assert.deepEqual({...item.quantities},{plaza:12,production:0,desmin:0,obras:null,selectivos:0});
+ assert.equal(item.total,null);assert.match(warnings.join(' '),/Sostenimiento/);
+});
