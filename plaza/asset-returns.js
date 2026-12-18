@@ -18,7 +18,7 @@
     if (!loan.assetId) return 'PENDIENTE';
     const movements = (data.blendingDeliveries || []).filter(row => active(row) && row.assetId === loan.assetId);
     const asset = (data.assets || []).find(row => row.id === loan.assetId && !row.deleted);
-    if (movements.at(-1)?.id !== loan.id || !asset || (user?.principal!==true && /dad[oa](?:\/[oa])? de baja|retirad[oa]|desechad[oa]/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)) || norm(asset.ubicacion) === 'bodega de superficie' || norm(asset.ubicacion) !== norm(loan.destination || 'Operación')) return 'REVISAR';
+    if (movements.at(-1)?.id !== loan.id || !asset || (user?.principal!==true && /dad[oa](?:\/[oa])? de baja|retirad[oa]|desechad[oa]/i.test(`${asset.estado||''} ${asset.ubicacion||''}`)) || window.SKAssetHistory.isPlazaLocation(asset.ubicacion) || norm(asset.ubicacion) !== norm(loan.destination || 'Operación')) return 'REVISAR';
     return 'PENDIENTE';
   }
   function loans(data) {

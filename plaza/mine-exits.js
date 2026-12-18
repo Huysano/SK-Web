@@ -35,20 +35,8 @@
       selectedId = ''; submit.disabled = true;
       const reasons = [];
       if (eligible(asset)) {
-        if (!api.assetAvailableForDelivery(asset,availabilityOptions())) {
-          const {asset: current, events} = api.assetProjection ? api.assetProjection(asset) : window.SKAssetHistory.project(asset, api.getData());
-          const hadEntry = events.some(e => (e.kind === 'income' || e.kind === 'return') &&
-            !e.reversed && !e.raw.reversalOf && normalize(e.raw.movementType) !== 'reversion');
-          if (window.SKAssetHistory.isRetired(current)&&api.getUser()?.principal!==true) reasons.push('Dado de baja · Solo consulta.');
-          else if (!eligible(current)) reasons.push('Este activo ya no está habilitado para salidas fuera de mina.');
-          else if (window.SKAssetHistory.isLost(current)) reasons.push('Extravío · Salida bloqueada. Registra su ingreso en Plaza Blending.');
-          else if (asset.requiresWarehouseIncome === true) reasons.push('Registra primero el ingreso del activo en Plaza Blending.');
-          else if (normalize(current.ubicacion)==='bodega de superficie') reasons.push('El estado del activo impide esta salida.');
-          else if (!hadEntry) reasons.push('No puedes darle salida porque no tiene un ingreso. Debes darle ingreso primero a Plaza Blending.');
-          else reasons.push('El activo está fuera de Plaza Blending.' +
-            (current.ubicacion ? ' Ubicación registrada: ' + window.SKAssetRules.custody(current,events).location + '.' : '') +
-            ' Debes darle ingreso primero a Plaza Blending.');
-        }
+        const reason = api.assetDeliveryBlockReason(asset,availabilityOptions());
+        if (reason) reasons.push(reason);
         if (!owner(asset)) reasons.push('El activo no tiene mina propietaria. Comunícate con el administrador.');
       } else reasons.push('Este activo ya no está disponible para registrar una salida.');
       const message = reasons.join('\n\n');

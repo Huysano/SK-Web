@@ -14,6 +14,7 @@ function backend(initial=seed()){
  return {sync:(rows=[],extra={})=>ctx.plazaSync_({token:'test',data:{blendingDeliveries:clone(rows),...extra}}),get cloud(){return cloud},get writes(){return writes}};
 }
 const frontContext=vm.createContext({window:{addEventListener(){}},document:{querySelector(){return null}},Date,console});
+vm.runInContext(read('asset-history.js'),frontContext);
 vm.runInContext(read('plaza/asset-returns.js'),frontContext);
 const front=frontContext.window.SKPlazaReturns;
 

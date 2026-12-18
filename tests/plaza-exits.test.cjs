@@ -174,3 +174,41 @@ test('el supervisor sincroniza la entrega extemporánea con su propio rol y otro
   assert.equal(refreshed.notModified,true);
   assert.equal(refreshed.sessionRole,'plaza_supervisor');
 });
+
+test('una YT ubicada en Plaza Blending puede retornar a su mina sin otro ingreso',()=>{
+  for(const ubicacion of ['Plaza Blending','Bodega de Superficie']){
+    const f=fixture('Providencia'),asset=f.data().assets[0];
+    Object.assign(asset,{clase:'YT 29',marcaActual:'P2',ubicacion});
+    assert.equal(history.available(asset,f.data()),true);
+    assert.equal(history.warehouseArea(ubicacion),'Plaza Blending');
+    const row=movement('RETORNO',{ownerMineBefore:'Providencia'});
+    const receipt=f.send([row]).acknowledgements.blendingDeliveries[0];
+    assert.equal(receipt.status,'accepted',receipt.error);
+    assert.equal(f.data().assets[0].ubicacion,'Mina Providencia');
+    assert.equal(f.data().assets[0].mina,'Providencia');
+    assert.equal(f.data().blendingIncomes.length,0);
+    assert.equal(f.send([row]).acknowledgements.blendingDeliveries[0].status,'already-applied');
+  }
+});
+
+test('el retorno exige ubicación física en Plaza, mina propietaria y ausencia de incidentes pendientes',()=>{
+  const cases=[
+    {ubicacion:'Inventario de Plaza Blending',error:/ingreso a Plaza/},
+    {ubicacion:'Plaza Blending · Socavón',error:/ingreso a Plaza/},
+    {ubicacion:'Bodega de Producción',error:/ingreso a Plaza/},
+    {owner:'Carla',error:/mina propietaria/},
+    {estado:'Extraviado',error:/extravío/i},
+    {salidaAnterior:true,error:/registra el ingreso/i}
+  ];
+  for(const {ubicacion='Plaza Blending',owner='Providencia',estado='Operativo',salidaAnterior,error} of cases){
+    const f=fixture(owner),asset=f.data().assets[0];
+    Object.assign(asset,{ubicacion,estado,areaActual:'Plaza Blending'});
+    if(salidaAnterior)f.data().blendingDeliveries.push(movement('TRASLADO',{id:'previa',createdAt:'2026-11-23T14:00:00Z',syncState:'synced'}));
+    if(ubicacion!=='Plaza Blending'||estado==='Extraviado')assert.equal(history.available(asset,f.data()),false);
+    const receipt=f.send([movement('RETORNO')]).acknowledgements.blendingDeliveries[0];
+    assert.equal(receipt.status,'rejected');
+    assert.match(receipt.error,error);
+    assert.equal(f.data().assets[0].ubicacion,ubicacion);
+    assert.equal(f.data().blendingDeliveries.some(row=>row.id==='exit'),false);
+  }
+});

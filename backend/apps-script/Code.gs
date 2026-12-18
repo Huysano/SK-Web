@@ -2030,7 +2030,7 @@ function applyPlazaLoanReturn_(row,asset,movements,cloud,auth){
   if(loan.assetId){
     if(!asset||Number(row.quantity)!==1)throw new Error('El activo prestado no existe o tiene una cantidad inválida');
     const latest=movements.filter(entry=>valid(entry)&&entry.assetId===asset.id).slice(-1)[0];
-    if(latest?.id!==loan.id||cargoNorm_(asset.ubicacion)==='bodega de superficie'||cargoNorm_(asset.ubicacion)!==cargoNorm_(loan.destination||'Operación'))throw new Error('El activo tiene otro movimiento o ubicación. Revisa el préstamo antes de devolverlo.');
+    if(latest?.id!==loan.id||ASSET_OPERATION_RULES_.isPlazaLocation(asset.ubicacion)||cargoNorm_(asset.ubicacion)!==cargoNorm_(loan.destination||'Operación'))throw new Error('El activo tiene otro movimiento o ubicación. Revisa el préstamo antes de devolverlo.');
   }
   const person=(cloud.personal||[]).find(entry=>entry.id===row.returnedById&&!entry.deleted);
   if(!person)throw new Error('Selecciona quién devuelve los elementos');
@@ -2128,7 +2128,7 @@ function validatePlazaExit_(row,name,cloud,asset,criteriaById,auth){
  if(mine==='Segovia'&&row.deliveryType!=='SALIDA A REPARACIÓN')throw new Error('A Segovia solo se puede registrar una salida a reparación.');
  if(row.deliveryType==='SALIDA A REPARACIÓN'&&mine!=='Segovia')throw new Error('La salida a reparación es exclusiva de Segovia.');
  if(row.deliveryType==='RETORNO'&&key(owner)!==key(mine))throw new Error(owner?'Solo puedes retornar este activo a su mina propietaria: '+owner+'.':'Falta registrar la mina propietaria de este activo antes de retornarlo.');
- if(cargoNorm_(asset.ubicacion)!=='bodega de superficie')throw new Error('No se le ha dado ingreso a Plaza Blending.');
+ if(!ASSET_OPERATION_RULES_.isPlazaLocation(asset.ubicacion))throw new Error('No se le ha dado ingreso a Plaza Blending.');
  row.destination=mine==='Segovia'?mine:'Mina '+mine;row.ownerMineBefore=owner;
  if(row.deliveryType==='SALIDA A REPARACIÓN'){asset.estado='En reparación';asset.disponibleEntrega='No';}
  asset.ingresoTemporal=false;asset.asignadaId='';asset.areaAsignada='';
@@ -2179,7 +2179,7 @@ function receivePlazaAsset_(row,asset,cloud){
 
   if(productionWarehouseLocation_(location)||/^(?:inventario de |bodega de )?produccion ·/.test(cargoNorm_(location))){
     row.receivedFromProduction=location;
-  }else if(cargoNorm_(location)==='bodega de superficie'){
+  }else if(rules.isPlazaLocation(location)){
     // Evitar recepciones duplicadas de traslados.
     const last=createAssetHistory().timeline(cloud,asset.id).find(event=>!event.reversed&&
       (event.kind!=='novelty'||(!event.raw.historyOnly&&event.raw.ubicacion)));
@@ -2306,7 +2306,7 @@ function applyPlazaChanges_(cloud,incoming,auth){
           const custody=isReturn||name==='blendingIncomes'?warehouseCustody_():plazaDeliveryCustody_(row);
           Object.assign(row,custody);
           if(!isReturn&&name==='blendingDeliveries'){
-            if(String(asset.ubicacion||'').toLowerCase()!=='bodega de superficie')throw new Error('El activo ya no está disponible en Bodega de Superficie');
+            if(!rules.isPlazaLocation(asset.ubicacion))throw new Error('El activo ya no está disponible en Bodega de Superficie');
             asset.ubicacion=row.destination||'Operación';
           }else if(!isReturn)receivePlazaAsset_(row,asset,workingCloud);
           Object.assign(asset,custody);
@@ -3185,7 +3185,7 @@ function productionWarehouseApply_(data,central,request,user,actor,withShift,tar
   const other=[PROD_,...SATELLITES_].some(warehouse=>warehouse!==target&&warehouseLocation_(asset.ubicacion,warehouse));
   if(other)throw new Error('El activo está en otra bodega. Registra primero su traslado a Plaza Blending.');
  }
- if(request.kind==='income'&&asset&&cargoNorm_(asset.ubicacion)==='bodega de superficie')throw new Error('El activo está en Plaza Blending. Registra allí su salida hacia '+target.label+'.');
+ if(request.kind==='income'&&asset&&ASSET_OPERATION_RULES_.isPlazaLocation(asset.ubicacion))throw new Error('El activo está en Plaza Blending. Registra allí su salida hacia '+target.label+'.');
  if(request.kind==='income'&&asset&&available&&(data.warehouseMovements||[]).some(row=>row.assetId===asset.id)&&!(requiresIncome&&receivedProfile))throw new Error('El activo ya se encuentra en '+target.label+'.');
  const isReturn=row=>['return','income'].includes(row.kind)&&row.loanId&&row.status!=='rejected';
  const pendingLoans=asset?(data.warehouseMovements||[]).filter(row=>row.kind==='loan'&&row.assetId===asset.id&&row.status!=='rejected'&&!(data.warehouseMovements||[]).some(back=>isReturn(back)&&back.loanId===row.id)):[];
@@ -3388,6 +3388,7 @@ function createAssetHistory(){
  'use strict';
  const text=value=>String(value??'').trim();
  const norm=value=>text(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const isPlazaLocation=value=>/^(?:plaza blending|bodega de superficie)$/.test(norm(value).replace(/\s+/g,' '));
  const millis=value=>Date.parse(value)||0;
  let colombiaClock;
  const reversed=row=>!!(row.reversed||row.reversado||row.reversedAt);
@@ -3408,7 +3409,7 @@ function createAssetHistory(){
  // El área del responsable y la asignación inicial son independientes de la custodia.
  function warehouseArea(location){
   const key=norm(location);
-  if(key==='bodega de superficie')return 'Plaza Blending';
+  if(isPlazaLocation(location))return 'Plaza Blending';
   const label=key.replace(/^bodega (?:de )?/,'').replace(/\s*-\s*n\.?\s*4$/,'');
   return [...warehouseAreas.values()].find(area=>norm(area)===norm(currentArea(label)))||'';
  }
@@ -3463,7 +3464,7 @@ function createAssetHistory(){
  function assignmentLocation(row,receiver){
   if(row.destinationArea)return inventoryLocation(row.destinationArea);
   const destination=text(row.destination);
-  return !destination||['operacion','bodega de superficie'].includes(norm(destination))?inventoryLocation(assignmentArea(row,receiver)):destination;
+  return !destination||norm(destination)==='operacion'||isPlazaLocation(destination)?inventoryLocation(assignmentArea(row,receiver)):destination;
  }
  function localTime(value){
   if(!millis(value))return {date:'',time:''};
@@ -3720,7 +3721,7 @@ function createAssetHistory(){
   const movement=active.find(e=>e.kind!=='novelty');
   let assigned=null;
   if(movement&&(coversSnapshot(movement.epoch)||immediateIncome)){
-   const backInWarehouse=norm(result.ubicacion)==='bodega de superficie';
+   const backInWarehouse=isPlazaLocation(result.ubicacion);
    if(movement.kind==='assignment'&&!retired(asset)&&!backInWarehouse){assigned={...movement.responsible,area:assignmentArea(movement.raw,movement.responsible)};result.asignadaId=assigned.id;result.areaAsignada=assigned.area||asset.areaAsignada||'';}
    else if(['income','return','mineExit','transfer'].includes(movement.kind)||retired(asset)||backInWarehouse){assigned={id:'',document:'',name:'',area:'',cargo:''};result.asignadaId='';result.areaAsignada='';}
   }
@@ -3758,7 +3759,7 @@ function createAssetHistory(){
  }
  function availableInWarehouse(asset,location,{allowNonOperational=false,allowRetired=false}={}){
   return !asset.deleted&&(allowRetired||!retired(asset))&&!isLost(asset)&&
-   norm(location)==='bodega de superficie'&&(allowNonOperational||operationStatus(asset,allowRetired)==='Sí');
+   isPlazaLocation(location)&&(allowNonOperational||operationStatus(asset,allowRetired)==='Sí');
  }
  function available(asset,data,options){
   const current=project(asset,data).asset;
@@ -3801,5 +3802,5 @@ function createAssetHistory(){
    return copy;
   });
  }
- return {currentObservation,reportFields,reportIndex,warehouseArea,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+ return {currentObservation,reportFields,reportIndex,warehouseArea,isPlazaLocation,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
 }

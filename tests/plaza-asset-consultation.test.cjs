@@ -22,7 +22,7 @@ function harness(initial={},sessionUser={id:'operator',documento:'operator',role
  vm.runInContext(source+`\nrender=()=>{};downloadBlob=(blob,name)=>window.capture(blob,name);movementShift=()=>({shiftKeeperId:'keeper'});validateDeliveryRecipient=()=>true;
  window.audit={rows:assetConsultationRows,renderDirectory:renderAssetConsultation,filtered:filteredAssetConsultation,days:assetRepairDays,excel:exportAssetConsultation,
   order:assetOrder,pickerRows:assetPickerRows,pickerHTML:assetPickerHTML,matcher:assetQueryMatcher,cells:assetDirectoryCells,heading:assetDirectoryHeading,
-  available:assetAvailableForDelivery,options:availableAssets,saveDelivery:saveDeliveryBatch,summary:loanReturnSummary,sync,reconcile:reconcilePlazaSnapshot,
+  blockReason:assetDeliveryBlockReason,available:assetAvailableForDelivery,options:availableAssets,saveDelivery:saveDeliveryBatch,summary:loanReturnSummary,sync,reconcile:reconcilePlazaSnapshot,
   set:value=>{data=value;appReady=true;},get:()=>data,post:callback=>{post=callback},mode:value=>{deliveryMode=value},draft:rows=>{deliveryDraft=rows},
   preserve:callback=>{persistLocalChange=callback}};})();`,ctx);
  ctx.window.capture=(blob,name)=>downloads.push({blob,name});ctx.window.audit.set(initial);
@@ -436,4 +436,18 @@ test('el servidor previo solo recibe movimientos compatibles y al actualizarse r
  assert.deepEqual(requests[3].data.blendingIncomes.map(row=>row.id),['move-transferred','move-repair','move-normal']);
  assert.deepEqual(requests[3].data.blendingDeliveries.map(row=>row.id),['move-loan','move-exit','linked']);
  assert.equal(h.api.get().assets.some(row=>row.syncState==='pending'),false);
+});
+
+test('Retorno reconoce la ubicación física de Plaza y explica los bloqueos con un historial local vacío',()=>{
+ const data=seed(),row=asset('p2',{clase:'YT',mina:'Providencia',ubicacion:'Plaza Blending',areaActual:'Plaza Blending'});
+ data.assets=[row];
+ const h=harness(data);
+ assert.equal(h.api.rows()[0].values.location,'Sandra K · Plaza Blending');
+ assert.equal(h.api.available(row),true);
+ assert.equal(h.api.blockReason(row),'');
+ assert.match(h.api.blockReason({...row,ubicacion:'Operación'}),/«Operación»/);
+ assert.match(h.api.blockReason({...row,ubicacion:''}),/ubicación física/);
+ assert.match(h.api.blockReason({...row,syncError:'rechazado'}),/confirmación/);
+ assert.match(h.api.blockReason({...row,estado:'Averiado/a'}),/Averiado/);
+ assert.match(h.api.blockReason({...row,requiresWarehouseIncome:true,warehouseIncomeReason:'external'}),/salida fuera de mina/);
 });

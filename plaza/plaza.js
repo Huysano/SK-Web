@@ -139,9 +139,13 @@ const deviceAccess=createDeviceAccess('sk-plaza');
     for(const event of later)scoped[event.source].push(event.raw);
     return window.SKAssetHistory.project(current,scoped);
   }
-  function assetAvailableForDelivery(asset,options={}){
-    if(!asset||asset.syncRejected||asset.syncError||asset.bridgePending||asset.status==='rejected'||asset._historyConfirmed===false)return false;
+  function assetDeliveryBlockReason(asset,options={}){
+    if(!asset||asset.deleted)return 'El activo ya no está disponible.';
+    if(!movementUsable(asset))return 'La ficha está pendiente de confirmación. Sincroniza Plaza Blending y revisa el resultado.';
     const current=plazaAssetProjection(asset).asset;
+    const allowRetired=user?.principal===true;
+    if(isRetired(current)&&!allowRetired)return 'Dado de baja · Solo consulta.';
+    if(window.SKAssetHistory.isLost(current))return 'Extravío registrado. Si el activo fue recuperado, registra su recepción en Ingresos.';
     if(asset.requiresWarehouseIncome===true){
       const repairExit=options?.allowNonOperational===true&&norm(current.estado)==='en reparacion';
       const requiredAt=Date.parse(asset.warehouseIncomeRequiredAt)||0;
@@ -149,12 +153,22 @@ const deviceAccess=createDeviceAccess('sk-plaza');
         !row.deleted&&!row.reversed&&!row.reversado&&!row.reversedAt&&!row.reversalOf&&norm(row.movementType)!=='reversion'&&
         !row.syncRejected&&!row.syncError&&!row.bridgePending&&row.status!=='rejected'&&row._historyConfirmed!==false&&
         Date.parse(row.createdAt)>requiredAt&&norm(row.receivedState)==='operativo/a'&&row.paraReparacion!==true&&norm(row.incomeType)!=='reparacion');
-      if(!received&&!repairExit)return false;
+      if(!received&&!repairExit){
+        const incident={loss:'al extravío',repair:'al registro de reparación',external:'a la salida fuera de mina'}[asset.warehouseIncomeReason];
+        return incident?'Falta confirmar un ingreso posterior '+incident+'. Revisa ese movimiento en el historial.':
+          'La base central indica que este activo requiere ingreso. Revisa el último movimiento de su ficha.';
+      }
     }
-    const allowRetired=user?.principal===true;
     // La ficha proyectada muestra «Desechado/a» al dar de baja. Solo un ingreso real acredita Plaza.
     const location=allowRetired&&isRetired(current)&&isRetired(asset)?asset.ubicacion:current.ubicacion;
-    return window.SKAssetHistory.availableInWarehouse(current,location,{...options,allowRetired});
+    if(window.SKAssetHistory.availableInWarehouse(current,location,{...options,allowRetired}))return '';
+    if(window.SKAssetHistory.isPlazaLocation(location))return 'El estado «'+current.estado+'» impide esta salida.';
+    const recorded=String(location||'').trim();
+    return recorded?'La ubicación registrada para movimientos es «'+recorded+'». Revisa la ficha antes de registrar la salida.':
+      'La ficha no tiene registrada una ubicación física para la salida. Revisa la última novedad.';
+  }
+  function assetAvailableForDelivery(asset,options={}){
+    return !assetDeliveryBlockReason(asset,options);
   }
   function availableAssets(item,includeAdded=false){const className=norm(itemName(item)),reserved=new Set(deliveryDraft.map(row=>row.assetId).filter(Boolean));return(data.assets||[]).filter(asset=>norm(asset.clase)===className&&(includeAdded||!reserved.has(asset.id))&&assetAvailableForDelivery(asset)).sort((a,b)=>(Number(assetNumber(a))||Number.MAX_SAFE_INTEGER)-(Number(assetNumber(b))||Number.MAX_SAFE_INTEGER)||assetNumber(a).localeCompare(assetNumber(b),'es',{numeric:true})||(a.serial||'').localeCompare(b.serial||'','es',{numeric:true}))}
   function movementLocation(row){
@@ -920,6 +934,7 @@ function matchesItemSearch(text,number,query){
           }
           if(name==='assets'&&central&&typeof central.requiresWarehouseIncome==='boolean'){
             pending.requiresWarehouseIncome=central.requiresWarehouseIncome;
+            pending.warehouseIncomeReason=central.warehouseIncomeReason||'';
             pending.warehouseIncomeRequiredAt=central.warehouseIncomeRequiredAt||'';
             pending.repairStartedAt=central.repairStartedAt||'';
           }
@@ -1916,7 +1931,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     const person=(data.personal||[]).find(p=>p.id===historyPersonId);
     const label=itemId&&norm(itemName(findItem(itemId)));
     return assetConsultationRows().filter(({asset})=>validQueryRow(asset)&&!isRetired(asset)&&
-      (!itemId||norm(asset.clase)===label)&&norm(asset.ubicacion)!=='bodega de superficie'&&
+      (!itemId||norm(asset.clase)===label)&&!window.SKAssetHistory.isPlazaLocation(asset.ubicacion)&&
       (String(asset.asignadaId||'')===historyPersonId||person?.documento&&String(asset.documentoAsignado||'')===String(person.documento)));
   }
   function renderInventoryQueries(){
@@ -1982,7 +1997,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
 
   injectItemSearchStyle();setupDeliveryForm();setupDeliveryAssetSearch();setupIncomeForm();setupItemSearch($('#deliveryForm'),'Buscar elemento a entregar');setupItemSearch($('#incomeForm'),'Buscar elemento a ingresar');renderDeliveryDraft();renderIncomeDraft();setupRegisterMenu();setupQueryMenu();setupInventoryQueries();setupSessionHeader();$('#sessionWelcomeStart').addEventListener('click',closeWelcomeMessage);$('#sessionWelcome').addEventListener('click',event=>{if(event.target.id==='sessionWelcome')closeWelcomeMessage()});
   window.SKPlaza={assetPickerRows,renderAssetPicker,assetQueryMatcher,assetProjection:plazaAssetProjection,incomeSupplier,clearIncomeAsset,getIncomeAssetItem:()=>findItem(incomeAssetItemId),incomeHasAsset:id=>incomeDraft.some(row=>row.assetId===id),openPersonHistory,recipientDestinationChanged,post,getData:()=>data,getHistoryData:plazaHistoryData,getView:()=>currentView,getUser:()=>user,movementShift,movementTimes,resetMovementTime,saveData:persistLocalChange,sync,renderRecentQueries,refreshDelivery:updateDeliveryFields,updatePendingBadge,renderRecipients:null,validateDeliveryRecipient,validateIncomeCollaborator,resumeDeliveryAfterCollaborator:async()=>{if(!pendingDeliveryAfterCollaborator)return false;pendingDeliveryAfterCollaborator=false;return saveDeliveryBatch($('#deliveryForm'))}};
-  const mineExitForm=window.SKPlazaMineExits.mount({...window.SKPlaza,uuid,esc,isFixedItem,itemName,assetLabel,assetSelectionLabel,assetAvailableForDelivery,recipientSnapshot});
+  const mineExitForm=window.SKPlazaMineExits.mount({...window.SKPlaza,uuid,esc,isFixedItem,itemName,assetLabel,assetSelectionLabel,assetAvailableForDelivery,assetDeliveryBlockReason,recipientSnapshot});
   $('#app').addEventListener('click',event=>{
     const action=event.target.closest('[data-exit-view]'),info=event.target.closest('[data-exit-help]');
     const satelliteId=warehouseForRoute(action?.dataset.exitView);

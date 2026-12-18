@@ -325,7 +325,7 @@ function mountIncome(){
  let mode='registered',lastItemId='',newValues={},registeredId='';
  const input=name=>panel.querySelector(`[data-income-asset-input="${name}"]`),currentItem=()=>window.SKPlaza.getIncomeAssetItem(),selectedAsset=()=> (window.SKPlaza?.getData?.().assets||[]).find(row=>row.id===registeredId);
  const classAssets=item=>{const type=norm(itemName(item));return(window.SKPlaza?.getData?.().assets||[]).filter(asset=>!window.SKPlaza.incomeHasAsset(asset.id)&&!asset.deleted&&norm(asset.clase)===type)};
- const blockedReason=asset=>window.SKAssetHistory.isRetired(asset)&&window.SKPlaza.getUser()?.principal!==true?'Dado de baja · Solo consulta':!recovering(asset)&&asset.requiresWarehouseIncome!==true&&norm(asset.ubicacion)==='bodega de superficie'?'Este activo ya está en Bodega de Superficie. No necesita otro ingreso.':'';
+ const blockedReason=asset=>window.SKAssetHistory.isRetired(asset)&&window.SKPlaza.getUser()?.principal!==true?'Dado de baja · Solo consulta':!recovering(asset)&&asset.requiresWarehouseIncome!==true&&window.SKAssetHistory.isPlazaLocation(asset.ubicacion)?'Este activo ya está en Plaza Blending. No necesita otro ingreso.':'';
  const matches=query=>window.SKPlaza.assetPickerRows(classAssets(currentItem()),query);
  const markingContext=()=>incomeMarkingContext(itemName(currentItem()),originMine.value,incomeType.value);
  const rememberNew=()=>{if(mode==='new')newValues.areaInicial=input('areaInicial').value;if(mode==='new')for(const name of Object.keys(incomeFields(currentItem(),true,markingContext())))newValues[name]=input(name).value};

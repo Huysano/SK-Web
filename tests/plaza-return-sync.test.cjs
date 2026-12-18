@@ -49,6 +49,7 @@ test('el formulario conserva el préstamo si falla el almacenamiento y evita dob
  let data={personal:[{id:'person',documento:'123',nombre:'Persona'}],assets:[{id:'asset',ubicacion:'Operación'}],blendingDeliveries:[{id:'loan',assetId:'asset',itemId:'item',quantity:1,deliveryType:'PRÉSTAMO',recipientId:'person',destination:'Operación',createdAt:'2026-10-01T00:00:00Z'}]},fail=true,syncs=0;
  const app={movementTimes:()=>({createdAt:'2026-10-08T10:00:00.000Z',recordedAt:'2026-10-08T10:00:00.000Z',updatedAt:'2026-10-08T10:00:00.000Z'}),movementShift:()=>({shiftKeeperId:'keeper',shiftKeeperDocument:'2',shiftKeeperName:'Bodeguera de turno'}),getData:()=>data,getUser:()=>({id:'operator',nombre:'Bodeguera'}),saveData(next){if(fail)throw Error('Sin espacio');data=next},refreshDelivery(){},updatePendingBadge(){},renderRecentQueries(){},sync(){syncs++}};
  const ctx=vm.createContext({window:{SKPlaza:app,addEventListener(){}},document:{querySelector(selector){if(!nodes.has(selector))nodes.set(selector,{});return nodes.get(selector)}},crypto:{randomUUID:()=> 'return'},alert:message=>alerts.push(message)});
+ vm.runInContext(read('asset-history.js'),ctx);
  const source=read('plaza/asset-returns.js').replace(/\}\)\(\);\s*$/,'window.testing={save,select:id=>{selectedId=id}};})();');vm.runInContext(source,ctx);
  ctx.window.testing.select('loan');await ctx.window.testing.save({preventDefault(){},currentTarget:form});
  assert.equal(data.blendingDeliveries.length,1);assert.equal(data.assets[0].ubicacion,'Operación');assert.equal(form.hidden,false);assert.equal(syncs,0);

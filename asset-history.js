@@ -3,6 +3,7 @@ function createAssetHistory(){
  'use strict';
  const text=value=>String(value??'').trim();
  const norm=value=>text(value).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+ const isPlazaLocation=value=>/^(?:plaza blending|bodega de superficie)$/.test(norm(value).replace(/\s+/g,' '));
  const millis=value=>Date.parse(value)||0;
  let colombiaClock;
  const reversed=row=>!!(row.reversed||row.reversado||row.reversedAt);
@@ -23,7 +24,7 @@ function createAssetHistory(){
  // El área del responsable y la asignación inicial son independientes de la custodia.
  function warehouseArea(location){
   const key=norm(location);
-  if(key==='bodega de superficie')return 'Plaza Blending';
+  if(isPlazaLocation(location))return 'Plaza Blending';
   const label=key.replace(/^bodega (?:de )?/,'').replace(/\s*-\s*n\.?\s*4$/,'');
   return [...warehouseAreas.values()].find(area=>norm(area)===norm(currentArea(label)))||'';
  }
@@ -78,7 +79,7 @@ function createAssetHistory(){
  function assignmentLocation(row,receiver){
   if(row.destinationArea)return inventoryLocation(row.destinationArea);
   const destination=text(row.destination);
-  return !destination||['operacion','bodega de superficie'].includes(norm(destination))?inventoryLocation(assignmentArea(row,receiver)):destination;
+  return !destination||norm(destination)==='operacion'||isPlazaLocation(destination)?inventoryLocation(assignmentArea(row,receiver)):destination;
  }
  function localTime(value){
   if(!millis(value))return {date:'',time:''};
@@ -335,7 +336,7 @@ function createAssetHistory(){
   const movement=active.find(e=>e.kind!=='novelty');
   let assigned=null;
   if(movement&&(coversSnapshot(movement.epoch)||immediateIncome)){
-   const backInWarehouse=norm(result.ubicacion)==='bodega de superficie';
+   const backInWarehouse=isPlazaLocation(result.ubicacion);
    if(movement.kind==='assignment'&&!retired(asset)&&!backInWarehouse){assigned={...movement.responsible,area:assignmentArea(movement.raw,movement.responsible)};result.asignadaId=assigned.id;result.areaAsignada=assigned.area||asset.areaAsignada||'';}
    else if(['income','return','mineExit','transfer'].includes(movement.kind)||retired(asset)||backInWarehouse){assigned={id:'',document:'',name:'',area:'',cargo:''};result.asignadaId='';result.areaAsignada='';}
   }
@@ -373,7 +374,7 @@ function createAssetHistory(){
  }
  function availableInWarehouse(asset,location,{allowNonOperational=false,allowRetired=false}={}){
   return !asset.deleted&&(allowRetired||!retired(asset))&&!isLost(asset)&&
-   norm(location)==='bodega de superficie'&&(allowNonOperational||operationStatus(asset,allowRetired)==='Sí');
+   isPlazaLocation(location)&&(allowNonOperational||operationStatus(asset,allowRetired)==='Sí');
  }
  function available(asset,data,options){
   const current=project(asset,data).asset;
@@ -416,7 +417,7 @@ function createAssetHistory(){
    return copy;
   });
  }
- return {currentObservation,reportFields,reportIndex,warehouseArea,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+ return {currentObservation,reportFields,reportIndex,warehouseArea,isPlazaLocation,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
 }
 
 if(typeof module==='object'&&module.exports)module.exports=createAssetHistory();
