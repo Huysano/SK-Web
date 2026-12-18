@@ -179,7 +179,7 @@ test('Los enlaces de Admin y la instalación abren la misma bodega para Producci
  const menu=readFileSync('index.html','utf8').split('<dialog id="skLinksDialog"')[1].split('</dialog>')[0];
  const rows=[...menu.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/g)].map(match=>match[1]);
  for(const [name,dir] of [['Producción','produccion'],['DESMIN','desmin']]){
-  const matches=rows.filter(row=>row.includes('>'+name+'</a>'));
+  const matches=rows.filter(row=>row.includes('<summary>'+name+'</summary>'));
   assert.equal(matches.length,1,name);
   const url=new URL(matches[0].match(/<a\b[^>]*href="([^"]+)"/)[1],base);
   assert.equal(url.href,base.origin+'/SK-Web/'+dir+'/');

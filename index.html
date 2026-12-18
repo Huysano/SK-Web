@@ -62,13 +62,23 @@ body:not([data-admin-role="owner"]):not([data-admin-role="admin"]) #adminUserMan
  }
  #adminUserManagement .adminAccessLogo{--access-logo:6vw}
 }
-#skLinksDialog ul{list-style:none;margin:12px 0 8px;padding:0;display:grid;gap:4px}
-#skLinksDialog li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
-#skLinksDialog a{display:flex;align-items:center;min-height:44px;color:#125578;font-weight:600;text-underline-offset:3px}
-#skLinksDialog [data-copy-link]{min-height:44px}
-/* El diálogo se centra según su alto. Reservar la copia manual evita mover los enlaces al tocar Copiar. */
-#skLinksFeedback{min-height:calc(45px + 1.5rem);display:grid;align-content:center;gap:4px}
-#skLinksStatus{font-size:.875rem;line-height:1.25rem;margin:0;text-align:center}
+#skLinksDialog[open]{display:flex;flex-direction:column;max-height:90vh;max-height:90dvh}
+#skLinksDialog ul{list-style:none;min-height:0;overflow-y:auto;overscroll-behavior:contain;margin:12px 0 0;padding:2px;display:grid;gap:6px}
+#skLinksDialog details{border:1px solid #cad9e2;border-radius:10px;background:#fff}
+#skLinksDialog summary{list-style:none;min-height:44px;padding:9px 14px;display:flex;align-items:center;justify-content:space-between;gap:12px;background:#f1f6f9;color:#173d59;border-radius:9px;font-size:1rem;font-weight:650;cursor:pointer}
+#skLinksDialog summary::-webkit-details-marker{display:none}
+#skLinksDialog summary::after{content:"";width:8px;height:8px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin-right:3px}
+#skLinksDialog details[open]>summary{background:#e4eff6;border-radius:9px 9px 0 0}
+#skLinksDialog details[open]>summary::after{transform:rotate(225deg)}
+#skLinksDialog :is(summary,a,button):focus-visible{outline:2px solid #2377a5;outline-offset:-2px}
+.skLinkPanel{padding:10px;display:grid;justify-items:center;gap:8px}
+.skLinkActions{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+.skLinkActions :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:44px;border-radius:9px;padding:8px 14px;font:600 1rem/1.25 system-ui,sans-serif}
+.skLinkActions a{background:#173d59;color:#fff;text-decoration:none}
+.skLinkActions button{background:#edf3f7;color:#173d59}
+.skLinkPanel img{display:block;width:200px;max-width:100%;height:auto}
+#skLinksFeedback:not([hidden]){width:100%;display:grid;gap:4px}
+#skLinksStatus{font-size:.9375rem;line-height:1.25rem;margin:0;text-align:center}
 #skLinksCopyFallback{min-width:0;font-size:1rem}
 </style><link rel="stylesheet" href="date-calendar.css?v=4"><script defer src="date-calendar.js?v=20261217-234723"></script><link rel="stylesheet" href="inventory-reference.css?v=20261124-otros-nombres"><script src="inventory-reference.js?v=20261124-chan"></script><link rel="stylesheet" href="plaza-movement-ledger.css?v=20261126-resumen-saldos"><link rel="stylesheet" href="info-button.css?v=20261127"><link rel="stylesheet" href="app-update-icon.css?v=20261127-arranque"><style>
 #noveltyList .novRecentRow{background:#fff;color:#173d59;border:1px solid #d6e1e8;border-radius:8px}
@@ -89,7 +99,7 @@ if (new URLSearchParams(location.search).has('appUpdate')) {
   document.currentScript.parentElement.inert = true;
 }
 </script>
-<section id="home" class="view active"><div class="adminHomeHeading"><h1>SK ADMIN</h1><button id="adminHomeInfoToggle" type="button" aria-label="Mostrar información sobre el uso sin conexión" aria-haspopup="dialog" aria-controls="adminHomeInfoDialog" title="Información sobre el uso sin conexión"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="6.8" r="1.1" fill="currentColor"/><path d="M12.7 10.2L11.4 16c-.3 1.4-1.2 2-2.4 1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div id="adminHomeInfoDialog" class="adminHomeInfoOverlay" role="dialog" aria-modal="true" aria-label="Uso sin conexión" hidden><div class="adminHomeInfoPanel"><button id="adminHomeInfoClose" type="button" aria-label="Cerrar información">×</button><p>Puedes ingresar con tu contraseña y usar los datos de este equipo hasta 36 horas después del último ingreso con internet o de una sincronización confirmada. Tus registros quedan pendientes. Si al recuperar internet la app pide renovar la sesión, vuelve a ingresar para enviarlos.</p></div></div><div id="adminHomeUser" class="adminHomeUser" hidden><button id="adminUpdateAppHome" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" width="42" height="42" viewBox="-3 -3 34 34" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="appUpdateArrows" stroke="#214b63" stroke-width="2.1" d="M14 0a14 14 0 0 0-14 14m0 0-1.5-4m1.5 4 4-2.8m11 16a14 14 0 0 0 14-14m0 0-4 2.8m4-2.8 1.5 4"/><g class="appUpdateGear"><path fill="#416a89" d="M12 5h4l.5 2.4 1.6.9 2.4-.8 2 3.5-1.8 1.7v2.6l1.8 1.7-2 3.5-2.4-.8-1.6.9-.5 2.4h-4l-.5-2.4-1.6-.9-2.4.8-2-3.5 1.8-1.7v-2.6L5.5 11l2-3.5 2.4.8 1.6-.9z"/><circle cx="14" cy="14" r="4" fill="#eef4f8" stroke="#214b63"/></g></svg></button><button type="button" id="sessionBadge" aria-haspopup="dialog" aria-controls="sessionPanel" hidden>Sesiones</button><div class="adminHomeIdentity"><span class="adminHomeUserOnline" aria-hidden="true"></span><span id="adminHomeUserName"></span><span id="adminHomeUserRole"></span></div><button id="adminHomeLogout" type="button" aria-label="Cerrar sesión"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></button></div><div class="appVersionStamp">V. <time datetime="2026-12-18T00:05:32-05:00">18/12/2026 · 00:05</time></div><p id="adminSyncIssue" role="status" hidden></p><div class="cards"><article><b id="pCount">0</b><span>Colaboradores registrados</span></article><article><b id="aCount">0</b><span>Activos</span></article><article><b id="nCount">0</b><span>Novedades</span></article></div><p id="syncStatus" class="status">Iniciando almacenamiento local…</p><div class="homeAccess"><button type="button" class="homeAccessBtn" data-home-view="queries"><span class="homeAccessIcon">⌕</span><span>HACER CONSULTAS</span></button><button type="button" class="homeAccessBtn homeAccessRegister" data-home-view="assets"><span>HACER REGISTROS</span><span class="homeAccessIcon">＋</span></button><details id="adminUserManagement"><summary><span aria-hidden="true">🔐</span><span>ADMINISTRACIÓN DE USUARIOS</span></summary><div class="adminAccessRow"><button type="button" class="homeAccessBtn plazaAccessBtn" data-home-view="plazaAccess"><span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS P. BLENDING</span><img class="adminAccessLogo" src="plaza/icon-volqueta.svg" width="34" height="34" alt=""></button><button type="button" id="laborUsersBtn" class="homeAccessBtn"><span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE LABOR</span><img class="adminAccessLogo" src="frentes/labor-192.png" width="34" height="34" alt=""></button></div></details><button type="button" class="homeUpdateInline" id="skLinksOpen" aria-haspopup="dialog"><span class="skLinksIcon" aria-hidden="true"><img src="icons/enlaces-www-20261214.webp" width="52" height="52" alt="" draggable="false"></span>ENLACES</button><button type="button" class="homeUpdateInline" id="adminFormatsOpen" aria-haspopup="dialog" aria-controls="adminFormatsDialog" disabled><span class="adminFormatsIcon" aria-hidden="true"><svg viewBox="0 0 52 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="#fff" d="M15 2h15l8 8v24H15z"/><path fill="#f6c54c" d="M30 2v8h8"/><path d="M21 17h11M21 23h11M21 29h7"/></svg></span>FORMATOS</button><button id="adminPendingRecords" type="button" class="homeUpdateInline" aria-haspopup="dialog" aria-controls="adminPendingDialog">DESCARTAR REGISTROS PENDIENTES</button></div></section>
+<section id="home" class="view active"><div class="adminHomeHeading"><h1>SK ADMIN</h1><button id="adminHomeInfoToggle" type="button" aria-label="Mostrar información sobre el uso sin conexión" aria-haspopup="dialog" aria-controls="adminHomeInfoDialog" title="Información sobre el uso sin conexión"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="1.6"/><circle cx="13" cy="6.8" r="1.1" fill="currentColor"/><path d="M12.7 10.2L11.4 16c-.3 1.4-1.2 2-2.4 1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button></div><div id="adminHomeInfoDialog" class="adminHomeInfoOverlay" role="dialog" aria-modal="true" aria-label="Uso sin conexión" hidden><div class="adminHomeInfoPanel"><button id="adminHomeInfoClose" type="button" aria-label="Cerrar información">×</button><p>Puedes ingresar con tu contraseña y usar los datos de este equipo hasta 36 horas después del último ingreso con internet o de una sincronización confirmada. Tus registros quedan pendientes. Si al recuperar internet la app pide renovar la sesión, vuelve a ingresar para enviarlos.</p></div></div><div id="adminHomeUser" class="adminHomeUser" hidden><button id="adminUpdateAppHome" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" width="42" height="42" viewBox="-3 -3 34 34" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="appUpdateArrows" stroke="#214b63" stroke-width="2.1" d="M14 0a14 14 0 0 0-14 14m0 0-1.5-4m1.5 4 4-2.8m11 16a14 14 0 0 0 14-14m0 0-4 2.8m4-2.8 1.5 4"/><g class="appUpdateGear"><path fill="#416a89" d="M12 5h4l.5 2.4 1.6.9 2.4-.8 2 3.5-1.8 1.7v2.6l1.8 1.7-2 3.5-2.4-.8-1.6.9-.5 2.4h-4l-.5-2.4-1.6-.9-2.4.8-2-3.5 1.8-1.7v-2.6L5.5 11l2-3.5 2.4.8 1.6-.9z"/><circle cx="14" cy="14" r="4" fill="#eef4f8" stroke="#214b63"/></g></svg></button><button type="button" id="sessionBadge" aria-haspopup="dialog" aria-controls="sessionPanel" hidden>Sesiones</button><div class="adminHomeIdentity"><span class="adminHomeUserOnline" aria-hidden="true"></span><span id="adminHomeUserName"></span><span id="adminHomeUserRole"></span></div><button id="adminHomeLogout" type="button" aria-label="Cerrar sesión"><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></button></div><div class="appVersionStamp">V. <time datetime="2026-12-18T00:13:17-05:00">18/12/2026 · 00:13</time></div><p id="adminSyncIssue" role="status" hidden></p><div class="cards"><article><b id="pCount">0</b><span>Colaboradores registrados</span></article><article><b id="aCount">0</b><span>Activos</span></article><article><b id="nCount">0</b><span>Novedades</span></article></div><p id="syncStatus" class="status">Iniciando almacenamiento local…</p><div class="homeAccess"><button type="button" class="homeAccessBtn" data-home-view="queries"><span class="homeAccessIcon">⌕</span><span>HACER CONSULTAS</span></button><button type="button" class="homeAccessBtn homeAccessRegister" data-home-view="assets"><span>HACER REGISTROS</span><span class="homeAccessIcon">＋</span></button><details id="adminUserManagement"><summary><span aria-hidden="true">🔐</span><span>ADMINISTRACIÓN DE USUARIOS</span></summary><div class="adminAccessRow"><button type="button" class="homeAccessBtn plazaAccessBtn" data-home-view="plazaAccess"><span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS P. BLENDING</span><img class="adminAccessLogo" src="plaza/icon-volqueta.svg" width="34" height="34" alt=""></button><button type="button" id="laborUsersBtn" class="homeAccessBtn"><span class="adminAccessLock" aria-hidden="true">🔐</span><span>USUARIOS DE LABOR</span><img class="adminAccessLogo" src="frentes/labor-192.png" width="34" height="34" alt=""></button></div></details><button type="button" class="homeUpdateInline" id="skLinksOpen" aria-haspopup="dialog"><span class="skLinksIcon" aria-hidden="true"><img src="icons/enlaces-www-20261214.webp" width="52" height="52" alt="" draggable="false"></span>ENLACES</button><button type="button" class="homeUpdateInline" id="adminFormatsOpen" aria-haspopup="dialog" aria-controls="adminFormatsDialog" disabled><span class="adminFormatsIcon" aria-hidden="true"><svg viewBox="0 0 52 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path fill="#fff" d="M15 2h15l8 8v24H15z"/><path fill="#f6c54c" d="M30 2v8h8"/><path d="M21 17h11M21 23h11M21 29h7"/></svg></span>FORMATOS</button><button id="adminPendingRecords" type="button" class="homeUpdateInline" aria-haspopup="dialog" aria-controls="adminPendingDialog">DESCARTAR REGISTROS PENDIENTES</button></div></section>
 
 <section id="assetNoveltyQuery" class="view" aria-labelledby="assetNoveltyHeading">
   <h2 id="assetNoveltyHeading">Novedades activos</h2>
@@ -260,16 +270,88 @@ if (new URLSearchParams(location.search).has('appUpdate')) {
 <dialog id="skLinksDialog" aria-labelledby="skLinksTitle" style="width:min(480px,90vw);box-sizing:border-box;border:0;border-radius:14px;padding:18px;color:#102f45;background:#fff">
 <h2 id="skLinksTitle" style="margin:0"><button id="skLinksClose" type="button" autofocus title="Replegar enlaces" style="position:relative;width:100%;min-height:48px;padding:10px 40px;text-align:center;background:#e8f2f8;color:#102f45;border:1px solid #bfd4e2;border-radius:12px;font-size:1.1rem">ENLACES<svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="position:absolute;right:14px;top:50%;transform:translateY(-50%)"><path d="m6 15 6-6 6 6"/></svg></button></h2>
 <ul>
-<li><a href="./" target="_blank" rel="noopener noreferrer">SK Web Admin</a><button type="button" data-copy-link aria-label="Copiar enlace de SK Web Admin">Copiar</button></li>
-<li><a href="https://controlesmineras.github.io/Gestion-de-Personal/" target="_blank" rel="noopener noreferrer">Personal</a><button type="button" data-copy-link aria-label="Copiar enlace de Personal">Copiar</button></li>
-<li><a href="plaza/" target="_blank" rel="noopener noreferrer">Plaza Blending</a><button type="button" data-copy-link aria-label="Copiar enlace de Plaza Blending">Copiar</button></li>
-<li><a href="produccion/" target="_blank" rel="noopener noreferrer">Producción</a><button type="button" data-copy-link aria-label="Copiar enlace de Producción">Copiar</button></li>
-<li><a href="sostenimiento/" target="_blank" rel="noopener noreferrer">Sostenimiento</a><button type="button" data-copy-link aria-label="Copiar enlace de Sostenimiento">Copiar</button></li>
-<li><a href="selectivos/" target="_blank" rel="noopener noreferrer">Selectivos</a><button type="button" data-copy-link aria-label="Copiar enlace de Selectivos">Copiar</button></li>
-<li><a href="desmin/" target="_blank" rel="noopener noreferrer">DESMIN</a><button type="button" data-copy-link aria-label="Copiar enlace de DESMIN">Copiar</button></li>
-<li><a href="frentes/" target="_blank" rel="noopener noreferrer">Labor</a><button type="button" data-copy-link aria-label="Copiar enlace de Labor">Copiar</button></li>
+ <li><details name="skAppLinks">
+  <summary>SK Web Admin</summary>
+  <div class="skLinkPanel">
+   <div class="skLinkActions">
+    <a href="./" target="_blank" rel="noopener noreferrer" aria-label="Abrir SK Web Admin">Abrir app</a>
+    <button type="button" data-copy-link aria-label="Copiar enlace de SK Web Admin">Copiar enlace</button>
+   </div>
+   <img src="branding/app-links/admin.svg" width="200" height="200" alt="Código QR para abrir SK Web Admin">
+  </div>
+ </details></li>
+ <li><details name="skAppLinks">
+  <summary>Personal</summary>
+  <div class="skLinkPanel">
+   <div class="skLinkActions">
+    <a href="https://controlesmineras.github.io/Gestion-de-Personal/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Personal">Abrir app</a>
+    <button type="button" data-copy-link aria-label="Copiar enlace de Personal">Copiar enlace</button>
+   </div>
+   <img src="branding/app-links/personal.svg" width="200" height="200" alt="Código QR para abrir Personal">
+  </div>
+ </details></li>
+ <li><details name="skAppLinks">
+  <summary>Plaza Blending</summary>
+  <div class="skLinkPanel">
+   <div class="skLinkActions">
+    <a href="plaza/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Plaza Blending">Abrir app</a>
+    <button type="button" data-copy-link aria-label="Copiar enlace de Plaza Blending">Copiar enlace</button>
+   </div>
+   <img src="branding/app-links/plaza.svg" width="200" height="200" alt="Código QR para abrir Plaza Blending">
+  </div>
+ </details></li>
+ <li><details name="skAppLinks">
+  <summary>Producción</summary>
+  <div class="skLinkPanel">
+   <div class="skLinkActions">
+    <a href="produccion/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Producción">Abrir app</a>
+    <button type="button" data-copy-link aria-label="Copiar enlace de Producción">Copiar enlace</button>
+   </div>
+   <img src="branding/app-links/produccion.svg" width="200" height="200" alt="Código QR para abrir Producción">
+  </div>
+ </details></li>
+ <li><details name="skAppLinks">
+  <summary>Sostenimiento</summary>
+  <div class="skLinkPanel">
+   <div class="skLinkActions">
+    <a href="sostenimiento/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Sostenimiento">Abrir app</a>
+    <button type="button" data-copy-link aria-label="Copiar enlace de Sostenimiento">Copiar enlace</button>
+   </div>
+   <img src="branding/app-links/sostenimiento.svg" width="200" height="200" alt="Código QR para abrir Sostenimiento">
+  </div>
+ </details></li>
+ <li><details name="skAppLinks">
+  <summary>Selectivos</summary>
+  <div class="skLinkPanel">
+   <div class="skLinkActions">
+    <a href="selectivos/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Selectivos">Abrir app</a>
+    <button type="button" data-copy-link aria-label="Copiar enlace de Selectivos">Copiar enlace</button>
+   </div>
+   <img src="branding/app-links/selectivos.svg" width="200" height="200" alt="Código QR para abrir Selectivos">
+  </div>
+ </details></li>
+ <li><details name="skAppLinks">
+  <summary>DESMIN</summary>
+  <div class="skLinkPanel">
+   <div class="skLinkActions">
+    <a href="desmin/" target="_blank" rel="noopener noreferrer" aria-label="Abrir DESMIN">Abrir app</a>
+    <button type="button" data-copy-link aria-label="Copiar enlace de DESMIN">Copiar enlace</button>
+   </div>
+   <img src="branding/app-links/desmin.svg" width="200" height="200" alt="Código QR para abrir DESMIN">
+  </div>
+ </details></li>
+ <li><details name="skAppLinks">
+  <summary>Labor</summary>
+  <div class="skLinkPanel">
+   <div class="skLinkActions">
+    <a href="frentes/" target="_blank" rel="noopener noreferrer" aria-label="Abrir Labor">Abrir app</a>
+    <button type="button" data-copy-link aria-label="Copiar enlace de Labor">Copiar enlace</button>
+   </div>
+   <img src="branding/app-links/frentes.svg" width="200" height="200" alt="Código QR para abrir Labor">
+  </div>
+ </details></li>
 </ul>
-<div id="skLinksFeedback">
+<div id="skLinksFeedback" hidden>
 <p id="skLinksStatus" role="status"></p>
 <input id="skLinksCopyFallback" type="url" readonly hidden aria-label="Enlace para copiar">
 </div>
@@ -277,34 +359,57 @@ if (new URLSearchParams(location.search).has('appUpdate')) {
 <script>
 {
  const dialog=document.getElementById('skLinksDialog');
+ const feedback=document.getElementById('skLinksFeedback');
  const status=document.getElementById('skLinksStatus');
  const fallback=document.getElementById('skLinksCopyFallback');
+ const list=dialog.querySelector('ul');
  let copyRequest=0;
- document.getElementById('skLinksOpen').addEventListener('click',()=>{
+ function clearFeedback(){
   copyRequest++;
-  status.textContent='Selecciona el nombre para abrir la app.';
+  feedback.hidden=true;
+  status.textContent='';
   fallback.hidden=true;
+ }
+ document.getElementById('skLinksOpen').addEventListener('click',()=>{
+  clearFeedback();
+  for(const app of list.querySelectorAll('details[open]'))app.open=false;
   dialog.showModal();
+  list.scrollTop=0;
  });
  document.getElementById('skLinksClose').addEventListener('click',()=>dialog.close());
+ list.addEventListener('toggle',event=>{
+  const app=event.target;
+  if(app.tagName!=='DETAILS')return;
+  if(!app.open){
+   if(app.contains(feedback))clearFeedback();
+   return;
+  }
+  const top=app.getBoundingClientRect().top-list.getBoundingClientRect().top;
+  const height=app.offsetHeight;
+  if(top<0||top+height>list.clientHeight)list.scrollTop+=Math.min(top,top+height-list.clientHeight);
+ },true);
  dialog.addEventListener('click',async event=>{
   const button=event.target.closest('[data-copy-link]');
   if(!button)return;
-  const link=button.closest('li').querySelector('a');
+  const app=button.closest('details');
+  const link=app.querySelector('a');
+  const name=app.querySelector('summary').textContent;
   const request=++copyRequest;
-  status.textContent='Enlace de '+link.textContent;
+  button.parentElement.after(feedback);
+  feedback.hidden=false;
+  status.textContent='';
   fallback.hidden=true;
   try{
    await navigator.clipboard.writeText(link.href);
-   if(request!==copyRequest||!dialog.open)return;
-   status.textContent='Enlace de '+link.textContent+' copiado.';
+   if(request!==copyRequest||!dialog.open||!app.open)return;
+   status.textContent='Enlace de '+name+' copiado.';
   }catch{
-   if(request!==copyRequest||!dialog.open)return;
+   if(request!==copyRequest||!dialog.open||!app.open)return;
    fallback.value=link.href;
    fallback.hidden=false;
    fallback.focus({preventScroll:true});
    fallback.select();
-   status.textContent='Copia el enlace de '+link.textContent+'.';
+   status.textContent='Copia el enlace de '+name+'.';
   }
  });
 }
