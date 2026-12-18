@@ -24,9 +24,8 @@
     const duplicate=collaborators.find(person=>!person.deleted&&person.id!==values.id&&documentKey(person.documento||person.document)===documentKey(documentNumber));
     if(!documentNumber||!values.primerNombre?.trim()||!values.primerApellido?.trim())return alert('Completa el documento, el primer nombre y el primer apellido.');
     if(duplicate){
-      alert('Ya hay un colaborador con ese documento.\n\nNombre: '+(duplicate.nombre||compose(duplicate)||'Sin nombre')+'\nDocumento: '+(duplicate.documento||duplicate.document||'')+'\nEmpresa: '+(duplicate.empresa||'Sin empresa')+'\n\nNo se guardó el registro. Busca al colaborador existente para editarlo.');
-      form.elements.documento.focus();
-      return;
+      if(window.SKDuplicatePersonDialog)return window.SKDuplicatePersonDialog(duplicate);
+      return alert('Este funcionario ya se encuentra registrado. Vuelve a buscarlo usando el número de documento.\n\n'+(duplicate.documento||duplicate.document));
     }
     form.inert=true;
     if(values.id){
