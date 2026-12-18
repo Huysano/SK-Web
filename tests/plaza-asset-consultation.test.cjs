@@ -9,9 +9,9 @@ const incident='2026-12-10T15:00:00.000Z',receivedAt='2026-12-14T15:00:00.000Z';
 function harness(initial={},sessionUser={id:'operator',documento:'operator',role:'plaza_operator'}){
  const nodes=new Map(),downloads=[],alerts=[],writes=[],storage=new Map();
  const makeNode=()=>({value:'',hidden:false,textContent:'',innerHTML:'',dataset:{},style:{},classList:{add(){},remove(){}},
-   addEventListener(){},setAttribute(){},removeAttribute(){}});
+   addEventListener(){},setAttribute(){},removeAttribute(){},replaceChildren(...options){this.options=options}});
  const document={querySelector(selector){if(!nodes.has(selector))nodes.set(selector,makeNode());return nodes.get(selector)}};
- const ctx=vm.createContext({document,Blob,Date,console,Event:class Event{},crypto:{},setTimeout(){return 1},clearTimeout(){},
+ const ctx=vm.createContext({document,Blob,Date,console,Event:class Event{},Option:class{constructor(text,value){Object.assign(this,{text,value})}},crypto:{},setTimeout(){return 1},clearTimeout(){},
   alert:message=>alerts.push(message),navigator:{onLine:true},
   window:{SKEntry:entry,alert:message=>alerts.push(message),addEventListener(){},dispatchEvent(){},SK_SYNC_CONFIG:{apiUrl:'https://fixture.invalid/'},
    SKPlazaLocal:{write:async value=>writes.push(clone(value))}},
@@ -21,7 +21,7 @@ function harness(initial={},sessionUser={id:'operator',documento:'operator',role
  const source=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
  vm.runInContext(source+`\nrender=()=>{};downloadBlob=(blob,name)=>window.capture(blob,name);movementShift=()=>({shiftKeeperId:'keeper'});validateDeliveryRecipient=()=>true;
  window.audit={rows:assetConsultationRows,renderDirectory:renderAssetConsultation,filtered:filteredAssetConsultation,days:assetRepairDays,excel:exportAssetConsultation,
-  order:assetOrder,pickerRows:assetPickerRows,pickerHTML:assetPickerHTML,matcher:assetQueryMatcher,cells:assetDirectoryCells,heading:assetDirectoryHeading,
+  order:assetOrder,deliveryPickerRows,pickerRows:assetPickerRows,pickerHTML:assetPickerHTML,matcher:assetQueryMatcher,cells:assetDirectoryCells,heading:assetDirectoryHeading,
   blockReason:assetDeliveryBlockReason,available:assetAvailableForDelivery,options:availableAssets,saveDelivery:saveDeliveryBatch,summary:loanReturnSummary,sync,reconcile:reconcilePlazaSnapshot,
   set:value=>{data=value;appReady=true;},get:()=>data,post:callback=>{post=callback},mode:value=>{deliveryMode=value},draft:rows=>{deliveryDraft=rows},
   preserve:callback=>{persistLocalChange=callback}};})();`,ctx);
@@ -33,6 +33,49 @@ function asset(id,extra={}){
  return {id,clase:'Pulidora',numeroClase:id,serial:'SER-'+id,nuevaMarca:'MAR-'+id,estado:'Operativo/a',ubicacion:'Bodega de Superficie',mina:'Sandra K',...extra};
 }
 function seed(){return {personal:[],inventoryCriteria:[{id:'pulidora',name:'Pulidora',isFixedAsset:true,allowLoan:true}],inventoryStock:[],assets:[],novelties:[],blendingIncomes:[],blendingDeliveries:[]};}
+
+test('el selector muestra toda la clase y solo habilita salidas de Plaza, incluso al filtrar o tener un borrador',async()=>{
+ const data=seed(),criterion=data.inventoryCriteria[0];
+ data.assets=[asset('local',{mina:'Providencia',areaInicial:'Producción'}),asset('otra',{ubicacion:'Bodega DESMIN',areaInicial:'Plaza Blending'}),
+  asset('sin-numero',{numeroClase:'',ubicacion:'Producción'}),asset('sin-ubicacion',{ubicacion:''}),asset('baja',{estado:'Dado de baja'}),
+  asset('otra-clase',{clase:'Motosierra'}),asset('eliminada',{deleted:true})];
+ const {api,node,downloads}=harness(data);
+ const classes=node('#plazaAssetClass');
+ assert.equal(api.filtered().rows.length,6);
+ assert.deepEqual(classes.options.map(o=>o.text),['Todas las clases','Motosierra (1)','Pulidora (5)']);
+ classes.value='pulidora';
+ const filtered=api.filtered().rows;
+ assert.equal(filtered.length,5);
+ const picker=query=>api.deliveryPickerRows(criterion,api.matcher(query));
+ const ids=rows=>Array.from(rows,r=>r.asset.id).sort();
+ assert.deepEqual(ids(picker('').rows),ids(filtered));
+ assert.deepEqual([...picker('').allowed],['local']);
+ assert.deepEqual(ids(picker('DESMIN').rows),['otra']);
+ assert.deepEqual(api.options(criterion).map(a=>a.id),['local']);
+ api.draft([{assetId:'local'}]);
+ assert.equal(picker('').allowed.size,0);assert.equal(picker('').rows.length,5);
+ api.excel();const xml=await downloads[0].blob.text();
+ assert.match(xml,/SER-sin-numero/);assert.doesNotMatch(xml,/SER-otra-clase|SER-eliminada/);
+});
+
+test('una recepción local rechazada no da permiso de salida ni oculta la ficha en Plaza',()=>{
+ const data=seed(),criterion=data.inventoryCriteria[0];
+ data.assets=[asset('en-revision',{syncState:'pending'})];
+ data.blendingIncomes=[{id:'in',assetId:'en-revision',createdAt:receivedAt,syncState:'pending',syncError:'Sigue en otra bodega'}];
+ const {api}=harness(data);
+ const picker=api.deliveryPickerRows(criterion,api.matcher(''));
+ assert.equal(picker.rows.length,1);assert.equal(picker.allowed.size,0);
+ assert.equal(api.options(criterion).length,0);assert.match(api.blockReason(data.assets[0]),/revisión/);
+});
+
+test('Ingresos no anticipa un envío de DESMIN, Selectivos o Sostenimiento en la copia local',()=>{
+ const {ctx}=harness(seed());
+ ctx.window.SKPlaza={getUser:()=>({}),assetProjection:asset=>({asset})};
+ vm.runInContext(read('plaza/asset-not-found.js').replace(/\}\)\(\);\s*$/, 'window.checkIncome=plazaIncomeBlockReason;})();'),ctx);
+ const reason=ubicacion=>ctx.window.checkIncome(asset('uno',{ubicacion}));
+ for(const location of ['Bodega DESMIN','Bodega Selectivos','Bodega Obras Civiles','Bodega Sostenimiento'])assert.match(reason(location),/Enviar a Plaza/);
+ assert.equal(reason('Producción'),'');assert.equal(reason('Socavón'),'');assert.match(reason('Plaza Blending'),/ya está/);
+});
 
 test('consulta y selectores comparten columnas, orden, ubicación y búsqueda sin el número de clase',async()=>{
  const data=seed();

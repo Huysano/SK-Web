@@ -9,7 +9,7 @@ function formClient(){
     dispatchEvent(event){this.events.push(event.type)},querySelectorAll:()=>[],add(option){this.options.push(option)},
     replaceChildren(...options){this.options=options}});
   const query=selector=>{if(!nodes.has(selector))nodes.set(selector,node());return nodes.get(selector)};
-  const fields=Object.fromEntries(['itemId','quantity','destination','destinationLevel','destinationWarehouseId','notes'].map(name=>[name,node()]));
+  const fields=Object.fromEntries(['itemId','quantity','destination','areaActual','destinationLevel','destinationWarehouseId','notes'].map(name=>[name,node()]));
   fields.quantity.min='0.01';fields.quantity.step='any';fields.quantity.required=true;fields.quantity.value='1';
   fields.assetId=query('#deliveryAssetId');
   fields.itemId.closest=()=>({_clearItemSearch:()=>{fields.itemId.value=''}});
@@ -20,7 +20,7 @@ function formClient(){
   vm.runInContext(read('spare-groups.js'),ctx);vm.runInContext(read('asset-history.js'),ctx);vm.runInContext(read('asset-record-rules.js'),ctx);
   vm.runInContext(read('asset-search.js'),ctx);
   const prefix=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
-  vm.runInContext(prefix+`\nwindow.testing={matchesAssetSearch:(asset,value)=>deliveryAssetResults([asset],window.SKAssetSearch.query(value)).length>0,selectionLabel:assetSelectionLabel,historyLabel:assetLabel,set:value=>{data=value},mode:value=>{deliveryMode=value},update:updateDeliveryFields,capture:currentDeliveryItem,add:addDeliveryItem,draft:()=>deliveryDraft,recipientChanged:recipientDestinationChanged};})();`,ctx);
+  vm.runInContext(prefix+`\nwindow.testing={matchesAssetSearch:(asset,value)=>assetPickerRows([asset],assetQueryMatcher(value)).length>0,selectionLabel:assetSelectionLabel,historyLabel:assetLabel,set:value=>{data=value},mode:value=>{deliveryMode=value},update:updateDeliveryFields,capture:currentDeliveryItem,add:addDeliveryItem,draft:()=>deliveryDraft,recipientChanged:recipientDestinationChanged};})();`,ctx);
   const api=ctx.window.testing,data={
     inventoryCriteria:[{id:'saw',name:'Motosierra',isFixedAsset:true,allowLoan:true},{id:'pliers',name:'Alicates',allowLoan:true},{id:'cable',name:'Cable',allowLoan:true,fractionable:true}],
     assets:[{id:'asset',clase:'Motosierra',serial:'TEST-57951',ubicacion:'Bodega de Superficie'}],

@@ -109,6 +109,27 @@
     return [location,/^\d+$/.test(level)&&'Nivel '+level,detail].filter(Boolean).join(', ');
   }
   const assetCount=n=>n===1?'1 activo':n+' activos';
+  const assetAvailabilityCount=(n,available)=>assetCount(n)+' · '+available+(available===1?' disponible':' disponibles');
+  // La consulta agrupa las variantes de YT y Columna como SK Web. Los movimientos conservan su criterio exacto.
+  function directoryClass(asset) {
+    const raw=displayValue(asset.clase).replace(/\s+/g,' ')||'Sin clase';
+    const family=raw.match(/^(YT|Columnas?)(?=\b|\d)[\s.-]*(.*)$/i);
+    if(!family||family[2]&&!/^\d/.test(family[2])&&serialKey(family[2])!==serialKey(asset.modelo))return raw;
+    return /^yt$/i.test(family[1])?'YT':'Columna';
+  }
+  const directoryClassKey=asset=>directoryClass(asset).normalize('NFD').replace(/\p{M}/gu,'').toLowerCase();
+  function updateDirectoryClasses(select,assets){
+    const previous=select.value,groups=new Map();
+    for(const asset of assets){
+      if(!asset||asset.deleted)continue;
+      const key=directoryClassKey(asset);
+      if(!groups.has(key))groups.set(key,{key,label:directoryClass(asset),count:0});
+      groups.get(key).count++;
+    }
+    const sorted=[...groups.values()].sort((a,b)=>a.label.localeCompare(b.label,'es',{numeric:true,sensitivity:'base'}));
+    select.replaceChildren(new Option('Todas las clases',''),...sorted.map(({key,label,count})=>new Option(label+' ('+count+')',key)));
+    select.value=groups.has(previous)?previous:'';
+  }
   function observations(asset={},events){
     const note=String(asset.observaciones??'').trim();
     const recent=events?.length&&window.SKAssetHistory?.currentObservation
@@ -249,5 +270,5 @@
     if (isColumn(asset)) return columnLabel(asset);
     return [asset.clase, asset.marcaActual || asset.marcaInterna, searchSerial(asset.serial), classNumberLabel(asset)].filter(Boolean).join(' · ');
   }
-  window.SKAssetRules = {assetCount,observations,inspectionLocation,custody,custodyAreas,custodyAreaName,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, selectedAssetLabel, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
+  window.SKAssetRules = {assetCount,assetAvailabilityCount,directoryClassKey,updateDirectoryClasses,observations,inspectionLocation,custody,custodyAreas,custodyAreaName,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, selectedAssetLabel, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
 })();

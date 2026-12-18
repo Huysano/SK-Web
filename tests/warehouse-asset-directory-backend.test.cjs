@@ -43,6 +43,32 @@ function lostAfterLoan(r,location='Extraviado'){
  r.central.novelties.push({id:'loss',assetId:'asset',descripcion:'Extravío',estado:'Extraviado',fechaNovedad:'2026-10-05',horaNovedad:'10:00:00',createdAt:'2026-10-05T15:00:00Z'});
 }
 
+test('las cinco bodegas consultan los mismos activos y solo dan salida a los de su ubicación actual',()=>{
+ const scopes=['plaza','production','desmin','obras','selectivos'];
+ const ids=rows=>rows.map(row=>row.id).sort();
+ for(const scope of scopes){
+  const r=runtime();
+  r.central.assets=[...scopes,'sin-ubicacion'].map((id,i)=>({
+   ...baseAsset,id,serial:'SN-'+i,numeroClase:i<scopes.length?String(i+1):'',marcaActual:'',
+   mina:'Providencia',areaInicial:id==='production'?'Plaza Blending':'Producción',minaActual:'Sandra K',
+   ubicacion:id==='plaza'?'Plaza Blending':r.target(id)?.location||''
+  }));
+  const expected=ids(r.central.assets);
+  if(scope==='plaza')assert.deepEqual(ids(r.plaza().data.assets),expected);
+  else{
+   const {catalog}=r.sync(scope);
+   assert.deepEqual(ids(catalog.assetDirectory),expected,scope);
+   assert.deepEqual(ids(catalog.assets.filter(row=>row.inWarehouse&&row.canIssue)),[scope],scope);
+  }
+  for(const assetId of expected){
+   const receipt=scope==='plaza'
+    ?r.plaza({blendingDeliveries:[plazaDelivery({assetId})]}).acknowledgements.blendingDeliveries[0]
+    :r.sync(scope,[movement('delivery',{assetId})]).receipts[0];
+   assert.equal(receipt.status,assetId===scope?'accepted':'rejected',scope+' / '+assetId);
+  }
+ }
+});
+
 for(const scope of ['production','desmin','obras','selectivos']){
  test(scope+': el directorio global incluye bajas y clases inactivas sin convertirlas en existencia',()=>{
   const r=runtime();

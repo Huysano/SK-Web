@@ -208,7 +208,7 @@ test('an existing level 4 transfer and its asset are counted once, with the Plaz
 test('the Production picker and stock use the same asset identities offline across a loan, rejection and return',()=>{
  const r=runtime({central:{inventoryCriteria:[hammer],assets:[level4,{...level4,id:'other',ubicacion:'Socavón'}]}});
  const initial=r.sync(),loan=moveHammer('loan');
- const ui=vm.createContext({snapshot:initial,view:'delivery',criterion:hammer,norm:value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
+ const ui=vm.createContext({scope:'production',snapshot:initial,view:'delivery',criterion:hammer,norm:value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()});
  const client=fs.readFileSync('produccion/warehouse.js','utf8');
  vm.runInContext(client.slice(client.indexOf(' const assetClass='),client.indexOf(' function selectOptions')),ui);
  function check(snapshot,expected){

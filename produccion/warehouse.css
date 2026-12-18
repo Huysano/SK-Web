@@ -92,9 +92,17 @@ body:has(#workspace:not([hidden]) #changeProductionModule:not([hidden])){padding
 #warehouseForm .warehouseReceivedStateOptions input{flex:0 0 auto;width:20px;height:20px;margin:0;accent-color:#286247}
 #warehouseForm [data-received-state] small{font-size:.85rem;line-height:1.4;font-weight:400;text-transform:none;letter-spacing:normal}
 #warehouseIncomeRoute{margin:0;color:#173d59;line-height:1.5}
-#warehouseAssetDirectoryFilter{display:grid;gap:5px;min-width:160px;color:inherit;font-size:.8rem;font-weight:700}
-#warehouseAssetDirectoryFilter[hidden]{display:none}
-#warehouseAssetDirectoryFilter select{min-height:44px;max-width:100%;font-size:1rem}
+#warehouseFilters:has(#warehouseAssetClassFilter:not([hidden])){align-items:end}
+:is(#warehouseAssetClassFilter,#warehouseAssetDirectoryFilter){display:grid;gap:5px;min-width:0;max-width:100%;color:inherit;font-size:.8rem;font-weight:700}
+:is(#warehouseAssetClassFilter,#warehouseAssetDirectoryFilter)[hidden]{display:none}
+:is(#warehouseAssetClassFilter,#warehouseAssetDirectoryFilter) select{min-height:44px;min-width:0;max-width:100%;font-size:1rem;text-overflow:ellipsis}
+#warehouseAssetClassFilter{width:clamp(12rem,22vw,22rem)}
+@media(max-width:760px){
+ #warehouseFilters:has(#warehouseAssetClassFilter:not([hidden])) input{flex-basis:100%}
+ :is(#warehouseAssetClassFilter,#warehouseAssetDirectoryFilter){flex:1 1 0}
+}
+#warehouseAssetPicker tr[aria-disabled=true]{cursor:not-allowed;color:#50677a}
+#warehouseAssetPicker tr[aria-disabled=true] small{display:block;font-weight:600;font-size:.8rem}
 #warehouseAssetDirectoryIntro{padding:14px 16px;border:1px solid #b5c8d3;border-radius:10px;background:#edf3f7;color:#173d59}
 #warehouseAssetDirectoryIntro h3{margin:0 0 8px;font-size:1rem}
 #warehouseAssetDirectoryIntro p{margin:6px 0;line-height:1.45}

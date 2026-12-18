@@ -7,8 +7,9 @@ const fields={'#personQueryForm':{elements:{itemId:{value:''}}},'#personFrom':{v
 const ctx={window:{SKAssetHistory:require('../asset-history.js')},data,historyPersonId:'p1',$:key=>fields[key],norm:v=>String(v||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,''),itemName:item=>item?.name||'',findItem:id=>data.inventoryCriteria.find(i=>i.id===id),isFixedItem:item=>item.isFixedAsset===true,isRetired:asset=>asset.estado==='Dado/a de baja',itemAvailability:item=>data.inventoryStock.find(s=>s.itemId===item.id)?.quantity||0};
 ctx.user={role:'plaza_operator'};
 ctx.plazaQueryData=()=>data;
-vm.createContext(ctx);vm.runInContext("const validQueryRow=row=>!row.deleted&&!row.reversed&&!row.reversado;"+['movementUsable','plazaAssetProjection','assetAvailableForDelivery','movementDate','queryMatchesPerson','queryMatchesItem','personHistoryRows','queryStock','queryAssignedAssets','stockEntries'].map(functionSource).join('\n'),ctx);
-vm.runInContext(fs.readFileSync('spare-groups.js','utf8'),ctx);
+vm.createContext(ctx);vm.runInContext("const validQueryRow=row=>!row.deleted&&!row.reversed&&!row.reversado;"+['movementUsable','plazaAssetProjection','assetDeliveryBlockReason','assetAvailableForDelivery','assetConsultationStatus','assetConsultationRows','movementDate','queryMatchesPerson','queryMatchesItem','personHistoryRows','queryStock','queryAssignedAssets','stockEntries'].map(functionSource).join('\n'),ctx);
+for(const file of ['spare-groups.js','asset-record-rules.js','asset-search.js'])vm.runInContext(fs.readFileSync(file,'utf8'),ctx);
+vm.runInContext(source.slice(source.indexOf('  const assetConsultationColumns='),source.indexOf('  const assetOrders=')),ctx);
 ctx.recentCollator=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
 const run=code=>vm.runInContext(code,ctx);
 const parts=[

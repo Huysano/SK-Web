@@ -147,7 +147,7 @@
 #plazaAssetExcel{min-height:44px;background:#217346;color:#fff;cursor:pointer}
 #plazaAssetExcel:disabled{opacity:.55;cursor:default}
 #plazaAssetSearch{background:#f5f8fa}
-.plazaAssetFilters{display:grid;grid-template-columns:minmax(0,1fr) minmax(12rem,20%);gap:.75rem;align-items:end}
+.plazaAssetFilters{display:grid;grid-template-columns:minmax(13rem,24%) minmax(0,1fr) minmax(12rem,20%);gap:.75rem;align-items:end}
 .plazaAssetFilters label{min-width:0}
 #plazaAssetCount,#incomeAssetSearchStatus,.plazaAssetCount,#recentDeliveriesCount,#recentIncomesCount,#personQueryStatus{
   color:#526977;font-size:.85rem;font-weight:400;text-transform:none;letter-spacing:normal
@@ -213,13 +213,16 @@
 :is(#incomeAssetResults,#deliveryAssetSearchMenu,#mineAssetResults) button.plazaAssetChoice:disabled{cursor:not-allowed}
 .plazaAssetChoice .plazaAssetNotice{grid-column:2/-1;max-width:min(72vw,30rem);padding:0 .55rem .4rem;color:#486375;white-space:normal}
 .plazaAssetChoice:is(:disabled,[aria-haspopup="dialog"]) .plazaAssetNotice{color:#8b231b;font-weight:600}
+#deliveryAssetSearchMenu .plazaAssetChoice:disabled .plazaAssetNotice{color:#536779}
 :is(.plazaAssetTableWrap,.plazaAssetChoice) :is(.plazaAssetStatus,.plazaAssetRepairDays){font-weight:650;color:#805115}
 @media(min-width:1000px){
   main:has(#assetQuery.active,.view.active form[data-asset-step="search"],.view.active #mineAssetResults:not([hidden])){max-width:100%}
 }
 @media(max-width:760px){
  .plazaAssetQueryHeading{align-items:stretch}.plazaAssetQueryHeading button{width:100%}
- .plazaAssetFilters{grid-template-columns:minmax(0,1fr)}
+ .plazaAssetFilters{grid-template-columns:repeat(2,minmax(0,1fr));gap:.4rem}
+ .plazaAssetFilters label[for=plazaAssetSearch]{grid-column:1/-1;grid-row:1}
+ .plazaAssetFilters select{max-width:100%;min-width:0;text-overflow:ellipsis}
  .plazaAssetTableWrap tr{height:2.75rem}
  .plazaAssetQuery .plazaAssetTableWrap td,
  .plazaAssetQuery .plazaAssetTableWrap th button.assetSortHeading{padding-inline:.35rem}

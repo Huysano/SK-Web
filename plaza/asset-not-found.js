@@ -298,6 +298,15 @@ function incomeFields(item,newAsset=false,assetContext=null){
  delete fields.marcaPrevia;
  return fields;
 }
+function plazaIncomeBlockReason(asset,row){
+ if(window.SKAssetHistory.isRetired(asset)&&window.SKPlaza.getUser()?.principal!==true)return 'Dado de baja · Solo consulta';
+ if(recovering(asset))return '';
+ const location=window.SKAssetHistory.isRetired(asset)?asset.ubicacion:(row||window.SKPlaza.assetProjection(asset)).asset.ubicacion;
+ const warehouse=window.SKAssetHistory.warehouseArea(location);
+ if(['DESMIN','Sostenimiento','Selectivos'].includes(warehouse))return 'Solo consulta · Usa Enviar a Plaza desde '+warehouse+'.';
+ if(asset.requiresWarehouseIncome!==true&&window.SKAssetHistory.isPlazaLocation(location))return 'Este activo ya está en Plaza Blending. No necesita otro ingreso.';
+ return '';
+}
 function mountIncome(){
  const form=document.querySelector('#incomeForm');if(!form||document.querySelector('#incomeAssetPanel'))return;
  const panel=document.createElement('div');
@@ -325,7 +334,7 @@ function mountIncome(){
  let mode='registered',lastItemId='',newValues={},registeredId='';
  const input=name=>panel.querySelector(`[data-income-asset-input="${name}"]`),currentItem=()=>window.SKPlaza.getIncomeAssetItem(),selectedAsset=()=> (window.SKPlaza?.getData?.().assets||[]).find(row=>row.id===registeredId);
  const classAssets=item=>{const type=norm(itemName(item));return(window.SKPlaza?.getData?.().assets||[]).filter(asset=>!window.SKPlaza.incomeHasAsset(asset.id)&&!asset.deleted&&norm(asset.clase)===type)};
- const blockedReason=asset=>window.SKAssetHistory.isRetired(asset)&&window.SKPlaza.getUser()?.principal!==true?'Dado de baja · Solo consulta':!recovering(asset)&&asset.requiresWarehouseIncome!==true&&window.SKAssetHistory.isPlazaLocation(asset.ubicacion)?'Este activo ya está en Plaza Blending. No necesita otro ingreso.':'';
+ const blockedReason=plazaIncomeBlockReason;
  const matches=query=>window.SKPlaza.assetPickerRows(classAssets(currentItem()),query);
  const markingContext=()=>incomeMarkingContext(itemName(currentItem()),originMine.value,incomeType.value);
  const rememberNew=()=>{if(mode==='new')newValues.areaInicial=input('areaInicial').value;if(mode==='new')for(const name of Object.keys(incomeFields(currentItem(),true,markingContext())))newValues[name]=input(name).value};
@@ -377,8 +386,8 @@ function mountIncome(){
   const item=currentItem();if(!isFixed(item)||mode!=='registered')return;
   const query=clean(search.value),matcher=window.SKPlaza.assetQueryMatcher(query),rows=matches(matcher);results.hidden=false;
   status.textContent=window.SKAssetRules.assetCount(rows.length);
-  window.SKPlaza.renderAssetPicker(results,rows,matcher,renderSearch,asset=>{
-   const blocked=blockedReason(asset),disabled=blocked&&!window.SKAssetHistory.isRetired(asset);
+  window.SKPlaza.renderAssetPicker(results,rows,matcher,renderSearch,(asset,row)=>{
+   const blocked=blockedReason(asset,row),disabled=blocked&&!window.SKAssetHistory.isRetired(asset);
    return {attributes:'data-income-asset="'+window.SKAssetSearch.escape(asset.id)+'"'+(disabled?' disabled':''),
     message:recovering(asset)?'Extravío · Registrar recuperación':blocked};
   },query?'Sin coincidencias. Si el activo aún no está registrado, elige ACTIVO NUEVO.':'No hay activos registrados de esta clase. Elige ACTIVO NUEVO para registrarlo.');
@@ -400,7 +409,7 @@ function mountIncome(){
   if(registeredId){originMine.value='';incomeType.value='';clearCondition()}
   registeredId='';configure();renderSearch();
  });
- search.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){const first=results.querySelector('button[data-income-asset]:not(:disabled)');if(first){event.preventDefault();first.focus()}}if(event.key==='Enter'){event.preventDefault();const rows=matches(window.SKPlaza.assetQueryMatcher(search.value)).filter(({original})=>!blockedReason(original));if(rows.length===1)choose(rows[0].original)}});
+ search.addEventListener('keydown',event=>{if(event.key==='ArrowDown'){const first=results.querySelector('button[data-income-asset]:not(:disabled)');if(first){event.preventDefault();first.focus()}}if(event.key==='Enter'){event.preventDefault();const rows=matches(window.SKPlaza.assetQueryMatcher(search.value));if(rows.length===1)choose(rows[0].original)}});
  for(const control of [incomeType,originMine])control.addEventListener('change',()=>{rememberNew();configure()});
  panel.addEventListener('focusin',event=>{if(event.target===input('fabricante'))recentManufacturerControl(event.target,itemName(currentItem()))});
  form.addEventListener('income-asset-change',refresh);

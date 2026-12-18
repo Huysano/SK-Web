@@ -6,7 +6,7 @@ const seed=()=>({personal:[{id:'person',nombre:'Persona de prueba',documento:'12
 function client(){
  const nodes=new Map(),storage=new Map(),alerts=[],inputs=['yes','no','first'].map(value=>({value,checked:false,required:false}));
  const field={dataset:{},style:{},hidden:true,disabled:true,querySelectorAll:()=>inputs};
- const button={disabled:false},form={elements:Object.fromEntries(['itemId','assetId','quantity','destination','destinationLevel','notes','recipientId','recipientCompany'].map(name=>[name,{value:'',dataset:{}}])),querySelector:()=>button};
+ const button={disabled:false},form={elements:Object.fromEntries(['itemId','assetId','quantity','destination','areaActual','destinationLevel','notes','recipientId','recipientCompany'].map(name=>[name,{value:'',dataset:{}}])),querySelector:()=>button};
  form.elements.quantity.value='1';form.elements.recipientId.value='person';form.elements.recipientCompany.value='SK';
  form.elements.bringsReplacement={get value(){return inputs.find(input=>input.checked)?.value||''}};
  nodes.set('#deliveryForm',form);nodes.set('#deliveryReplacementField',field);

@@ -2,7 +2,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),test=require('node:test');
 const source=fs.readFileSync(require('node:path').join(__dirname,'../produccion/warehouse.js'),'utf8');
 const norm=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
-const c=vm.createContext({norm,today:()=> '2026-12-14',snapshot:{},view:'stock',assetLabel:row=>row.serial,window:{}});
+const c=vm.createContext({scope:'production',norm,today:()=> '2026-12-14',snapshot:{},view:'stock',assetLabel:row=>row.serial,window:{}});
 for(const file of ['asset-record-rules.js','asset-sort.js'])vm.runInContext(fs.readFileSync(require('node:path').join(__dirname,'..',file),'utf8'),c);
 for(const [start,end] of [[' function assetDirectoryRows(',' function registrationHour('],[' const assetClass=',' function selectOptions'],[' function warehouseLoans(',' let loanSnapshot']])vm.runInContext(source.slice(source.indexOf(start),source.indexOf(end)),c);
 const criterion={id:'drill',name:'Taladro',isFixedAsset:true};
@@ -120,7 +120,7 @@ test('Observaciones conserva ficha y novedad en consultas y selectores, con filt
  order.change('observations');
  assert.deepEqual(Array.from(c.orderedDirectoryRows(directory,order),row=>row.at(-1)),[notes,'Ajustar correa','']);
 });
-test('la ventana de registro solo consulta las opciones vigentes de la operación y el rol',()=>{
+test('las opciones habilitadas respetan el movimiento y el rol',()=>{
  const retired={...current,id:'retired',estado:'Dado de baja'};
  c.snapshot={catalog:{...catalog,assets:[...catalog.assets,retired]}};
  function search(kind,query='',filter='',principal=false){
@@ -222,4 +222,42 @@ test('damaged local loan return restores physical stock for Plaza without making
   assert.deepEqual(ids({...snapshot,catalog:{...snapshot.catalog,assets:[{...asset,warehouseRequiresPlazaReturn:true}]}},'transfer_out'),[]);
   assert.deepEqual(ids({...snapshot,catalog:{...snapshot.catalog,assets:[{...asset,warehouseIncomeReason:'loss'}]}},'transfer_out'),[]);
  }
+});
+
+test('las cuatro receptoras ven la misma clase completa sin habilitar equipos ajenos, con o sin datos de disponibilidad',()=>{
+ const locations={plaza:'Bodega de Superficie',production:'Bodega de Producción - N. 4',desmin:'Bodega DESMIN',obras:'Bodega Obras Civiles',selectivos:'Bodega Selectivos'};
+ const directory=Object.entries(locations).map(([id,ubicacion])=>({id,ubicacion,clase:'Taladro',mina:'Providencia',areaInicial:'Plaza Blending',serial:'SN-'+id}));
+ directory.push({id:'no-catalogo',clase:'Taladro',ubicacion:'Socavón'},{id:'otro',clase:'Motosierra'},{id:'borrado',clase:'Taladro',deleted:true});
+ try{
+  for(const scope of ['production','desmin','obras','selectivos'])for(const legacy of [false,true]){
+   c.scope=scope;
+   const assets=directory.slice(0,5).map(row=>legacy?row:{...row,inWarehouse:row.id===scope,canIssue:true});
+   const snapshot={catalog:{criteria:[criterion],assetDirectory:directory,assets}};
+   const before=structuredClone(snapshot);
+   for(const kind of ['loan','transfer_out','delivery','stock']){
+    assert.deepEqual(ids(snapshot,kind),[scope]);
+    const picker=query=>c.warehousePickerRows(criterion,snapshot.catalog,c.fixedAssets(criterion,kind),query,'');
+    const {directory:all,allowed,available}=picker('');
+    assert.equal(all.rows.length,6);assert.equal(available,1);assert.deepEqual([...allowed],[scope]);
+    assert.equal(picker('SN-plaza').directory.rows.length,1);assert.equal(picker('SN-plaza').available,0);
+    assert.equal(picker('SN-'+scope).available,1);
+   }
+   assert.deepEqual(ids(snapshot,'income'),[scope]);
+   for(const kind of ['income','return']){
+    const pending=assets.filter(asset=>asset.id!==scope).map(asset=>({assetId:asset.id,kind,receivedState:'Operativo/a'}));
+    assert.deepEqual(ids({...snapshot,pending}),[scope]);
+   }
+   assert.deepEqual(ids({...snapshot,pending:[{assetId:scope,kind:'transfer_out'},{assetId:scope,kind:'income'}]}),[]);
+   assert.deepEqual(snapshot,before);
+  }
+ }finally{c.scope='production'}
+});
+
+test('una clase grande conserva las fichas sin número, las bajas y los resultados posteriores a la fila 250',()=>{
+ const assetDirectory=Array.from({length:270},(_,i)=>({id:'M'+i,clase:'Motosierra',serial:'SN-'+i,numeroClase:i<250?String(i+1):'',estado:i===269?'Dado de baja':'Operativo/a'}));
+ assetDirectory.push({id:'other',clase:'Taladro'});
+ const directory=c.assetDirectoryRows({assetDirectory},'','','2026-12-18','motosierra');
+ assert.equal(directory.rows.length,270);
+ assert.ok(directory.rows.some(row=>row[5]==='SN-269'&&row[9]==='Dado de baja'));
+ assert.equal(c.warehousePickerRows({name:'Motosierra'},{assetDirectory},[],'','').available,0);
 });
