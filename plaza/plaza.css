@@ -538,9 +538,9 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 
 #deliveryForm[data-delivery-mode="assignment"] :is(#addDeliveryItem,#deliveryDraft[hidden]){display:none}
 #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft,#incomeDraft{border:0;padding:0;background:transparent;row-gap:3px}
-/* Igual que en Consumos, cada elemento conserva media fila aunque sea el único. */
+/* Cada pareja comparte la altura de su tarjeta más alta, sin afectar a las demás filas. */
 #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft{
- --draft-control:32px;grid-template-columns:minmax(0,1fr);align-items:start;gap:4px 6px;
+ --draft-control:32px;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:4px 6px;
 }
 @media(min-width:961px){
  #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -549,7 +549,7 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft{--draft-control:40px}
 }
 #deliveryDraft .deliverySelectionCard{
- container:delivery-card / inline-size;min-width:0;display:grid;align-items:center;
+ container:delivery-card / inline-size;min-width:0;display:grid;align-items:center;align-content:center;
  grid-template-columns:minmax(0,1fr) auto auto;gap:1px 7px;padding:4px 7px;
  border:1px solid #9dbda9;border-inline-start:4px solid #38714f;border-radius:8px;background:#f2f8f3;
 }
@@ -570,20 +570,26 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryDraft .deliverySelectionCard .draftQuantity label{font-size:.78rem;font-weight:600;line-height:1.1}
 #deliveryDraft .deliverySelectionCard .draftQuantity input{width:4.3rem;height:var(--draft-control);padding:0 3px}
 #deliveryDraft .deliverySelectionCard .draftQuantity button{width:var(--draft-control);height:var(--draft-control)}
-/* La reposición solo añade un renglón en las tarjetas de EPP. */
+/* La pregunta y las tres respuestas del EPP comparten un único contorno. */
 #deliveryDraft .deliverySelectionCard .cardReplacement{
  --question:9rem;grid-column:1/-1;position:relative;display:grid;
- grid-template-columns:1fr 1fr minmax(10.75rem,1.65fr);gap:4px;
- margin:2px 0 0;padding:0;padding-inline-start:var(--question);border:0;
+ grid-template-columns:repeat(2,minmax(0,1fr)) minmax(10.75rem,1fr);gap:0;
+ margin:2px 0 0;padding:0;padding-inline-start:var(--question);
+ border:1px solid #bdcbd5;border-radius:7px;background:#fff;overflow:hidden;
 }
 #deliveryDraft .cardReplacement legend{
- position:absolute;inset:0 auto 0 0;width:var(--question);display:flex;align-items:center;
- padding:0 4px 0 0;font-size:.77rem;line-height:1.12;font-weight:650;color:#314e47;
+ position:absolute;inset:0 auto 0 0;width:var(--question);display:flex;align-items:center;justify-content:center;
+ margin:0;padding:0 4px;background:#eef4f8;color:#21465f;text-align:center;
+ font-size:.77rem;line-height:1.12;font-weight:700;
 }
 #deliveryDraft .cardReplacement label{
- min-height:var(--draft-control);padding:2px 4px;gap:4px;border-radius:6px;
- font-size:.78rem;line-height:1.15;font-weight:600;text-align:center;
+ min-height:calc(var(--draft-control) - 2px);padding:2px 4px;gap:4px;
+ border:0;border-inline-start:1px solid #cbd3da;border-radius:0;
+ color:#21344b;font-size:.78rem;line-height:1.15;font-weight:600;text-align:center;
 }
+#deliveryDraft .cardReplacement label>span{min-width:0;overflow-wrap:anywhere}
+#deliveryDraft .cardReplacement label:has(input:checked){background:#e1eff8;color:#173d59;box-shadow:inset 0 -2px #285a7a}
+#deliveryDraft .cardReplacement label:has(input:focus-visible){outline-offset:-3px}
 #deliveryDraft .cardReplacement input[type="radio"]{flex-basis:16px;width:16px;height:16px}
 @container delivery-card (max-width:32rem){
  #deliveryDraft .deliverySelectionCard .draftQuantity{
@@ -601,8 +607,13 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  }
  #deliveryDraft .deliverySelectionCard .draftQuantity label{font-size:.78rem}
  #deliveryDraft .deliverySelectionCard .draftQuantity input{flex:1;min-width:0;height:var(--draft-control)}
- #deliveryDraft .deliverySelectionCard .cardReplacement{padding:0;grid-template-columns:1fr 1fr 2.6fr}
- #deliveryDraft .cardReplacement legend{position:static;width:auto;padding:3px 0}
+ #deliveryDraft .deliverySelectionCard .cardReplacement{
+  --question-height:1.6rem;padding:var(--question-height) 0 0;
+  grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,2.35fr);
+ }
+ #deliveryDraft .cardReplacement legend{width:100%;height:var(--question-height);bottom:auto}
+ #deliveryDraft .cardReplacement label{border-block-start:1px solid #cbd3da}
+ #deliveryDraft .cardReplacement label:first-of-type{border-inline-start:0}
 }
 
 
