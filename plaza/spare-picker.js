@@ -16,7 +16,11 @@
       input.type='search';input.autocomplete='off';input.className='itemSearchInput';input.placeholder=placeholder;
       input.id=form.id+suffix;input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
       menu.id=input.id+'Menu';menu.className='itemSearchMenu';menu.hidden=true;menu.setAttribute('role','listbox');input.setAttribute('aria-controls',menu.id);
-      host.append(input,menu);
+      // El desplazamiento queda fuera de las columnas para que crezcan en vertical.
+      if(form.id==='deliveryForm'||form.id==='incomeForm'){
+        const viewport=document.createElement('div');
+        viewport.className='plazaItemViewport';viewport.append(menu);host.append(input,viewport);
+      }else host.append(input,menu);
       let active=-1;
       const close=()=>{menu.hidden=true;host.classList.remove('isOpen');input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1};
       const open=()=>{if(input.disabled)return;draw(menu,input);active=-1;input.removeAttribute('aria-activedescendant');menu.hidden=false;host.classList.add('isOpen');input.setAttribute('aria-expanded','true')};

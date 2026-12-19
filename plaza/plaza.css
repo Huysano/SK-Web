@@ -289,16 +289,49 @@
 .exitInfo:focus-visible{outline:2px solid #687681;outline-offset:2px}
 @media(forced-colors:active){:is(.exitInfo,.itemInfoIcon)::before{forced-color-adjust:none;background:ButtonText}}
 .itemSearchMenu .itemInfoToggle{cursor:pointer}
-.itemSearchMenu .itemInfoIcon{display:grid;place-items:center;align-self:start}
+.itemSearchMenu .itemInfoIcon{display:grid;place-items:center;align-self:center}
 .itemSearchMenu .itemInfoIcon::before{width:1.1rem;height:1.1rem}
 .itemSearchMenu .itemInfoMessage{grid-column:1/-1;color:#425969;font-size:.86rem;font-weight:500;line-height:1.4;white-space:normal}
 .itemSearchMenu .itemInfoMessage[hidden]{display:none}
-#deliveryForm .itemSearchMenu>.itemInfoToggle{
- position:relative;padding-inline-start:calc(var(--reference-gutter) + 12px);
+/* Una columna de lectura por cada 28 rem disponibles, hasta dos. */
+.plazaItemViewport{
+ position:absolute;z-index:30;inset:100% 0 auto;margin-top:4px;max-height:360px;
+ overflow:auto;overscroll-behavior:contain;padding:3px;background:#fff;
+ border:1px solid #b9c6d1;border-radius:9px;box-shadow:0 12px 28px rgba(23,61,89,.18);
+ --item-target:30px;--item-divider:1px solid #cdd9e2;
 }
-#deliveryForm .itemSearchMenu>.itemInfoToggle .inventoryItemBadges{
- position:absolute;inset-inline-start:0;inset-block-start:.85rem;
- justify-content:center;width:var(--reference-width);margin:0;
+.itemSearchField:not(.isOpen)>.plazaItemViewport{display:none}
+.plazaItemViewport>.itemSearchMenu{
+ position:static;max-height:none;overflow:visible;margin:0;padding:0;border:0;box-shadow:none;
+}
+.plazaItemViewport>.itemSearchMenu:has(> :nth-child(2)){
+ columns:28rem 2;column-gap:5px;column-rule:var(--item-divider);
+}
+@media (pointer:coarse),(max-width:799px){
+ .plazaItemViewport{--item-target:44px}
+}
+/* VER, los tres nombres y las existencias siempre pasan juntos a la otra columna. */
+.plazaItemViewport>.itemSearchMenu>:is(button[role="option"],.inventoryReferenceResult){
+ break-inside:avoid;min-inline-size:0;max-inline-size:100%;margin:0;
+ border-block-end:var(--item-divider);
+}
+.plazaItemViewport .inventoryReferenceResult{align-items:stretch}
+.plazaItemViewport .inventoryReferenceResult>a.inventoryReferenceLink{min-height:var(--item-target)}
+.plazaItemViewport .itemSearchMenu button[role="option"]{
+ min-height:var(--item-target);padding:4px 8px;border-radius:0;
+ align-content:center;align-items:center;gap:1px 8px;
+}
+.plazaItemViewport button[aria-selected="true"]{outline:2px solid #397497;outline-offset:-2px}
+.plazaItemViewport .itemStock{grid-row:auto}
+.plazaItemViewport .itemSearchNames{gap:1px}
+:is(#deliveryForm,#incomeForm) .plazaItemViewport .itemSearchNames>:is(strong,span,small){line-height:1.2}
+/* Mantener la columna de VER incluso sin enlace y extender el separador hasta el borde. */
+:is(#deliveryForm,#incomeForm) .plazaItemViewport>.itemSearchMenu>button[role="option"]:not(.spareGroupOption){
+ position:relative;padding-inline-start:calc(var(--reference-gutter) + 8px)
+}
+:is(#deliveryForm,#incomeForm) .plazaItemViewport>.itemSearchMenu>button .inventoryItemBadges{
+ position:absolute;inset-inline-start:0;inset-block-start:50%;transform:translateY(-50%);
+ justify-content:center;width:var(--reference-width);margin:0;pointer-events:none
 }
 #mineExit [hidden],.exitChoices [hidden]{display:none}
 #mineExit h2{margin:0 0 1rem}
