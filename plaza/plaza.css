@@ -1,11 +1,8 @@
 :root{font-family:system-ui,-apple-system,sans-serif;color:#21344b;background:#eef3f7}*{box-sizing:border-box}body{margin:0}header{background:#173d59;color:#fff;padding:15px 18px;display:flex;justify-content:space-between;align-items:center}header div{display:flex;flex-direction:column}header small{opacity:.8;margin-top:3px}main{max-width:760px;margin:auto;padding:18px}.panel,.view,.welcome{background:#fff;border:1px solid #dce3e8;border-radius:14px;padding:18px}.panel{max-width:440px;margin:8vh auto}#login>h1{text-align:center}.welcome{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}.welcome div{display:flex;flex-direction:column}.welcome small{color:#667085;margin-top:4px}nav{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}button{border:0;border-radius:9px;padding:12px;background:#dfe7ed;color:#173d59;font-weight:750}button.active,form button,#syncBtn{background:#173d59;color:#fff}form{display:grid;gap:13px}label{display:flex;flex-direction:column;gap:6px;font-size:.86rem;font-weight:750}input,select,textarea{width:100%;min-height:46px;border:1px solid #c8d1da;border-radius:8px;padding:10px;font:inherit}.view{display:none}.view.active{display:block}.status{color:#9b1c1c}.permission{text-align:center;color:#667085;font-size:.86rem}@media(max-width:520px){main{padding:12px}.panel{margin:3vh auto}input,select,textarea{font-size:16px}}
 
 /* La tarjeta de turno usa solo el espacio superior del contenedor. */
-#plazaShift{margin-top:0}
-/* En Inicio, el responsable del turno queda justo debajo del título. */
-#home>#plazaShift{width:100%;max-width:none;margin:20px 0 24px}
-.plazaShiftControl{position:relative;margin-top:6px}
-#plazaShiftSearch[readonly]{padding-right:54px;background:#eef3f7;color:#21344b;font-weight:750;opacity:1}
+.plazaShiftControl{position:relative}
+#plazaShiftSearch[readonly]{padding-right:54px;color:#21344b;font-weight:750;opacity:1}
 #plazaShiftSearch::-webkit-search-cancel-button{display:none}
 #plazaShiftClear{position:absolute;top:50%;right:4px;transform:translateY(-50%);width:44px;height:44px;min-height:44px;padding:0;border-radius:7px;background:transparent;color:#173d59;font-size:1.65rem;line-height:1;cursor:pointer}
 #plazaShiftClear[hidden]{display:none}
@@ -278,6 +275,28 @@
 .exitChoices,#mineExitForm,#mineExitFields,#mineOperationFields{display:grid;gap:1rem}
 .exitWithInfo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.6rem}
 .exitChoices button:disabled{opacity:.47;cursor:not-allowed}
+.warehouseHeading{display:flex;align-items:center;gap:4px;margin-bottom:12px}
+.warehouseHeading h2{margin:0;font-size:clamp(1rem,4.8vw,1.45rem)}
+.warehouseHeading .exitInfo{flex:none}
+.warehouseHelp{
+  margin:0;padding:12px 14px;border-left:4px solid #527b91;border-radius:8px;
+  background:#e7f1f6;color:#18374b;font-size:.94rem;line-height:1.45;text-align:left;
+}
+#warehouses .warehouseHelp{margin-bottom:16px}
+#warehouses .exitChoices{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#warehouses [data-exit-view]{
+  display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:16px;padding:14px 18px;min-width:0;
+  border:1px solid #b7cdd9;border-radius:12px;background:#f4f9fc;color:#173d59;
+  text-align:left;font:750 1rem/1.25 system-ui,sans-serif;cursor:pointer;
+}
+#warehouses [data-exit-view] img{object-fit:contain;border-radius:10px}
+#warehouses [data-exit-view]:enabled:hover{background:#e2f0f7;border-color:#678ea6}
+#warehouses [data-exit-view]:focus-visible{outline:3px solid #28688d;outline-offset:2px}
+@media(max-width:650px){
+  #warehouses .exitChoices{grid-template-columns:minmax(0,1fr);gap:8px}
+  #warehouses [data-exit-view]{font-size:.94rem;padding:10px 12px;gap:12px}
+  #warehouses [data-exit-view] img{width:44px;height:44px}
+}
 .exitInfo{display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
 :is(.exitInfo,.itemInfoIcon)::before{
   content:"";width:1.7rem;height:1.7rem;

@@ -1,4 +1,4 @@
-<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173d59"><title>P. Blending G. Inventario</title><link rel="manifest" href="manifest.webmanifest?v=20261007-2"><link rel="apple-touch-icon" href="icon-volqueta-180.png?v=20261007-1"><link rel="stylesheet" href="plaza.css?v=20261219-060746"><link rel="stylesheet" href="plaza-pending.css?v=20260915-6"><link rel="stylesheet" href="plaza-collaborator.css?v=20261125-proveedor"><link rel="stylesheet" href="../cargo-search.css?v=20260927-1"><link rel="stylesheet" href="../app-update-icon.css?v=20261127-arranque"><link rel="stylesheet" href="plaza-home.css?v=20261217-071503"><link rel="icon" type="image/png" sizes="32x32" href="icon-volqueta-32.png?v=20261007-1"><link rel="icon" type="image/png" sizes="48x48" href="icon-volqueta-48.png?v=20261007-1"><link rel="stylesheet" href="../date-calendar.css?v=4"><script defer src="../date-calendar.js?v=20261217-234723"></script><link rel="stylesheet" href="../inventory-reference.css?v=20261218-202929"><script src="../inventory-reference.js?v=20261218-070535"></script><link rel="stylesheet" href="../plaza-movement-ledger.css?v=20261126-resumen-saldos"><style>
+<!doctype html><html lang="es"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#173d59"><title>P. Blending G. Inventario</title><link rel="manifest" href="manifest.webmanifest?v=20261007-2"><link rel="apple-touch-icon" href="icon-volqueta-180.png?v=20261007-1"><link rel="stylesheet" href="plaza.css?v=20261219-062131"><link rel="stylesheet" href="plaza-pending.css?v=20260915-6"><link rel="stylesheet" href="plaza-collaborator.css?v=20261125-proveedor"><link rel="stylesheet" href="../cargo-search.css?v=20260927-1"><link rel="stylesheet" href="../app-update-icon.css?v=20261127-arranque"><link rel="stylesheet" href="plaza-home.css?v=20261219-062131"><link rel="icon" type="image/png" sizes="32x32" href="icon-volqueta-32.png?v=20261007-1"><link rel="icon" type="image/png" sizes="48x48" href="icon-volqueta-48.png?v=20261007-1"><link rel="stylesheet" href="../date-calendar.css?v=4"><script defer src="../date-calendar.js?v=20261217-234723"></script><link rel="stylesheet" href="../inventory-reference.css?v=20261218-202929"><script src="../inventory-reference.js?v=20261218-070535"></script><link rel="stylesheet" href="../plaza-movement-ledger.css?v=20261126-resumen-saldos"><style>
 #plazaSavedCheck{border:0;background:none;color:#16813f;font-size:clamp(4rem,14vw,8rem);line-height:1;padding:0;max-width:none}
 #plazaSavedCheck::backdrop{background:transparent}
 </style><link rel="stylesheet" href="../info-button.css?v=20261127"><script src="../record-text-limits.js?v=texto150-20261204-092549"></script><script src="../quantity-input.js?v=20261218-191600"></script><link rel="stylesheet" href="../login.css?v=20261212-124347">
@@ -13,14 +13,41 @@
 <p class="skLoginIntro">INICIAR SESIÓN</p>
 <form id="loginForm"><label>USUARIO<input name="document" autocapitalize="none" spellcheck="false" autocomplete="username" required></label><label>CONTRASEÑA<input name="pin" type="password" autocomplete="current-password" autocapitalize="none" spellcheck="false" required></label><button>INGRESAR</button></form><p role="status" id="loginStatus" class="status"></p></section>
 <section id="app" hidden><nav><button data-view="home" class="active">INICIO</button><button data-view="income">INGRESOS</button><button data-view="personal">PERSONAL</button><button data-view="contacts">CONSULTAS</button></nav><div id="plazaShiftSummary" hidden><button id="plazaShiftInfo" type="button" aria-controls="plazaShiftHelp" aria-expanded="false"><span>Bodeguero/a de turno</span><strong id="plazaShiftName"></strong></button><small id="plazaShiftHelp" hidden>Para cambiar el bodeguero de turno debes ir a Inicio.</small></div>
-<section id="home" class="view active"><h1>GESTIÓN DE INVENTARIO</h1><div id="plazaShift" class="shiftField" hidden><label for="plazaShiftSearch">BODEGUERO/A DE TURNO</label><div class="plazaShiftControl"><input id="plazaShiftSearch" type="search" aria-describedby="plazaShiftStatus" placeholder="Buscar en Personal por nombre o documento…" autocomplete="off" aria-controls="plazaShiftResults"><button id="plazaShiftClear" type="button" aria-label="Quitar bodeguero/a de turno" title="Quitar bodeguero/a de turno" hidden>×</button></div><div id="plazaShiftResults" class="recipientResults" style="position:static" hidden></div><small id="plazaShiftStatus" aria-live="polite"></small></div><p>Selecciona la tarea que vas a realizar.</p><div class="homeActions"><button type="button" data-home-view="income">HACER REGISTROS <span>＋</span></button><button type="button" data-home-view="contacts">HACER CONSULTAS <span>⌕</span></button><button type="button" data-home-view="personal">PERSONAL <span>♙</span></button></div>
-<div class="welcome homeSessionCard">
-  <button id="plazaUpdateAppBtn" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" width="42" height="42" viewBox="-3 -3 34 34" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="appUpdateArrows" stroke="#214b63" stroke-width="2.1" d="M14 0a14 14 0 0 0-14 14m0 0-1.5-4m1.5 4 4-2.8m11 16a14 14 0 0 0 14-14m0 0-4 2.8m4-2.8 1.5 4"/><g class="appUpdateGear"><path fill="#416a89" d="M12 5h4l.5 2.4 1.6.9 2.4-.8 2 3.5-1.8 1.7v2.6l1.8 1.7-2 3.5-2.4-.8-1.6.9-.5 2.4h-4l-.5-2.4-1.6-.9-2.4.8-2-3.5 1.8-1.7v-2.6L5.5 11l2-3.5 2.4.8 1.6-.9z"/><circle cx="14" cy="14" r="4" fill="#eef4f8" stroke="#214b63"/></g></svg></button>
-  <div class="homeSessionIdentity"><b id="userName"></b><small id="homeUserRole">Cargo no informado</small></div>
-  <button id="logoutBtn" type="button" aria-label="Cerrar sesión" title="Cerrar sesión" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></button>
-  <div class="appVersionStamp">Versión <time datetime="2026-12-19T06:07:46-05:00">19/12/2026 · 06:07</time></div>
-  <small id="syncStatus" role="status" aria-live="polite">Preparando datos…</small>
-</div></section>
+<section id="home" class="view active">
+  <h1>PLAZA BLENDING</h1>
+  <div class="welcome homeSessionCard">
+    <button id="plazaUpdateAppBtn" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" width="42" height="42" viewBox="-3 -3 34 34" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path class="appUpdateArrows" stroke="#214b63" stroke-width="2.1" d="M14 0a14 14 0 0 0-14 14m0 0-1.5-4m1.5 4 4-2.8m11 16a14 14 0 0 0 14-14m0 0-4 2.8m4-2.8 1.5 4"/><g class="appUpdateGear"><path fill="#416a89" d="M12 5h4l.5 2.4 1.6.9 2.4-.8 2 3.5-1.8 1.7v2.6l1.8 1.7-2 3.5-2.4-.8-1.6.9-.5 2.4h-4l-.5-2.4-1.6-.9-2.4.8-2-3.5 1.8-1.7v-2.6L5.5 11l2-3.5 2.4.8 1.6-.9z"/><circle cx="14" cy="14" r="4" fill="#eef4f8" stroke="#214b63"/></g></svg></button>
+    <div class="homeSessionIdentity"><b id="userName"></b><small id="homeUserRole">Cargo no informado</small></div>
+    <button id="logoutBtn" type="button" aria-label="Cerrar sesión" title="Cerrar sesión" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg></button>
+    <div class="homeSessionMeta">
+      <div class="appVersionStamp">Versión <time datetime="2026-12-19T06:21:31-05:00">19/12/2026 · 06:21</time></div>
+      <small id="syncStatus" role="status" aria-live="polite">Preparando datos…</small>
+    </div>
+  </div>
+  <div id="plazaShift" class="shiftField" hidden>
+    <label for="plazaShiftSearch">BODEGUERO/A DE TURNO</label>
+    <div class="plazaShiftControl">
+      <input id="plazaShiftSearch" type="search" aria-describedby="plazaShiftStatus" placeholder="Nombre o documento…" autocomplete="off" aria-controls="plazaShiftResults">
+      <button id="plazaShiftClear" type="button" aria-label="Quitar bodeguero/a de turno" title="Quitar bodeguero/a de turno" hidden>×</button>
+    </div>
+    <div id="plazaShiftResults" class="recipientResults" hidden></div>
+    <small id="plazaShiftStatus" aria-live="polite"></small>
+  </div>
+  <div class="homeActions">
+    <button type="button" data-home-view="contacts" aria-haspopup="dialog">
+      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round"><circle cx="14" cy="10" r="6.5"/><path d="m9 15-5 5"/></svg>
+      HACER CONSULTAS
+    </button>
+    <button type="button" data-home-view="income" aria-haspopup="dialog">
+      HACER REGISTROS
+      <svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.75" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <button type="button" data-home-view="personal">
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="7" r="3.6"/><path d="M2 20v-1a6 5 0 0 1 6-5h2a6 5 0 0 1 6 5v1M16 4a3.4 3.4 0 0 1 0 6.5M18 14a5.2 5.2 0 0 1 4 5v1"/></svg>
+      PERSONAL
+    </button>
+  </div>
+</section>
 <section id="income" class="view"><h2>REGISTRAR INGRESO</h2>
 <form id="incomeForm">
   <div class="plazaMovementTime">
@@ -50,7 +77,8 @@
       <div class="exitChoices" role="group" aria-labelledby="exitMenuTitle">
         <div class="exitWithInfo"><button type="button" data-register-view="delivery">ENTREGAS</button><button type="button" class="exitInfo" data-exit-help="normalExitHelp" aria-controls="normalExitHelp" aria-expanded="false" aria-label="Información sobre entregas"></button></div>
         <p id="normalExitHelp" hidden>Para registrar una entrega a un funcionario, selecciona un elemento común o un EPP. Las clases de activos fijos aparecen para consulta. Toca su botón de información para ver dónde registrar el movimiento que corresponda.</p>
-        <button type="button" data-register-view="warehouses">TRASLADO A BODEGAS</button>
+        <div class="exitWithInfo"><button type="button" data-register-view="warehouses">TRASLADO A BODEGAS</button><button type="button" class="exitInfo" data-exit-help="warehouseMenuHelp" aria-controls="warehouseMenuHelp" aria-expanded="false" aria-label="Información sobre el traslado a bodegas"></button></div>
+        <p id="warehouseMenuHelp" class="warehouseHelp" hidden>Este módulo se usa para enviar elementos que van a hacer parte del inventario de la bodega que elijas, los elementos dejarán de estar disponibles en este inventario y se sumarán al inventario de la bodega de destino. Los activos fijos pasarán a estar bajo la custodia y responsabilidad de esa bodega.</p>
         <button type="button" data-register-view="mineExit">FUERA DE MINA</button>
       </div>
     </section>
@@ -60,8 +88,16 @@
     </section>
   </div>
 </div>
-<section id="warehouses" class="view"><h2>TRASLADO A BODEGAS</h2><div class="exitChoices" role="group" aria-label="Bodega de destino">
-<button type="button" data-exit-view="productionTransfer">PRODUCCIÓN</button><button type="button" data-exit-view="desminTransfer">DESMIN</button><button type="button" data-exit-view="obrasTransfer">SOSTENIMIENTO</button><button type="button" data-exit-view="selectivosTransfer">SELECTIVOS</button></div></section>
+<section id="warehouses" class="view">
+  <div class="warehouseHeading"><h2>TRASLADO A BODEGAS</h2><button type="button" class="exitInfo" data-exit-help="warehouseTransferHelp" aria-controls="warehouseTransferHelp" aria-expanded="false" aria-label="Información sobre el traslado a bodegas"></button></div>
+  <p id="warehouseTransferHelp" class="warehouseHelp" hidden>Este módulo se usa para enviar elementos que van a hacer parte del inventario de la bodega que elijas, los elementos dejarán de estar disponibles en este inventario y se sumarán al inventario de la bodega de destino. Los activos fijos pasarán a estar bajo la custodia y responsabilidad de esa bodega.</p>
+  <div class="exitChoices" role="group" aria-label="Bodega de destino">
+    <button type="button" data-exit-view="productionTransfer"><img src="../produccion/produccion-perforadora-512.png" width="52" height="52" alt="">PRODUCCIÓN</button>
+    <button type="button" data-exit-view="desminTransfer"><img src="../desmin/icon-192.png?v=20261212-114858" width="52" height="52" alt="">DESMIN</button>
+    <button type="button" data-exit-view="obrasTransfer"><img src="../obras-civiles/icon-192.png?v=20261212-101602" width="52" height="52" alt="">SOSTENIMIENTO</button>
+    <button type="button" data-exit-view="selectivosTransfer"><img src="../selectivos/icon-192.png?v=20261212-182716" width="52" height="52" alt="">SELECTIVOS</button>
+  </div>
+</section>
 <section id="mineExit" class="view"><h2>FUERA DE MINA</h2><form id="mineExitForm"><div class="plazaMovementTime"><label>FECHA<input type="date" name="movementDay" required disabled></label><label>HORA<input type="time" name="movementHour" required disabled></label></div>
 <fieldset class="mineDestinations"><legend>DESTINO</legend>
   <div class="mineChoicePicker">
