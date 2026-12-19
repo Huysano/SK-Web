@@ -656,16 +656,17 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryForm[data-delivery-mode="assignment"] .deliveryControl>input{min-height:46px;text-align:start}
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>*{grid-column:1/-1;min-width:0}
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany{
- position:relative;border:0;padding:0;padding-inline-start:var(--company-caption);gap:4px;
+ position:relative;border:0;padding:0;padding-inline-start:var(--company-caption);gap:var(--field-gap);
+ container:delivery-company / inline-size;
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany legend{
  position:absolute;inset:0 auto 0 0;width:var(--company-caption);
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
- min-height:46px;padding:4px;gap:5px;
+ flex:1 1 0;min-height:46px;padding:4px;gap:5px;
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:first-of-type{
- border-radius:0 8px 8px 0;flex-grow:.75;
+ border-radius:0 8px 8px 0;
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryItemField{
  --caption-width:8rem;border-radius:8px;cursor:pointer;
@@ -676,11 +677,12 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryItemField>.itemSearchBalance{grid-column:1/-1}
 /* El buscador y las acciones cierran la lista de elementos agregados. */
 #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{
- grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--field-gap);
+ container:delivery-actions / inline-size;
+ grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--field-gap);
 }
 #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{
  display:flex;align-items:center;justify-content:center;gap:8px;
- min-width:0;min-height:46px;padding:6px 8px;border-radius:8px;
+ min-width:0;min-height:46px;padding:4px;border-radius:8px;text-align:center;white-space:normal;
  font:700 .84rem/1.15 system-ui,sans-serif;cursor:pointer;
 }
 #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]{
@@ -701,9 +703,11 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button:focus-visible{
  outline:2px solid #285a7a;outline-offset:2px;
 }
-@media(max-width:24rem){
- #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{font-size:.76rem;padding-inline:4px}
- #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled::before{display:none}
+@container delivery-actions (max-width:17rem){
+ #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{font-size:.75rem;padding-inline:2px;gap:4px}
+ #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled::before{
+  width:.65rem;height:.34rem;border-width:0 0 2px 2px;
+ }
 }
 /* Los dos desplegables se alinean con los bordes del formulario. */
 @media(min-width:721px){
@@ -725,15 +729,16 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  }
 }
 @media(min-width:48rem){
+ /* El buscador termina donde empieza la columna compartida por Empresa y las acciones. */
  #deliveryForm[data-delivery-mode="assignment"]{
-  --actions-width:clamp(22rem,32%,30rem);
-  grid-template-columns:minmax(0,1fr) var(--actions-width);
+  --company-width:clamp(19rem,44%,25rem);
+  grid-template-columns:minmax(0,1fr) var(--company-width);
  }
  #deliveryForm[data-delivery-mode="assignment"]>#deliveryItemField{grid-column:1/-2;order:1}
  #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{grid-column:-2/-1;order:1}
  #deliveryForm[data-delivery-mode="assignment"]>.spareItemField{order:2}
  #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard{
-  grid-template-columns:minmax(0,1fr) clamp(19rem,44%,25rem);
+  grid-template-columns:minmax(0,1fr) var(--company-width);
  }
  #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>#deliveryRecipientField{grid-area:1/1}
  #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany{grid-area:1/2}
@@ -743,13 +748,10 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  #deliveryForm[data-delivery-mode="assignment"]{
   --company-width:clamp(14rem,20vw - 1.5rem,24rem);
   --date-time-width:calc((100% - var(--field-gap)) / 2 - var(--company-width));
-  grid-template-columns:var(--date-time-width) minmax(0,1fr) var(--actions-width);
+  grid-template-columns:var(--date-time-width) minmax(0,1fr) var(--company-width);
  }
  #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{grid-area:1/1}
- #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{
-  grid-area:1/2/2/-1;grid-template-columns:minmax(0,1fr) var(--company-width);
- }
- #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:first-of-type{flex-grow:.62}
+ #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{grid-area:1/2/2/-1}
 }
 /* Conservar la fecha completa, el calendario y la hora con segundos en portátiles. */
 @media(min-width:76rem) and (max-width:94rem){
@@ -763,11 +765,18 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
   padding-inline:3px;
  }
  #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime .skCalendarIcon{width:32px;flex-basis:32px}
+}
+@container delivery-company (max-width:12.75rem){
  #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
   gap:3px;padding-inline:1px;font-size:.75rem;
  }
  #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany input[type=radio]{
   flex-basis:16px;width:16px;height:16px;
+ }
+}
+@container delivery-company (max-width:10.5rem){
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
+  flex-direction:column;gap:2px;line-height:1.1;
  }
 }
 @media(min-width:76rem) and (max-width:82rem){
