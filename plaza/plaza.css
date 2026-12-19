@@ -674,6 +674,37 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  color:#493410;background:#fff5d8;border-color:#ad883f;gap:5px;
 }
 #deliveryItemField>.itemSearchBalance{grid-column:1/-1}
+/* El buscador y las acciones cierran la lista de elementos agregados. */
+#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{
+ grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:var(--field-gap);
+}
+#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{
+ display:flex;align-items:center;justify-content:center;gap:8px;
+ min-width:0;min-height:46px;padding:6px 8px;border-radius:8px;
+ font:700 .84rem/1.15 system-ui,sans-serif;cursor:pointer;
+}
+#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]{
+ color:white;background:#116742;border:1px solid #0b5737;box-shadow:0 2px 4px #154d342b;
+}
+#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled::before{
+ content:"";width:.85rem;height:.43rem;flex:none;margin-top:-.2rem;
+ border:solid currentColor;border-width:0 0 3px 3px;transform:rotate(-45deg);
+}
+#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled:hover{background:#0a5535}
+#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:disabled{
+ color:#416154;background:#dcebe4;border-color:#bdd2c7;box-shadow:none;cursor:not-allowed;
+}
+#deliveryForm[data-delivery-mode="assignment"] #cancelDeliveryBtn{
+ color:#90343c;background:#fff4f4;border:1px solid #ebcaca;
+}
+#deliveryForm[data-delivery-mode="assignment"] #cancelDeliveryBtn:hover{background:#fce6e6;border-color:#dcadb0}
+#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button:focus-visible{
+ outline:2px solid #285a7a;outline-offset:2px;
+}
+@media(max-width:24rem){
+ #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{font-size:.76rem;padding-inline:4px}
+ #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled::before{display:none}
+}
 /* Los dos desplegables se alinean con los bordes del formulario. */
 @media(min-width:721px){
  #deliveryForm[data-delivery-mode="assignment"] .plazaItemViewport{
@@ -694,6 +725,13 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  }
 }
 @media(min-width:48rem){
+ #deliveryForm[data-delivery-mode="assignment"]{
+  --actions-width:clamp(22rem,32%,30rem);
+  grid-template-columns:minmax(0,1fr) var(--actions-width);
+ }
+ #deliveryForm[data-delivery-mode="assignment"]>#deliveryItemField{grid-column:1/-2;order:1}
+ #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{grid-column:-2/-1;order:1}
+ #deliveryForm[data-delivery-mode="assignment"]>.spareItemField{order:2}
  #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard{
   grid-template-columns:minmax(0,1fr) clamp(19rem,44%,25rem);
  }
@@ -701,9 +739,9 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany{grid-area:1/2}
 }
 @media(min-width:76rem){
- #deliveryForm[data-delivery-mode="assignment"]{grid-template-columns:clamp(29rem,40%,39rem) minmax(0,1fr)}
+ #deliveryForm[data-delivery-mode="assignment"]{grid-template-columns:clamp(29rem,40%,39rem) minmax(0,1fr) var(--actions-width)}
  #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{grid-area:1/1}
- #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{grid-area:1/2}
+ #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{grid-area:1/2/2/-1}
 }
 
 #incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
