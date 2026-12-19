@@ -212,6 +212,7 @@ test('solo Entregas de Plaza presenta los activos fijos como informativos, y con
  assert.ok(!ids(delivery).includes(chain.id)&&!ids(delivery).includes('borrado'));
  assert.ok(delivery.itemInfo(asset));assert.ok(!delivery.itemInfo(chain));
  assert.equal(delivery.showAllItems(),true);
+ assert.equal(income.showAllItems(),true);
  assert.ok(ids(income).includes(asset.id)&&ids(income).includes(chain.id));
  assert.ok(!income.itemInfo(asset));
  for(const mode of ['loan','warehouse']){

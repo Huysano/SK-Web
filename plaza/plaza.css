@@ -539,37 +539,37 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryForm[data-delivery-mode="assignment"] :is(#addDeliveryItem,#deliveryDraft[hidden]){display:none}
 #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft,#incomeDraft{border:0;padding:0;background:transparent;row-gap:3px}
 /* Cada pareja comparte la altura de su tarjeta más alta, sin afectar a las demás filas. */
-#deliveryForm[data-delivery-mode="assignment"] #deliveryDraft{
+#deliveryForm[data-delivery-mode="assignment"] #deliveryDraft,#incomeForm #incomeDraft{
  --draft-control:32px;grid-template-columns:minmax(0,1fr);align-items:stretch;gap:4px 6px;
 }
 @media(min-width:961px){
- #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft,#incomeForm #incomeDraft{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(pointer:coarse){
- #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft{--draft-control:40px}
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft,#incomeForm #incomeDraft{--draft-control:40px}
 }
-#deliveryDraft .deliverySelectionCard{
+:is(#deliveryDraft,#incomeDraft) .deliverySelectionCard{
  container:delivery-card / inline-size;min-width:0;display:grid;align-items:center;align-content:center;
  grid-template-columns:minmax(0,1fr) auto auto;gap:1px 7px;padding:4px 7px;
  border:1px solid #9dbda9;border-inline-start:4px solid #38714f;border-radius:8px;background:#f2f8f3;
 }
-#deliveryDraft .deliverySelectionCard:focus-visible{outline:2px solid #397497;outline-offset:2px}
-#deliveryDraft .deliveryCardHead{display:contents}
-#deliveryDraft .deliveryCardHead h3{
+:is(#deliveryDraft,#incomeDraft) .deliverySelectionCard:focus-visible{outline:2px solid #397497;outline-offset:2px}
+:is(#deliveryDraft,#incomeDraft) .deliveryCardHead{display:contents}
+:is(#deliveryDraft,#incomeDraft) .deliveryCardHead h3{
  grid-area:1/1;align-self:end;margin:0;font-size:.95rem;font-weight:600;line-height:1.18;overflow-wrap:anywhere;
 }
-#deliveryDraft .deliveryCardHead .inventoryItemBadges{display:inline-flex;gap:.1em}
-#deliveryDraft .deliveryCardHead .inventoryItemBadge{display:inline-block}
-#deliveryDraft .deliverySelectionCard>small{
+:is(#deliveryDraft,#incomeDraft) .deliveryCardHead .inventoryItemBadges{display:inline-flex;gap:.1em}
+:is(#deliveryDraft,#incomeDraft) .deliveryCardHead .inventoryItemBadge{display:inline-block}
+:is(#deliveryDraft,#incomeDraft) .deliverySelectionCard>small{
  grid-area:2/1;align-self:start;font-size:.78rem;line-height:1.16;color:#43576b;overflow-wrap:anywhere;
 }
-#deliveryDraft .deliveryCardHead button{
+:is(#deliveryDraft,#incomeDraft) .deliveryCardHead button{
  grid-area:1/3/3/4;height:var(--draft-control);padding:0 8px;border-radius:6px;font-size:.8rem;
 }
-#deliveryDraft .deliverySelectionCard .draftQuantity{grid-area:1/2/3/3;gap:4px}
-#deliveryDraft .deliverySelectionCard .draftQuantity label{font-size:.78rem;font-weight:600;line-height:1.1}
-#deliveryDraft .deliverySelectionCard .draftQuantity input{width:4.3rem;height:var(--draft-control);padding:0 3px}
-#deliveryDraft .deliverySelectionCard .draftQuantity button{width:var(--draft-control);height:var(--draft-control)}
+:is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity{grid-area:1/2/3/3;gap:4px}
+:is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity label{font-size:.78rem;font-weight:600;line-height:1.1}
+:is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity input{width:4.3rem;height:var(--draft-control);padding:0 3px}
+:is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity button{width:var(--draft-control);height:var(--draft-control)}
 /* La pregunta y las tres respuestas del EPP comparten un único contorno. */
 #deliveryDraft .deliverySelectionCard .cardReplacement{
  --question:9rem;grid-column:1/-1;position:relative;display:grid;
@@ -592,21 +592,21 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryDraft .cardReplacement label:has(input:focus-visible){outline-offset:-3px}
 #deliveryDraft .cardReplacement input[type="radio"]{flex-basis:16px;width:16px;height:16px}
 @container delivery-card (max-width:32rem){
- #deliveryDraft .deliverySelectionCard .draftQuantity{
+ :is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity{
   display:grid;grid-template-columns:4.3rem auto auto;gap:1px 4px;text-align:center;
  }
- #deliveryDraft .deliverySelectionCard .draftQuantity label{grid-area:1/1;font-size:.73rem}
- #deliveryDraft .deliverySelectionCard .draftQuantity input{grid-area:2/1;height:calc(var(--draft-control) - 5px)}
- #deliveryDraft .deliverySelectionCard .draftQuantity button{grid-row:1/3}
+ :is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity label{grid-area:1/1;font-size:.73rem}
+ :is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity input{grid-area:2/1;height:calc(var(--draft-control) - 5px)}
+ :is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity button{grid-row:1/3}
  #deliveryDraft .deliverySelectionCard .cardReplacement{--question:6.5rem}
 }
 @container delivery-card (max-width:25rem){
- #deliveryDraft .deliveryCardHead h3,#deliveryDraft .deliverySelectionCard>small{grid-column:1/3}
- #deliveryDraft .deliverySelectionCard .draftQuantity{
+ :is(#deliveryDraft,#incomeDraft) .deliveryCardHead h3,:is(#deliveryDraft,#incomeDraft) .deliverySelectionCard>small{grid-column:1/3}
+ :is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity{
   display:flex;grid-area:3/1/4/4;gap:5px;margin-top:2px;
  }
- #deliveryDraft .deliverySelectionCard .draftQuantity label{font-size:.78rem}
- #deliveryDraft .deliverySelectionCard .draftQuantity input{flex:1;min-width:0;height:var(--draft-control)}
+ :is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity label{font-size:.78rem}
+ :is(#deliveryDraft,#incomeDraft) .deliverySelectionCard .draftQuantity input{flex:1;min-width:0;height:var(--draft-control)}
  #deliveryDraft .deliverySelectionCard .cardReplacement{
   --question-height:1.6rem;padding:var(--question-height) 0 0;
   grid-template-columns:repeat(2,minmax(0,1fr)) minmax(0,2.35fr);
@@ -619,9 +619,6 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 
 #deliveryRecipientCard{display:contents}
 #deliveryRecipientCard .recipientInfo input{margin-block-start:auto}
-#incomeItemField{
- gap:8px;padding:12px 14px;border:2px solid #aa771e;border-radius:10px;background:#fff5d8;cursor:pointer;
-}
 :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .deliveryPickerCaption{
  display:flex;align-items:center;gap:8px;text-align:start;color:#493410;
 }
@@ -636,79 +633,79 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  border-color:#ad883f;background:white;text-align:start;
 }
 
-/* Entregas: una etiqueta fija a la izquierda del dato, como en Consumos. */
-#app #delivery.view.active:has(>#deliveryForm[data-delivery-mode="assignment"]){
+/* Ingresos y Entregas comparten campos, buscadores y acciones. */
+#app #delivery.view.active:has(>#deliveryForm[data-delivery-mode="assignment"]),#app #income.view.active{
  width:100%;max-width:none;padding:12px;
 }
-#delivery:has(>#deliveryForm[data-delivery-mode="assignment"])>h2{margin:0 0 10px}
-#deliveryForm[data-delivery-mode="assignment"]{
+#delivery:has(>#deliveryForm[data-delivery-mode="assignment"])>h2,#income>h2{margin:0 0 10px}
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm){
  --field-gap:8px;--company-caption:6.75rem;--caption-width:6.2rem;
  gap:var(--field-gap);align-items:start;
 }
-#deliveryForm[data-delivery-mode="assignment"]>*{grid-column:1/-1}
-#deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime,
-#deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>*{grid-column:1/-1}
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.plazaMovementTime,
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>:is(#deliveryRecipientCard,#incomeCollaboratorCard){
  display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--field-gap);
 }
-#deliveryForm[data-delivery-mode="assignment"] .deliveryControl{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .deliveryControl{
  display:grid;grid-template-columns:var(--caption-width) minmax(0,1fr);
  min-width:0;gap:0;text-align:start;
 }
-#deliveryForm[data-delivery-mode="assignment"] :is(.deliveryFieldCaption,.deliveryPickerCaption),
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) :is(.deliveryFieldCaption,.deliveryPickerCaption),
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany legend{
  display:flex;align-items:center;justify-content:center;
  min-height:46px;padding:2px 6px;margin:0;
  color:#21465f;background:#eef4f8;border:1px solid #cbd3da;border-inline-end:0;
  border-radius:8px 0 0 8px;font-size:.81rem;line-height:1.15;text-align:center;
 }
-#deliveryForm[data-delivery-mode="assignment"] .deliveryControl :is(input:not([type=hidden]),.skCalendarControls){
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .deliveryControl :is(input:not([type=hidden]),.skCalendarControls,textarea){
  min-width:0;border-start-start-radius:0;border-end-start-radius:0;
 }
-#deliveryForm[data-delivery-mode="assignment"] .deliveryControl>input{min-height:46px;text-align:start}
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>*{grid-column:1/-1;min-width:0}
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .deliveryControl>input{min-height:46px;text-align:start}
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) :is(#deliveryRecipientCard,#incomeCollaboratorCard)>*{grid-column:1/-1;min-width:0}
 /* El resumen es un único botón. El buscador conserva el ID y vuelve al pulsarlo. */
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard:has(>button#recipientInfo:not([hidden]))>#deliveryRecipientField{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) :is(#deliveryRecipientCard,#incomeCollaboratorCard):has(>.recipientSummary:not([hidden]))>:is(#deliveryRecipientField,#incomeCollaboratorField){
  display:none;
 }
-#deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .recipientSummary:not([hidden]){
  display:grid;grid-template-columns:minmax(0,1fr);align-content:center;row-gap:6px;
  width:100%;min-height:46px;padding:8px 0;cursor:pointer;
  border:0;border-radius:8px;box-shadow:inset 0 0 0 1px var(--summary-edge,#cbd5dc);
  background:#fff;color:#173d59;font:inherit;text-align:start;
 }
-#deliveryForm .recipientSummary>span{
+:is(#deliveryForm,#incomeForm) .recipientSummary>span{
  display:grid;grid-template-columns:6rem minmax(0,1fr);align-items:center;
  min-width:0;gap:8px;padding-inline:12px;
 }
-#deliveryForm .recipientSummary>span>span{
+:is(#deliveryForm,#incomeForm) .recipientSummary>span>span{
  color:#606e7b;font-size:.7rem;font-weight:650;letter-spacing:.025em;line-height:1.15;
 }
-#deliveryForm .recipientSummary strong{
+:is(#deliveryForm,#incomeForm) .recipientSummary strong{
  min-width:0;font-size:.86rem;line-height:1.25;font-weight:600;overflow-wrap:anywhere;
 }
-#deliveryForm .recipientSummary [data-recipient-name]{font-weight:750}
-#deliveryForm .recipientSummary [data-recipient-document]{font-variant-numeric:tabular-nums}
-#deliveryForm .recipientSummary>span:last-child{position:relative;padding-inline-end:28px}
-#deliveryForm .recipientSummary>span:last-child::after{
+:is(#deliveryForm,#incomeForm) .recipientSummary [data-recipient-name]{font-weight:750}
+:is(#deliveryForm,#incomeForm) .recipientSummary [data-recipient-document]{font-variant-numeric:tabular-nums}
+:is(#deliveryForm,#incomeForm) .recipientSummary>span:last-child{position:relative;padding-inline-end:28px}
+:is(#deliveryForm,#incomeForm) .recipientSummary>span:last-child::after{
  content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;
  border:solid #36546a;border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);
 }
-#deliveryForm .recipientSummary:hover{--summary-edge:#7795a9}
-#deliveryForm .recipientSummary:focus-visible{outline:2px solid #397497;outline-offset:1px}
+:is(#deliveryForm,#incomeForm) .recipientSummary:hover{--summary-edge:#7795a9}
+:is(#deliveryForm,#incomeForm) .recipientSummary:focus-visible{outline:2px solid #397497;outline-offset:1px}
 @media(min-width:30rem){
- #deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .recipientSummary:not([hidden]){
   grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);padding-block:6px;row-gap:8px;
  }
- #deliveryForm .recipientSummary>span{
+ :is(#deliveryForm,#incomeForm) .recipientSummary>span{
   grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;
  }
 }
 @media(min-width:48rem){
  /* El contorno interior conserva el ancho del formulario. Empresa empieza justo bajo DESMIN. */
- #deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .recipientSummary:not([hidden]){
   grid-template-columns:38% max(8.25rem,19%) minmax(0,1fr) calc((var(--company-width) - var(--company-caption)) / 2);
  }
- #deliveryForm .recipientSummary>span:last-child{padding-inline-start:0}
+ :is(#deliveryForm,#incomeForm) .recipientSummary>span:last-child{padding-inline-start:0}
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany{
  position:relative;border:0;padding:0;padding-inline-start:var(--company-caption);gap:0;
@@ -739,80 +736,80 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany input[type="radio"]:checked{
  color:inherit;accent-color:currentColor;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) :is(#deliveryItemField,#incomeItemField){
  --caption-width:8rem;border-radius:8px;cursor:pointer;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField>.deliveryPickerCaption{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) :is(#deliveryItemField,#incomeItemField)>.deliveryPickerCaption{
  color:#493410;background:#fff5d8;border-color:#ad883f;gap:5px;
 }
-#deliveryItemField>.itemSearchBalance{grid-column:1/-1}
+:is(#deliveryItemField,#incomeItemField)>.itemSearchBalance{grid-column:1/-1}
 /* Centrar la separación de las acciones bajo la línea divisoria entre SK y DESMIN. */
-#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions{
  container:delivery-actions / inline-size;
  grid-template-columns:minmax(0,1fr) calc((100% - var(--company-caption) - var(--field-gap)) / 2);
  gap:var(--field-gap);
 }
-#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions button{
  display:flex;align-items:center;justify-content:center;gap:8px;
  min-width:0;min-height:46px;padding:4px;border-radius:8px;text-align:center;white-space:normal;
  font:700 .84rem/1.15 system-ui,sans-serif;cursor:pointer;
 }
-#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions button[type="submit"]{
  color:white;background:#116742;border:1px solid #0b5737;box-shadow:0 2px 4px #154d342b;
 }
-#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled::before{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions button[type="submit"]:enabled::before{
  content:"";width:.85rem;height:.43rem;flex:none;margin-top:-.2rem;
  border:solid currentColor;border-width:0 0 3px 3px;transform:rotate(-45deg);
 }
-#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled:hover{background:#0a5535}
-#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:disabled{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions button[type="submit"]:enabled:hover{background:#0a5535}
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions button[type="submit"]:disabled{
  color:#416154;background:#dcebe4;border-color:#bdd2c7;box-shadow:none;cursor:not-allowed;
 }
-#deliveryForm[data-delivery-mode="assignment"] #cancelDeliveryBtn{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) :is(#cancelDeliveryBtn,#cancelIncomeBtn){
  color:#90343c;background:#fff4f4;border:1px solid #ebcaca;
 }
-#deliveryForm[data-delivery-mode="assignment"] #cancelDeliveryBtn:hover{background:#fce6e6;border-color:#dcadb0}
-#deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button:focus-visible{
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) :is(#cancelDeliveryBtn,#cancelIncomeBtn):hover{background:#fce6e6;border-color:#dcadb0}
+:is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions button:focus-visible{
  outline:2px solid #285a7a;outline-offset:2px;
 }
 @container delivery-actions (max-width:19rem){
- #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{font-size:.75rem;padding-inline:2px;gap:4px}
- #deliveryForm[data-delivery-mode="assignment"] #cancelDeliveryBtn{padding-inline:0;letter-spacing:-.025em}
- #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled::before{
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions button{font-size:.75rem;padding-inline:2px;gap:4px}
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) :is(#cancelDeliveryBtn,#cancelIncomeBtn){padding-inline:0;letter-spacing:-.025em}
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions button[type="submit"]:enabled::before{
   width:.65rem;height:.34rem;border-width:0 0 2px 2px;
  }
 }
 /* Los dos desplegables se alinean con los bordes del formulario. */
 @media(min-width:721px){
- #deliveryForm[data-delivery-mode="assignment"] .plazaItemViewport{
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .plazaItemViewport{
   position:fixed;inset:var(--picker-top,auto) auto auto var(--picker-left,0px);
   width:var(--picker-width,100%);max-height:var(--picker-room,55dvh);margin:0;
  }
- #deliveryForm[data-delivery-mode="assignment"] .plazaItemViewport.aboveField{transform:translateY(-100%)}
- #deliveryForm[data-delivery-mode="assignment"] .plazaItemViewport.fieldOffscreen{visibility:hidden}
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .plazaItemViewport.aboveField{transform:translateY(-100%)}
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .plazaItemViewport.fieldOffscreen{visibility:hidden}
 }
 @media(max-width:720px){
- #deliveryForm[data-delivery-mode="assignment"] .plazaItemViewport{
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .plazaItemViewport{
   position:relative;inset:auto;grid-column:1/-1;max-height:55dvh;
  }
 }
 @media(min-width:34rem){
- #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime{
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .plazaMovementTime{
   grid-template-columns:repeat(2,minmax(0,1fr));
  }
 }
 @media(min-width:48rem){
  /* Fecha y Hora comparten el ancho de Elemento. Empresa y acciones se alinean a la derecha. */
- #deliveryForm[data-delivery-mode="assignment"]{
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm){
   --company-width:max(19rem,calc((100% - 2 * var(--field-gap)) / 3));
   grid-template-columns:minmax(0,1fr) var(--company-width);
  }
  #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{grid-area:1/1}
  #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCompany{grid-area:1/2}
  #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{grid-area:2/1/3/-1}
- #deliveryForm[data-delivery-mode="assignment"]>#deliveryItemField{grid-column:1/-2;order:1}
- #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{grid-column:-2/-1;order:1}
- #deliveryForm[data-delivery-mode="assignment"]>.spareItemField{order:2}
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>:is(#deliveryItemField,#incomeItemField){grid-column:1/-2;order:1}
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.deliveryFormActions{grid-column:-2/-1;order:1}
+ :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm)>.spareItemField{order:2}
 }
 /* En tabletas, conservar la misma división en Fecha, Hora y Receptor sin cortar los datos. */
 @media(min-width:48rem) and (max-width:56rem){
@@ -840,20 +837,39 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
   flex-direction:column;gap:2px;line-height:1.1;
  }
 }
-#incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
-#incomeDraft[hidden],#incomeForm #incomeNotesField[hidden]{display:none}
-#incomeDraft .incomeSelectionCard{
- display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:4px 10px;
- padding:7px 10px;border:1px solid #9dbda9;border-inline-start:4px solid #38714f;border-radius:8px;background:#f2f8f3;
+/* Ingresos conserva las dos primeras filas antes de las tarjetas y de la búsqueda. */
+#incomeForm #incomeDraft[hidden],#incomeForm #incomeNotesField[hidden]{display:none}
+#incomeForm #incomeNotesField{--caption-width:9.5rem}
+#incomeNotesField textarea{resize:vertical;min-height:46px;font-size:.9rem;font-weight:500}
+#incomeForm #incomeCollaboratorInfo.incomeSupplierSelected:not([hidden]){
+ grid-template-columns:minmax(0,1fr);color:#5d267b;background:#f8f4fb;--summary-edge:#d7c8e0;
 }
-@media(max-width:799px){#incomeDraft .draftQuantity{grid-column:1 / -1}}
-#incomeDraft .incomeCardDetails{min-width:0;overflow-wrap:anywhere}
-#incomeDraft h3{margin:0;font-size:1rem}
-#incomeDraft .incomeSelectionCard>[data-remove-income]{grid-column:2;grid-row:1}
-#incomeDraft .incomeSelectionCard:focus-visible{outline:2px solid #397497;outline-offset:1px}
-
+#incomeCollaboratorInfo.incomeSupplierSelected>span:first-child{padding-inline:12px 30px}
+#incomeCollaboratorResults .incomeSupplierOption.isActive{background:#eadbf3}
+@media(min-width:40rem){
+ #income #incomeForm{--caption-width:7rem}
+}
+@media(max-width:39.999rem){
+ #income #incomeForm .deliveryFieldCaption{padding-inline:3px;font-size:.75rem}
+}
+/* Conservar los pasos de búsqueda, alta y recepción de activos fijos. */
+#incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#incomeAssetPanel:not([hidden]){min-width:0;gap:8px}
+#incomeAssetPanel>label{min-width:0;gap:4px}
+#incomeAssetPanel :is(input:not([type=radio]),select){min-width:0;max-width:100%}
+#incomeAssetPanel :is(.incomeAssetMode,.incomeArrivalChoices){gap:0}
+#incomeAssetPanel :is(.incomeAssetMode button,.incomeArrivalChoices label):first-child{border-radius:8px 0 0 8px}
+#incomeAssetPanel :is(.incomeAssetMode button,.incomeArrivalChoices label):last-child{border-radius:0 8px 8px 0;border-inline-start:0}
+#incomeAssetPanel :is(.incomeAssetMode button:focus-visible,.incomeArrivalChoices label:has(:focus-visible)){outline-offset:-3px}
+#incomeAssetPanel .incomeArrivalChoices label{min-height:44px;padding:4px 6px;background:#fff}
+#incomeAssetPanel .incomeArrivalChoices label:has(:checked){background:#e1eff8;color:#173d59;box-shadow:inset 0 -2px #285a7a}
+@media(min-width:64rem){
+ #incomeAssetPanel:not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))}
+ #incomeAssetPanel .incomeArrivalState{grid-column:span 2}
+}
+@media(max-width:720px){
+ #incomeAssetPanel:not([hidden]){grid-template-columns:minmax(0,1fr)}
+}
 @media(min-width:800px){
- #app :is(#income,#delivery).view.active{max-width:1160px}
- #incomeDraft .incomeSelectionCard{grid-template-columns:minmax(0,1fr) auto auto}
- #incomeDraft .incomeSelectionCard>[data-remove-income]{grid-column:3}
+ #app #delivery.view.active{max-width:1160px}
 }

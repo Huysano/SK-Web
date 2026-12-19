@@ -2,6 +2,7 @@
 (()=>{
   function mount(form,api){
     const groups=window.SKSpareGroups,select=form.elements.itemId,label=select.closest('label');
+    const movement=form.id==='deliveryForm'||form.id==='incomeForm';
     const child=document.createElement('label'),caption=document.createElement('span'),balance=document.createElement('small');
     child.className='itemSearchField spareItemField';child.hidden=true;child.style.display='none';
     child.append(caption);label.after(child);
@@ -17,7 +18,7 @@
       input.id=form.id+suffix;input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
       menu.id=input.id+'Menu';menu.className='itemSearchMenu';menu.hidden=true;menu.setAttribute('role','listbox');input.setAttribute('aria-controls',menu.id);
       // El desplazamiento queda fuera de las columnas para que crezcan en vertical.
-      if(form.id==='deliveryForm'||form.id==='incomeForm'){
+      if(movement){
         const viewport=document.createElement('div');
         viewport.className='plazaItemViewport';viewport.append(menu);host.append(input,viewport);
       }else host.append(input,menu);
@@ -49,7 +50,7 @@
       menu.addEventListener('click',event=>{const button=event.target.closest('button');if(button&&!button.disabled){event.stopPropagation();activate(button)}});
       host.addEventListener('focusout',event=>{if(event.relatedTarget&&!host.contains(event.relatedTarget))close()});
       // Al enfocar en móvil, la pantalla puede desplazarse antes de soltar el dedo.
-      document.addEventListener(form.id==='deliveryForm'?'pointerdown':'click',event=>{if(!host.contains(event.target))close()});
+      document.addEventListener(movement?'pointerdown':'click',event=>{if(!host.contains(event.target))close()});
       return {input,menu,open,close};
     }
     function itemButton(item,index,prefix,query,short=false){
@@ -88,7 +89,7 @@
       return window.SKInventoryReference.searchResult(button,item.referenceUrl,name);
     }
     function empty(menu){if(!menu.children.length){const message=document.createElement('p');message.textContent='No hay elementos que coincidan.';menu.append(message)}}
-    const main=picker(label,'ItemSearch','Ej.: Repuestos de YT29, guantes…',(menu,input)=>{
+    const main=picker(label,'ItemSearch',form.id==='incomeForm'?'Buscar y agregar…':'Ej.: Repuestos de YT29, guantes…',(menu,input)=>{
       const query=selectedGroup||select.value?'':input.value;
       const matches=groups.entries(available(),query);
       const all=typeof api.showAllItems==='function'?api.showAllItems():api.showAllItems;

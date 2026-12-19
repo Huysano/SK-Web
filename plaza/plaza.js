@@ -311,13 +311,13 @@ function matchesItemSearch(text,number,query){
  if(/^\d+$/.test(q)&&String(number??'').trim())return String(number).trim()===q;
  return !q||haystack.includes(q);
 }
-  function setupDeliveryDropdowns(){
-    const form=$('#deliveryForm'),panels=form.querySelectorAll('.plazaItemViewport');
+  function setupDeliveryDropdowns(form=$('#deliveryForm')){
+    const panels=form.querySelectorAll('.plazaItemViewport');
     const wide=window.matchMedia('(min-width:721px)');
     // Medir al abrir y al mover el formulario. El desplazamiento interno de la lista
     // no cambia la posición del campo ni debe volver a calcular el alto.
     function fit(){
-      if(!wide.matches||form.dataset.deliveryMode!=='assignment')return;
+      if(!wide.matches||(form.id!=='incomeForm'&&form.dataset.deliveryMode!=='assignment'))return;
       const panel=Array.from(panels).find(node=>node.getClientRects().length);
       if(!panel)return;
       const field=panel.parentElement.getBoundingClientRect(),bounds=form.getBoundingClientRect();
@@ -345,7 +345,7 @@ function matchesItemSearch(text,number,query){
   }
   function setupItemSearch(form,title){
     const delivery=form.id==='deliveryForm';
-    const showAllItems=()=>delivery&&deliveryMode==='assignment';
+    const showAllItems=()=>form.id==='incomeForm'||(delivery&&deliveryMode==='assignment');
     const itemInfo=item=>delivery?deliveryItemInfo(item):'';
     if((delivery||form.id==='incomeForm')&&window.SKSparePicker&&window.SKSpareGroups){
       return window.SKSparePicker.mount(form,{
@@ -672,7 +672,7 @@ function matchesItemSearch(text,number,query){
     draft.id='incomeDraft';draft.className='deliveryDraft';draft.hidden=true;
     cancel.type='button';cancel.id='cancelIncomeBtn';cancel.textContent='CANCELAR';cancel.addEventListener('click',goBackPlaza);
     actions.className='deliveryFormActions';actions.append(form.querySelector('button[type="submit"]'),cancel);
-    form.append(draft,notesLabel,itemLabel,$('#incomeCollaboratorField'),$('#newIncomeCollaborator'),$('#editIncomeCollaborator'),actions);
+    form.append(draft,notesLabel,itemLabel,actions);
     form.elements.itemId.addEventListener('change',selectIncomeItem);
     draft.addEventListener('input',event=>{
       const row=incomeDraft[event.target.dataset.incomeQuantity];
@@ -755,9 +755,10 @@ function matchesItemSearch(text,number,query){
     const details=fixed?[movementAssetLabel(row),incomePurpose(row),row.originMine,row.receivedState,row.notes].filter(Boolean).join(' · '):
       'Existencia disponible: '+itemAvailability(item)+' '+(item?.unit||item?.CI_UNIDAD_MEDIDA||'unidades');
     const quantity=fixed?'':draftQuantityControl('income',row,index);
-    return `<article class="incomeSelectionCard" tabindex="-1" aria-labelledby="incomeCardTitle-${index}">
-      <div class="incomeCardDetails"><h3 id="incomeCardTitle-${index}">${window.SKSpareGroups.itemBadges(item)}${esc(row.itemName)}</h3><small>${esc(details)}</small></div>
-      ${quantity}<button type="button" data-remove-income="${index}" aria-label="Quitar ${esc(row.itemName)}">Quitar</button></article>`;
+    return `<article class="incomeSelectionCard deliverySelectionCard" tabindex="-1" aria-labelledby="incomeCardTitle-${index}">
+      <div class="deliveryCardHead"><h3 id="incomeCardTitle-${index}">${window.SKSpareGroups.itemBadges(item)}${esc(row.itemName)}</h3>
+        <button type="button" data-remove-income="${index}" aria-label="Quitar ${esc(row.itemName)}">Quitar</button></div>
+      <small>${esc(details)}</small>${quantity}</article>`;
   }
   function renderIncomeDraft(){
     const host=$('#incomeDraft'),form=$('#incomeForm'),notes=form.elements.notes;
@@ -2139,7 +2140,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     const style=document.createElement('style');style.textContent='.recipientCompany{display:flex;gap:12px;border:1px solid #b9c8d3;border-radius:10px;padding:12px;grid-column:1/-1}.recipientCompany legend{font-weight:800}.recipientCompany label{flex:1;display:flex;align-items:center;gap:8px;padding:12px;border:1px solid #c4cacf;border-radius:8px;cursor:pointer}.recipientCompany input{width:20px;height:20px;margin:0}.recipientCompany label:has(input:checked){background:#e1eff8;border-color:#173d59}.inventoryQuery form{display:block}.inventoryQuery .recentMovementList{margin:16px 0}.stockBalance{font-weight:800;padding:16px;background:#eaf1f6;border-radius:10px}.inventoryQuery h3{margin-top:20px}';document.head.append(style);renderInventoryQueries();
   }
 
-  injectItemSearchStyle();setupDeliveryForm();setupDeliveryAssetSearch();setupIncomeForm();setupItemSearch($('#deliveryForm'),'Buscar elemento a entregar');setupItemSearch($('#incomeForm'),'Buscar elemento a ingresar');setupDeliveryDropdowns();renderDeliveryDraft();renderIncomeDraft();setupRegisterMenu();setupQueryMenu();setupInventoryQueries();setupSessionHeader();$('#sessionWelcomeStart').addEventListener('click',closeWelcomeMessage);$('#sessionWelcome').addEventListener('click',event=>{if(event.target.id==='sessionWelcome')closeWelcomeMessage()});
+  injectItemSearchStyle();setupDeliveryForm();setupDeliveryAssetSearch();setupIncomeForm();setupItemSearch($('#deliveryForm'),'Buscar elemento a entregar');setupItemSearch($('#incomeForm'),'Buscar elemento a ingresar');setupDeliveryDropdowns();setupDeliveryDropdowns($('#incomeForm'));renderDeliveryDraft();renderIncomeDraft();setupRegisterMenu();setupQueryMenu();setupInventoryQueries();setupSessionHeader();$('#sessionWelcomeStart').addEventListener('click',closeWelcomeMessage);$('#sessionWelcome').addEventListener('click',event=>{if(event.target.id==='sessionWelcome')closeWelcomeMessage()});
   window.SKPlaza={assetPickerRows,renderAssetPicker,assetQueryMatcher,assetProjection:plazaAssetProjection,incomeSupplier,clearIncomeAsset,getIncomeAssetItem:()=>findItem(incomeAssetItemId),incomeHasAsset:id=>incomeDraft.some(row=>row.assetId===id),openPersonHistory,recipientDestinationChanged,post,getData:()=>data,getHistoryData:plazaHistoryData,getView:()=>currentView,getUser:()=>user,movementShift,movementTimes,resetMovementTime,saveData:persistLocalChange,sync,renderRecentQueries,refreshDelivery:updateDeliveryFields,updatePendingBadge,renderRecipients:null,validateDeliveryRecipient,validateIncomeCollaborator,resumeDeliveryAfterCollaborator:async()=>{if(!pendingDeliveryAfterCollaborator)return false;pendingDeliveryAfterCollaborator=false;return saveDeliveryBatch($('#deliveryForm'))}};
   const mineExitForm=window.SKPlazaMineExits.mount({...window.SKPlaza,uuid,esc,isFixedItem,itemName,assetLabel,assetSelectionLabel,assetAvailableForDelivery,assetDeliveryBlockReason,recipientSnapshot});
   $('#app').addEventListener('click',event=>{

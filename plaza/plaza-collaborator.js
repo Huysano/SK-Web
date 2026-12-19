@@ -11,7 +11,7 @@
   const personKey=person=>String(person?.id||person?.documento||person?.document||'');
   const activePeople=()=>people().filter(person=>!person.deleted&&person.active!==false);
   const canEditPerson=person=>['plaza_assistant','plaza_supervisor','plaza_admin'].includes(window.SKPlaza?.getUser?.()?.role)||Boolean(person?.syncState==='pending'&&person.pendingOperation==='create');
-  const resolve=search=>{const value=norm(search?.value);if(!value)return null;const matches=activePeople().filter(person=>norm(label(person))===value||norm(person.documento)===value||norm(person.nombre)===value);return matches.length===1?matches[0]:null};
+  const resolve=search=>{const value=norm(search?.value);if(!value)return null;const matches=activePeople().filter(person=>norm(label(person))===value||norm(person.documento||person.document)===value||norm(person.nombre)===value);return matches.length===1?matches[0]:null};
   const matchingPeople=search=>{const query=norm(search?.value);return (query?activePeople().filter(person=>norm([person.documento,person.document,personName(person)].join(' ')).includes(query)):activePeople()).sort((a,b)=>personName(a).localeCompare(personName(b),'es',{sensitivity:'base'}))};
   function bindMineCarrier(){
     const field=$('#mineCarrierField'),search=$('#mineCarrierSearch'),results=$('#mineCarrierResults');
@@ -59,8 +59,21 @@
   }
   bindMineCarrier();
   function missingFields(person){if(!person)return[];const full=splitName(person),missing=[];if(!String(full.documento||'').trim())missing.push('documento');if(!String(full.primerNombre||'').trim())missing.push('primer nombre');if(!String(full.primerApellido||'').trim())missing.push('primer apellido');if(!String(full.empresa||'').trim())missing.push('empresa');if(!String(full.area||'').trim())missing.push('área');if(!String(full.cargo||'').trim()||full.cargo==='No informado')missing.push('cargo');return missing}
-  function bindRecipientSearch(){
-    const search=$('#recipientSearch'),panel=$('#recipientResults'),options=$('#recipientOptions'),field=search.closest('label');
+  const incomeSupplier=window.SKPlaza.incomeSupplier;
+  const matchesSupplier=search=>norm(incomeSupplier.nombre).includes(norm(search?.value));
+  const resolveIncome=search=>norm(search.value)===norm(incomeSupplier.nombre)?incomeSupplier:resolve(search);
+
+  // El selector de personas comparte teclado y reapertura. Solo Ingresos admite proveedor.
+  function bindPersonSearch(prefix){
+    const income=prefix==='incomeCollaborator',selectedId=income?incomeCollaboratorId:recipientId;
+    const search=$('#'+prefix+'Search'),panel=$('#'+prefix+'Results'),options=$('#'+prefix+'Options');
+    const field=search.closest('label'),infoSelector='#'+prefix+'Info';
+    const idAttr=income?'data-income-collaborator-id':'data-recipient-id';
+    const resolveTyped=income?resolveIncome:resolve;
+    const showInfo=income?showIncomeInfo:showRecipientInfo;
+    const updateRegister=income?updateIncomeRegisterButton:updateDeliveryRegisterButton;
+    const updateEdit=income?updateIncomeEditButton:updateDeliveryEditButton;
+    const byId=id=>income&&id===incomeSupplier.id?incomeSupplier:activePeople().find(row=>personKey(row)===id);
     let active=-1,reopening=false;
     function expand(open){
       active=-1;panel.hidden=!open;
@@ -71,11 +84,11 @@
     function restoreSelection(){
       if(!reopening)return;
       reopening=false;close();
-      const info=$('#recipientInfo');
-      if(info&&recipientId.value){info.hidden=false;return info}
+      const info=$(infoSelector);
+      if(info&&selectedId.value){info.hidden=false;return info}
     }
     search.form.addEventListener('click',event=>{
-      const summary=event.target.closest('button#recipientInfo');
+      const summary=event.target.closest('button'+infoSelector);
       if(!summary)return;
       reopening=true;
       summary.hidden=true;
@@ -84,38 +97,44 @@
     });
     search.addEventListener('blur',restoreSelection);
     function draw(){
-      const rows=matchingPeople(reopening?null:search);
+      const query=reopening?null:search,rows=matchingPeople(query);
+      if(income&&matchesSupplier(query))rows.unshift(incomeSupplier);
       options.innerHTML=rows.map((person,index)=>{
-        const key=personKey(person);
-        return '<button type="button" role="option" tabindex="-1" id="recipientOption-'+index+'" aria-selected="'+(key===recipientId.value)+'" data-recipient-id="'+esc(key)+'"><b>'+esc(personName(person))+'</b><span>'+esc(person.documento||person.document||'')+'</span></button>';
+        const key=personKey(person),supplier=person===incomeSupplier;
+        const documentText=supplier?'':'<span>'+esc(person.documento||person.document||'')+'</span>';
+        return '<button type="button" role="option" tabindex="-1" id="'+prefix+'Option-'+index+'"'+
+          (supplier?' class="incomeSupplierOption"':'')+' aria-selected="'+(key===selectedId.value)+'" '+
+          idAttr+'="'+esc(key)+'"><b>'+esc(personName(person))+'</b>'+documentText+'</button>';
       }).join('');
       panel.scrollTop=0;
       expand(rows.length>0);
     }
     function choose(button){
-      const person=activePeople().find(row=>personKey(row)===button.dataset.recipientId);
+      const person=byId(button.getAttribute(idAttr));
       if(!person){draw();return}
       reopening=false;
-      search.value=personName(person);recipientId.value=personKey(person);
-      close();showRecipientInfo(person);updateDeliveryRegisterButton();updateDeliveryEditButton();
-      if(search.form.dataset.deliveryMode==='assignment')$('#recipientInfo').focus({preventScroll:true});
-      window.SKPlaza?.validateDeliveryRecipient?.(recipientId.value);
+      search.value=personName(person);selectedId.value=personKey(person);
+      close();showInfo(person);updateRegister();updateEdit();
+      if(income||search.form.dataset.deliveryMode==='assignment')$(infoSelector).focus({preventScroll:true});
+      if(income)window.SKPlaza.validateIncomeCollaborator(selectedId.value,{announce:false});
+      else window.SKPlaza?.validateDeliveryRecipient?.(selectedId.value);
     }
     search.addEventListener('focus',draw);
     search.addEventListener('click',()=>{if(panel.hidden)draw()});
     search.addEventListener('input',()=>{
       reopening=false;
-      recipientId.value=personKey(resolve(search));
-      if(!recipientId.value)showRecipientInfo(null);
-      draw();updateDeliveryRegisterButton();updateDeliveryEditButton();
+      selectedId.value=personKey(resolveTyped(search));
+      if(!selectedId.value)showInfo(null);
+      draw();updateRegister();updateEdit();
     });
     search.addEventListener('change',()=>{
-      // Al salir del campo, conservar el ID elegido incluso si hay homónimos.
-      const selected=activePeople().find(row=>personKey(row)===recipientId.value);
-      if(selected&&personName(selected)===search.value){showRecipientInfo(selected);return}
-      const person=resolve(search);
-      recipientId.value=personKey(person);showRecipientInfo(person);
-      updateDeliveryRegisterButton();updateDeliveryEditButton();
+      // El ID de una selección explícita distingue a las personas con el mismo nombre.
+      const selected=byId(selectedId.value);
+      if(selected&&personName(selected)===search.value&&!$(infoSelector).hidden)return;
+      const person=selected&&personName(selected)===search.value?selected:resolveTyped(search);
+      selectedId.value=personKey(person);showInfo(person);
+      updateRegister();updateEdit();
+      if(income&&person)window.SKPlaza.validateIncomeCollaborator(selectedId.value,{announce:false});
     });
     search.addEventListener('keydown',event=>{
       if(event.isComposing)return;
@@ -143,31 +162,35 @@
     });
     options.addEventListener('mousedown',event=>event.preventDefault());
     options.addEventListener('click',event=>{
-      const button=event.target.closest('[data-recipient-id]');
+      const button=event.target.closest('['+idAttr+']');
       if(button){event.preventDefault();choose(button)}
     });
     function closeOutside(event){if(!panel.hidden&&!field.contains(event.target))close()}
     document.addEventListener('pointerdown',closeOutside);
     document.addEventListener('focusin',closeOutside);
-    search.form.addEventListener('reset',()=>{
+    function clear(){
       reopening=false;close();
-      const info=$('#recipientInfo');if(info)info.hidden=true;
-    });
-    return close;
+      selectedId.value='';search.value='';
+      showPersonInfo(prefix,null);
+      updateRegister();updateEdit();
+    }
+    search.form.addEventListener('reset',clear);
+    return {close,clear};
   }
-  function ensureRecipientInfo(){
-    const search=$('#recipientSearch'),labelEl=search?.closest('label');
+  function ensurePersonInfo(prefix,supplier=false){
+    const income=prefix==='incomeCollaborator',search=$('#'+prefix+'Search'),labelEl=search?.closest('label');
     if(!labelEl)return null;
-    const summary=search.form.dataset.deliveryMode==='assignment',old=$('#recipientInfo');
-    if(old&&(old.tagName==='BUTTON')===summary)return old;
+    const summary=income||search.form.dataset.deliveryMode==='assignment',old=$('#'+prefix+'Info');
+    if(old&&(old.tagName==='BUTTON')===summary&&old.classList.contains('incomeSupplierSelected')===supplier)return old;
     const info=document.createElement(summary?'button':'div');
-    info.id='recipientInfo';info.hidden=true;
+    info.id=prefix+'Info';info.hidden=true;
     if(summary){
-      info.type='button';info.className='recipientSummary';info.title='Cambiar receptor';
-      info.innerHTML='<span><span>RECEPTOR</span><strong data-recipient-name></strong></span>'+
-        '<span><span>DOCUMENTO</span><strong data-recipient-document></strong></span>'+
+      info.type='button';info.className='recipientSummary'+(supplier?' incomeSupplierSelected':'');
+      info.title=income?'Cambiar quién trae':'Cambiar receptor';
+      info.innerHTML='<span><span>'+(income?'QUIÉN TRAE':'RECEPTOR')+'</span><strong data-recipient-name></strong></span>'+
+        (supplier?'':'<span><span>DOCUMENTO</span><strong data-recipient-document></strong></span>'+
         '<span><span>CARGO</span><strong data-recipient-role></strong></span>'+
-        '<span><span>EMPRESA</span><strong data-recipient-company></strong></span>';
+        '<span><span>EMPRESA</span><strong data-recipient-company></strong></span>');
     }else{
       info.className='recipientInfo';
       info.innerHTML='<label>DOCUMENTO<input id="recipientDocument" type="text" readonly tabindex="-1"></label><label>EMPRESA DEL FUNCIONARIO<input id="recipientEmployerInfo" type="text" readonly tabindex="-1"></label>';
@@ -177,15 +200,24 @@
   }
   function showRecipientInfo(person){
     window.SKPlaza?.recipientDestinationChanged?.();
-    const info=ensureRecipientInfo();if(!info)return;
+    showPersonInfo('recipient',person);
+  }
+  function showIncomeInfo(person){
+    showPersonInfo('incomeCollaborator',person);
+  }
+  function showPersonInfo(prefix,person){
+    const supplier=person===incomeSupplier;
+    const info=ensurePersonInfo(prefix,supplier);if(!info)return;
     const number=person?.documento||person?.document||'',company=person?.empresa||person?.EMPRESA||'';
     if(info.tagName==='BUTTON'){
       const name=person?personName(person):'',role=person?.cargo||person?.CARGO||'';
       info.querySelector('[data-recipient-name]').textContent=name||'—';
-      info.querySelector('[data-recipient-document]').textContent=number||'—';
-      info.querySelector('[data-recipient-role]').textContent=role||'—';
-      info.querySelector('[data-recipient-company]').textContent=company||'—';
-      info.setAttribute('aria-label',`Cambiar receptor. ${name}. Documento ${number}. Cargo ${role}. Empresa del funcionario ${company}.`);
+      if(!supplier){
+        info.querySelector('[data-recipient-document]').textContent=number||'—';
+        info.querySelector('[data-recipient-role]').textContent=role||'—';
+        info.querySelector('[data-recipient-company]').textContent=company||'—';
+      }
+      info.setAttribute('aria-label',info.title+'. '+name+(supplier?'':`. Documento ${number}. Cargo ${role}. Empresa del funcionario ${company}.`));
     }else{
       $('#recipientDocument').value=number;
       $('#recipientEmployerInfo').value=company;
@@ -195,64 +227,27 @@
   function ensureRecipientNoMatch(){if($('#recipientNoMatch'))return $('#recipientNoMatch');const search=$('#recipientSearch'),labelEl=search?.closest('label');if(!labelEl)return null;const box=document.createElement('div');box.id='recipientNoMatch';box.className='recipientNoMatch';box.hidden=true;box.innerHTML='<span>SIN COINCIDENCIAS</span>';labelEl.after(box);box.append($('#newRecipientBtn'));return box}
   function updateDeliveryRegisterButton(){const search=$('#recipientSearch'),button=$('#newRecipientBtn'),box=ensureRecipientNoMatch(),query=norm(search?.value);if(!button||!box)return;const show=Boolean(query&&matchingPeople(search).length===0);box.hidden=!show;button.hidden=!show;button.textContent='REGISTRAR COLABORADOR'}
   function updateDeliveryEditButton(){const button=$('#editRecipientBtn');if(!button)return;button.hidden=true;button.disabled=true;button.onclick=null;button.textContent='EDITAR COLABORADOR'}
-  const incomeSupplier=window.SKPlaza.incomeSupplier;
-  const matchesSupplier=search=>norm(incomeSupplier.nombre).includes(norm(search?.value));
-  const resolveIncome=search=>norm(search.value)===norm(incomeSupplier.nombre)?incomeSupplier:resolve(search);
-  function ensureIncomeResults(){
-    if($('#incomeCollaboratorResults'))return $('#incomeCollaboratorResults');
-    const search=$('#incomeCollaboratorSearch'),field=search?.closest('label');
-    if(!field)return null;
-    const box=document.createElement('div');
-    box.id='incomeCollaboratorResults';box.className='recipientResults';box.hidden=true;field.append(box);
-    box.addEventListener('mousedown',event=>event.preventDefault());
-    box.addEventListener('click',event=>{
-      const button=event.target.closest('[data-income-collaborator-id]');
-      if(!button)return;
-      const id=button.dataset.incomeCollaboratorId;
-      const source=id===incomeSupplier.id?incomeSupplier:activePeople().find(person=>personKey(person)===id);
-      if(!source)return;
-      search.value=personName(source);incomeCollaboratorId.value=id;box.hidden=true;
-      showIncomeInfo(source);updateIncomeRegisterButton();updateIncomeEditButton();
-      window.SKPlaza.validateIncomeCollaborator(id,{announce:false});
-    });
-    return box;
-  }
-  function renderIncomeResults(){
-    const search=$('#incomeCollaboratorSearch'),box=ensureIncomeResults();
-    if(!search||!box)return;
-    const rows=matchingPeople(search).slice(0,60);
-    const supplier=matchesSupplier(search)?`<button type="button" class="incomeSupplierOption" data-income-collaborator-id="${esc(incomeSupplier.id)}"><b>${esc(incomeSupplier.nombre)}</b></button>`:'';
-    box.innerHTML=supplier+rows.map(person=>`<button type="button" data-income-collaborator-id="${esc(personKey(person))}"><b>${esc(personName(person))}</b><span>${esc(person.documento||person.document||'')}</span></button>`).join('');
-    box.hidden=!box.firstElementChild;
-  }
-  function ensureIncomeInfo(){if($('#incomeCollaboratorInfo'))return $('#incomeCollaboratorInfo');const search=$('#incomeCollaboratorSearch'),labelEl=search?.closest('label');if(!labelEl)return null;const info=document.createElement('div');info.id='incomeCollaboratorInfo';info.className='recipientInfo';info.hidden=true;info.innerHTML='<label>DOCUMENTO<input id="incomeCollaboratorDocument" type="text" readonly tabindex="-1"></label><label>EMPRESA<input id="incomeCollaboratorCompany" type="text" readonly tabindex="-1"></label>';labelEl.after(info);return info}
-  function showIncomeInfo(person){const supplier=person===incomeSupplier;$('#incomeCollaboratorSearch').classList.toggle('incomeSupplierSelected',supplier);const info=ensureIncomeInfo();if(!info)return;if(!person||supplier){info.hidden=true;$('#incomeCollaboratorDocument').value='';$('#incomeCollaboratorCompany').value='';return}$('#incomeCollaboratorDocument').value=person.documento||person.document||'';$('#incomeCollaboratorCompany').value=person.empresa||'';info.hidden=false}
   function ensureIncomeNoMatch(){if($('#incomeCollaboratorNoMatch'))return $('#incomeCollaboratorNoMatch');const search=$('#incomeCollaboratorSearch'),labelEl=search?.closest('label');if(!labelEl)return null;const box=document.createElement('div');box.id='incomeCollaboratorNoMatch';box.className='recipientNoMatch';box.hidden=true;box.innerHTML='<span>SIN COINCIDENCIAS</span>';labelEl.after(box);box.append($('#newIncomeCollaborator'));return box}
   function updateIncomeRegisterButton(){const search=$('#incomeCollaboratorSearch'),button=$('#newIncomeCollaborator'),box=ensureIncomeNoMatch(),query=norm(search?.value);if(!button||!box)return;const show=Boolean(query&&!matchesSupplier(search)&&matchingPeople(search).length===0);box.hidden=!show;button.hidden=!show;button.textContent='REGISTRAR COLABORADOR'}
   function updateIncomeEditButton(){const button=$('#editIncomeCollaborator');if(!button)return;button.hidden=true;button.disabled=true;button.onclick=null;button.textContent='EDITAR COLABORADOR'}
   function renderContacts(){const query=$('#plazaContactSearch')?.value.trim().toLowerCase()||'',rows=activePeople().filter(person=>!query||[person.nombre,person.documento,person.empresa,person.area,person.cargo,person.telefono].join(' ').toLowerCase().includes(query)).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es'));$('#plazaContactCount').textContent=`${rows.length} colaborador${rows.length===1?'':'es'}`;$('#plazaContactList').innerHTML=rows.map(person=>`<article><b>${esc(person.nombre||'')}</b><button type="button" data-person-history="${esc(person.id)}">CONSULTAR ENTREGAS Y ASIGNACIONES</button><span>Documento: ${esc(person.documento||'')}</span><span>${esc(person.empresa||'')} · ${esc(person.area||'')}</span><span>${esc(person.cargo||'No informado')}</span><span>Teléfono: ${esc(person.telefono||'No informado')}</span></article>`).join('')||'<p>No hay colaboradores que coincidan.</p>'}
   function ensurePersonalView(){if($('#personal'))return;const section=document.createElement('section');section.id='personal';section.className='view';section.innerHTML='<div class="personalHead"><div><h2>PERSONAL</h2><p>Registro de colaboradores.</p></div><button type="button" id="newPersonalCollaborator">+ Registrar colaborador</button></div><input id="personalSearch" type="search" placeholder="Buscar por nombre, documento, empresa, área o cargo…" autocomplete="off"><p id="personalCount" class="permission"></p><div id="personalList" class="personalList"></div>';$('#contacts').before(section);$('#newPersonalCollaborator').addEventListener('click',()=>open());$('#personalSearch').addEventListener('input',renderPersonal);$('#personalList').addEventListener('click',event=>{const button=event.target.closest('[data-person-edit]'),person=button&&activePeople().find(row=>row.id===button.dataset.personEdit);if(person)open(person)})}
   function renderPersonal(){ensurePersonalView();const query=$('#personalSearch')?.value.trim().toLowerCase()||'',rows=activePeople().filter(person=>!query||[person.nombre,person.documento,person.empresa,person.area,person.cargo,person.telefono].join(' ').toLowerCase().includes(query)).sort((a,b)=>(a.nombre||'').localeCompare(b.nombre||'','es'));$('#personalCount').textContent=`${rows.length} colaborador${rows.length===1?'':'es'}`;$('#personalList').innerHTML=rows.map(person=>{const missing=missingFields(person);return `<article class="${missing.length?'incompletePerson':''}"><div><b>${esc(person.nombre||'Nombre incompleto')}</b><span>Documento: ${esc(person.documento||'Falta documento')}</span><span>${esc(person.empresa||'Falta empresa')} · ${esc(person.area||'Falta área')}</span><span>${esc(person.cargo&&person.cargo!=='No informado'?person.cargo:'Falta cargo')}</span>${missing.length?`<small>Información pendiente: ${esc(missing.join(', '))}</small>`:''}${person.syncError?`<small>${esc(person.syncError)}</small>`:''}</div>${canEditPerson(person)?`<button type="button" data-person-edit="${esc(person.id)}">Editar</button>`:''}</article>`}).join('')||'<p>No hay colaboradores que coincidan.</p>'}
-  function renderRecipients(){const rows=activePeople();const selected=rows.find(person=>personKey(person)===recipientId.value);if(selected){$('#recipientSearch').value=personName(selected);showRecipientInfo(selected)}else showRecipientInfo(null);const incomeSelected=incomeCollaboratorId?.value===incomeSupplier.id?incomeSupplier:rows.find(person=>personKey(person)===incomeCollaboratorId?.value);if(incomeSelected){$('#incomeCollaboratorSearch').value=personName(incomeSelected);showIncomeInfo(incomeSelected)}else showIncomeInfo(null);closeRecipientResults();const incomeResults=$('#incomeCollaboratorResults');if(incomeResults)incomeResults.hidden=true;updateDeliveryRegisterButton();updateDeliveryEditButton();updateIncomeRegisterButton();updateIncomeEditButton();renderContacts();renderPersonal()}
+  function renderRecipients(){const rows=activePeople();const selected=rows.find(person=>personKey(person)===recipientId.value);if(selected){$('#recipientSearch').value=personName(selected);showRecipientInfo(selected)}else showRecipientInfo(null);const incomeSelected=incomeCollaboratorId?.value===incomeSupplier.id?incomeSupplier:rows.find(person=>personKey(person)===incomeCollaboratorId?.value);if(incomeSelected){$('#incomeCollaboratorSearch').value=personName(incomeSelected);showIncomeInfo(incomeSelected)}else showIncomeInfo(null);recipientPicker.close();incomePicker.close();updateDeliveryRegisterButton();updateDeliveryEditButton();updateIncomeRegisterButton();updateIncomeEditButton();renderContacts();renderPersonal()}
   function close(){dialog.hidden=true;form.reset();form.elements.id.value='';$('#collaboratorDialogTitle').textContent='REGISTRAR COLABORADOR'}
   function ensureFormActions(){if($('#cancelCollaboratorBtn'))return;const save=form.querySelector('button[type="submit"],button:not([type])');if(!save)return;save.type='submit';const actions=document.createElement('div');actions.className='collaboratorFormActions';save.before(actions);actions.append(save);actions.insertAdjacentHTML('beforeend','<button type="button" id="cancelCollaboratorBtn">CANCELAR</button>')}
   function open(person,typed='',source='personal'){if(person&&!canEditPerson(person))return alert('La edición de colaboradores requiere un auxiliar o administrador.');form.reset();form.elements.id.value='';dialog.dataset.source=source;if(person){const values=splitName(person);for(const name of ['id','documento','primerNombre','segundoNombre','primerApellido','segundoApellido','empresa','cargo','telefono'])if(form.elements[name])form.elements[name].value=values[name]==='No informado'?'':values[name]||'';form.elements.empresa?.dispatchEvent(new Event('change',{bubbles:true}));if(!window.SKFormOptions||window.SKFormOptions.validPersonalArea(values.empresa,values.area))form.elements.area.value=values.area||'';$('#collaboratorDialogTitle').textContent='EDITAR COLABORADOR'}else{if(/^\d+$/.test(typed))form.elements.documento.value=typed;$('#collaboratorDialogTitle').textContent='REGISTRAR COLABORADOR'}dialog.hidden=false;window.SKCargoSearch?.refresh();form.elements.documento.focus()}
-  function bindManager(newSelector,editSelector,searchSelector){const search=$(searchSelector),newButton=$(newSelector),editButton=$(editSelector),source=searchSelector==='#recipientSearch'?'delivery':searchSelector==='#incomeCollaboratorSearch'?'income':'personal';newButton?.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();open(null,search?.value.trim()||'',source)});editButton?.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const person=search?resolve(search):null;if(!person)return alert('Busca y selecciona primero un colaborador.');open(person,'',source)})}
-  const closeRecipientResults=bindRecipientSearch();
-  $('#incomeCollaboratorSearch')?.addEventListener('focus',renderIncomeResults);
-  document.addEventListener('pointerdown',event=>{const search=$('#incomeCollaboratorSearch'),box=$('#incomeCollaboratorResults');if(!search||!box||box.hidden)return;const label=search.closest('label');if(label?.contains(event.target))return;box.hidden=true});
-  $('#incomeCollaboratorSearch')?.addEventListener('input',event=>{
-    const source=resolveIncome(event.currentTarget);
-    incomeCollaboratorId.value=personKey(source);showIncomeInfo(source);
-    renderIncomeResults();updateIncomeRegisterButton();updateIncomeEditButton();
-  });
-  $('#incomeCollaboratorSearch')?.addEventListener('change',event=>{
-    const source=resolveIncome(event.currentTarget);
-    incomeCollaboratorId.value=personKey(source);showIncomeInfo(source);
-    updateIncomeRegisterButton();updateIncomeEditButton();
-    if(source)window.SKPlaza.validateIncomeCollaborator(personKey(source),{announce:false});
-  });
-  bindManager('#newIncomeCollaborator','#editIncomeCollaborator','#incomeCollaboratorSearch');bindManager('#newRecipientBtn','#editRecipientBtn','#recipientSearch');
+  // La corrección se vincula por ID en showRecipientEdit y showIncomeCollaboratorEdit.
+  function bindRegistration(button,search,source){
+    $(button)?.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      open(null,$(search).value.trim(),source);
+    });
+  }
+  const recipientPicker=bindPersonSearch('recipient');
+  const incomePicker=bindPersonSearch('incomeCollaborator');
+  bindRegistration('#newIncomeCollaborator','#incomeCollaboratorSearch','income');
+  bindRegistration('#newRecipientBtn','#recipientSearch','delivery');
   $('#plazaContactList').addEventListener('click',event=>{const button=event.target.closest('[data-person-history]');if(button)window.SKPlaza?.openPersonHistory(button.dataset.personHistory)});
   ensureFormActions();$('#plazaContactSearch')?.addEventListener('input',renderContacts);$('#closeCollaboratorBtn').addEventListener('click',close);$('#cancelCollaboratorBtn').addEventListener('click',close);dialog.addEventListener('click',event=>{if(event.target===dialog)close()});
   form.addEventListener('submit',async event=>{event.preventDefault();event.stopPropagation();if(dialog.hidden||form.dataset.saving==='1'||!form.reportValidity())return;const collaborator=Object.fromEntries(new FormData(form)),button=form.querySelector('button[type="submit"]');if(collaborator.id&&!canEditPerson(people().find(person=>person.id===collaborator.id)))return alert('La edición de colaboradores requiere un auxiliar o administrador.');if(window.SKFormOptions&&!window.SKFormOptions.validPersonalArea(collaborator.empresa,collaborator.area)){alert(collaborator.empresa==='DESMIN'?'Producción - Selectivo (Corteros) no está disponible para DESMIN. Selecciona otra área.':'Selecciona un área válida.');return}form.dataset.saving='1';let updated=Boolean(collaborator.id);try{button.disabled=true;button.textContent='GUARDANDO…';const local=JSON.parse(JSON.stringify(window.SKPlaza.getData())),rows=local.personal||(local.personal=[]),documento=String(collaborator.documento||'').trim(),duplicate=rows.find(person=>!person.deleted&&documentKey(person.documento||person.document)===documentKey(documento)&&person.id!==collaborator.id);
@@ -262,6 +257,7 @@
       return alert('Este funcionario ya se encuentra registrado. Vuelve a buscarlo usando el número de documento.\n\n'+(duplicate.documento||duplicate.document)+' · '+name);
     }
     const index=rows.findIndex(person=>person.id===collaborator.id),previous=index>=0?rows[index]:{},localId=collaborator.id||`local-person-${Date.now()}-${Math.random().toString(16).slice(2)}`,nombre=[collaborator.primerNombre,collaborator.segundoNombre,collaborator.primerApellido,collaborator.segundoApellido].filter(Boolean).join(' ').replace(/\s+/g,' ').trim(),saved={...previous,...collaborator,id:localId,documento,nombre,updatedAt:new Date().toISOString(),syncState:'pending',pendingOperation:previous.pendingOperation==='create'?'create':updated?'update':'create'};delete saved.pendingConflict;delete saved.syncError;if(index>=0)rows[index]=saved;else rows.push(saved);dialog.inert=true;await window.SKPlaza.saveData(local);close();window.SKPlaza.updatePendingBadge();setTimeout(()=>window.SKPlaza.sync(true),0);renderRecipients();if(dialog.dataset.source==='delivery'){const search=$('#recipientSearch');if(search&&recipientId){search.value=personName(saved);recipientId.value=saved.id;showRecipientInfo(saved);updateDeliveryRegisterButton();updateDeliveryEditButton()}}else if(dialog.dataset.source==='income'){const search=$('#incomeCollaboratorSearch');if(search&&incomeCollaboratorId){search.value=personName(saved);incomeCollaboratorId.value=saved.id;showIncomeInfo(saved);updateIncomeRegisterButton();updateIncomeEditButton()}}const deliveryRegistered=dialog.dataset.source==='delivery'&&await window.SKPlaza.resumeDeliveryAfterCollaborator?.();if(!deliveryRegistered)alert(updated?'Cambios guardados. Se enviarán automáticamente al tener conexión.':'Colaborador guardado. Se enviará automáticamente al tener conexión.');else alert('Entrega registrada en este dispositivo. La sincronización se realizará respetando el orden: colaborador y luego entrega.')}catch(error){alert(error.message)}finally{dialog.inert=false;delete form.dataset.saving;button.disabled=false;button.textContent='GUARDAR COLABORADOR'}});
-  window.SKPlaza.canEditPerson=canEditPerson;window.SKPlaza.renderRecipients=renderRecipients;window.SKPlaza.showRecipientEdit=(personId,fields=[])=>{const button=$('#editRecipientBtn'),person=activePeople().find(row=>row.id===personId);if(!button||!person||!canEditPerson(person))return;button.hidden=false;button.disabled=false;button.textContent=fields.length?`EDITAR COLABORADOR · CORREGIR ${fields.join(', ').toUpperCase()}`:'EDITAR COLABORADOR';button.onclick=event=>{event.preventDefault();event.stopPropagation();open(person,'','delivery')}};window.SKPlaza.showIncomeCollaboratorEdit=(personId,fields=[])=>{const button=$('#editIncomeCollaborator'),person=activePeople().find(row=>row.id===personId);if(!button||!person||!canEditPerson(person))return;button.hidden=false;button.disabled=false;button.textContent=fields.length?`EDITAR COLABORADOR · CORREGIR ${fields.join(', ').toUpperCase()}`:'EDITAR COLABORADOR';button.onclick=event=>{event.preventDefault();event.stopPropagation();open(person,'','income')}};window.SKPlaza.clearIncomeCollaborator=()=>{if($('#incomeCollaboratorSearch'))$('#incomeCollaboratorSearch').value='';if(incomeCollaboratorId)incomeCollaboratorId.value='';showIncomeInfo(null);const results=$('#incomeCollaboratorResults');if(results)results.hidden=true;const noMatch=$('#incomeCollaboratorNoMatch');if(noMatch)noMatch.hidden=true;updateIncomeRegisterButton();updateIncomeEditButton()};ensureRecipientInfo();ensureRecipientNoMatch();ensureIncomeInfo();ensureIncomeNoMatch();$('#newRecipientBtn').hidden=true;$('#editRecipientBtn').hidden=true;$('#newIncomeCollaborator').hidden=true;$('#editIncomeCollaborator').hidden=true;ensurePersonalStyles();ensurePersonalView();renderRecipients();
+  window.SKPlaza.canEditPerson=canEditPerson;window.SKPlaza.renderRecipients=renderRecipients;window.SKPlaza.showRecipientEdit=(personId,fields=[])=>{const button=$('#editRecipientBtn'),person=activePeople().find(row=>row.id===personId);if(!button||!person||!canEditPerson(person))return;button.hidden=false;button.disabled=false;button.textContent=fields.length?`EDITAR COLABORADOR · CORREGIR ${fields.join(', ').toUpperCase()}`:'EDITAR COLABORADOR';button.onclick=event=>{event.preventDefault();event.stopPropagation();open(person,'','delivery')}};window.SKPlaza.showIncomeCollaboratorEdit=(personId,fields=[])=>{const button=$('#editIncomeCollaborator'),person=activePeople().find(row=>row.id===personId);if(!button||!person||!canEditPerson(person))return;button.hidden=false;button.disabled=false;button.textContent=fields.length?`EDITAR COLABORADOR · CORREGIR ${fields.join(', ').toUpperCase()}`:'EDITAR COLABORADOR';button.onclick=event=>{event.preventDefault();event.stopPropagation();open(person,'','income')}};window.SKPlaza.clearIncomeCollaborator=incomePicker.clear;
+  ensurePersonInfo('recipient');ensureRecipientNoMatch();ensurePersonInfo('incomeCollaborator');ensureIncomeNoMatch();$('#newRecipientBtn').hidden=true;$('#editRecipientBtn').hidden=true;$('#newIncomeCollaborator').hidden=true;$('#editIncomeCollaborator').hidden=true;ensurePersonalStyles();ensurePersonalView();renderRecipients();
 })();
 
