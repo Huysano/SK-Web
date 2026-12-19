@@ -9,7 +9,7 @@
     label.classList.add('itemSearchField');select.hidden=true;select.required=false;
     let selectedGroup='',changing=false;
     const available=()=>api.items();
-    const selectedItem=()=>available().find(item=>item.id===select.value);
+    const selectedItem=()=>available().find(item=>item.id===select.value&&!api.itemInfo?.(item));
     const disabled=item=>api.isDelivery&&!api.fixed(item)&&api.availability(item)<=0;
     function picker(host,suffix,placeholder,draw,choose){
       const input=document.createElement('input'),menu=document.createElement('div');
@@ -20,10 +20,19 @@
       let active=-1;
       const close=()=>{menu.hidden=true;host.classList.remove('isOpen');input.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');active=-1};
       const open=()=>{if(input.disabled)return;draw(menu,input);active=-1;input.removeAttribute('aria-activedescendant');menu.hidden=false;host.classList.add('isOpen');input.setAttribute('aria-expanded','true')};
+      function activate(button){
+        if(!button||button.disabled)return;
+        if(!button.dataset.itemInfo){choose(button);return}
+        const message=button.querySelector('.itemInfoMessage');
+        message.hidden=!message.hidden;
+        button.setAttribute('aria-expanded',String(!message.hidden));
+        if(message.hidden)button.removeAttribute('aria-describedby');
+        else button.setAttribute('aria-describedby',message.id);
+      }
       input.addEventListener('focus',open);input.addEventListener('click',open);
       input.addEventListener('keydown',event=>{
-        if(event.key==='Escape'||(event.key==='Tab'&&(event.shiftKey||!menu.querySelector('a')))){close();return}
-        if(event.key==='Enter'&&!menu.hidden){event.preventDefault();const options=[...menu.querySelectorAll('button:not(:disabled)')];if(active>=0)choose(options[active]);else if(options.length===1)choose(options[0]);return}
+        if(event.key==='Escape'||(event.key==='Tab'&&(event.shiftKey||!menu.querySelector('a,button[data-item-info]')))){close();return}
+        if(event.key==='Enter'&&!menu.hidden){event.preventDefault();const options=[...menu.querySelectorAll('button:not(:disabled)')];if(active>=0)activate(options[active]);else if(options.length===1)activate(options[0]);return}
         if(!['ArrowDown','ArrowUp'].includes(event.key))return;
         event.preventDefault();const opening=menu.hidden;if(opening)open();const options=[...menu.querySelectorAll('button:not(:disabled)')];if(!options.length)return;
         active=active<0?(event.key==='ArrowDown'?0:options.length-1):(active+(event.key==='ArrowDown'?1:-1)+options.length)%options.length;
@@ -33,15 +42,15 @@
       menu.addEventListener('keydown',event=>{
         if(event.key==='Escape'){event.preventDefault();input.focus();close()}
       });
-      menu.addEventListener('click',event=>{const button=event.target.closest('button');if(button&&!button.disabled){event.stopPropagation();choose(button)}});
+      menu.addEventListener('click',event=>{const button=event.target.closest('button');if(button&&!button.disabled){event.stopPropagation();activate(button)}});
       host.addEventListener('focusout',event=>{if(event.relatedTarget&&!host.contains(event.relatedTarget))close()});
       // Al enfocar en móvil, la pantalla puede desplazarse antes de soltar el dedo.
       document.addEventListener(form.id==='deliveryForm'?'pointerdown':'click',event=>{if(!host.contains(event.target))close()});
       return {input,menu,open,close};
     }
     function itemButton(item,index,prefix,query,short=false){
-      const button=document.createElement('button'),names=document.createElement('span'),strong=document.createElement('strong'),stock=document.createElement('span');
-      button.type='button';button.tabIndex=-1;button.id=form.id+prefix+index;button.dataset.itemId=item.id;button.setAttribute('role','option');button.setAttribute('aria-selected',String(select.value===item.id));button.disabled=disabled(item);
+      const button=document.createElement('button'),names=document.createElement('span'),strong=document.createElement('strong');
+      button.type='button';button.id=form.id+prefix+index;button.setAttribute('role','option');button.setAttribute('aria-selected',String(select.value===item.id));
       const name=short?groups.partName(item):groups.recordName(item);
       names.className='itemSearchNames';strong.textContent=name;
       const badges=groups.itemBadges(item);
@@ -57,15 +66,29 @@
         if(query&&aliases.includes(detail))continue;
         const span=document.createElement('span');span.textContent=detail;names.append(span);
       }
-      const quantity=api.availability(item),badge=api.fixed(item)&&quantity<=0?{className:'empty',text:'SIN ACTIVOS DISPONIBLES'}:api.badge(quantity);
-      stock.className='itemStock '+badge.className;stock.textContent=badge.text;button.append(names,stock);
+      const info=api.itemInfo?.(item);
+      if(info){
+        const icon=document.createElement('span'),message=document.createElement('span');
+        icon.className='itemInfoIcon';icon.setAttribute('aria-hidden','true');
+        message.className='itemInfoMessage';message.id=button.id+'Info';message.textContent=info;message.hidden=true;
+        button.className='itemInfoToggle';button.dataset.itemInfo=item.id;
+        button.setAttribute('aria-label',name+' · Información sobre las salidas de este activo fijo');
+        button.setAttribute('aria-controls',message.id);button.setAttribute('aria-expanded','false');
+        button.append(names,icon,message);
+      }else{
+        const stock=document.createElement('span'),quantity=api.availability(item);
+        const badge=api.fixed(item)&&quantity<=0?{className:'empty',text:'SIN ACTIVOS DISPONIBLES'}:api.badge(quantity);
+        button.dataset.itemId=item.id;button.tabIndex=-1;button.disabled=disabled(item);
+        stock.className='itemStock '+badge.className;stock.textContent=badge.text;button.append(names,stock);
+      }
       return window.SKInventoryReference.searchResult(button,item.referenceUrl,name);
     }
     function empty(menu){if(!menu.children.length){const message=document.createElement('p');message.textContent='No hay elementos que coincidan.';menu.append(message)}}
     const main=picker(label,'ItemSearch','Ej.: Repuestos de YT29, guantes…',(menu,input)=>{
       const query=selectedGroup||select.value?'':input.value;
       const matches=groups.entries(available(),query);
-      const entries=api.showAllItems?matches:matches.slice(0,80);
+      const all=typeof api.showAllItems==='function'?api.showAllItems():api.showAllItems;
+      const entries=all?matches:matches.slice(0,80);
       menu.replaceChildren(...entries.map((entry,index)=>{
         if(entry.item)return itemButton(entry.item,index,'ItemOption',query);
         const button=document.createElement('button'),names=document.createElement('span'),strong=document.createElement('strong'),detail=document.createElement('span');
@@ -97,7 +120,7 @@
     function notify(){changing=true;try{select.dispatchEvent(new Event('change',{bubbles:true}))}finally{changing=false}}
     function chooseItem(id){
       const item=available().find(row=>row.id===id);
-      if(!item||disabled(item)||groups.key(item)&&groups.key(item)!==selectedGroup){refresh();return}
+      if(!item||api.itemInfo?.(item)||disabled(item)||groups.key(item)&&groups.key(item)!==selectedGroup){refresh();return}
       // Un refresco del catálogo puede haber reemplazado las opciones del select.
       if(![...select.options].some(option=>option.value===id))select.add(new Option(groups.recordName(item),id));
       select.value=id;selectedGroup=groups.key(item);main.close();detail.close();notify();refresh();

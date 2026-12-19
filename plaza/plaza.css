@@ -279,7 +279,7 @@
 .exitWithInfo{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:.6rem}
 .exitChoices button:disabled{opacity:.47;cursor:not-allowed}
 .exitInfo{display:grid;place-items:center;width:2.75rem;height:2.75rem;padding:0;border:0;border-radius:50%;background:transparent;cursor:pointer}
-.exitInfo::before{
+:is(.exitInfo,.itemInfoIcon)::before{
   content:"";width:1.7rem;height:1.7rem;
   background:linear-gradient(145deg,#657078,#a3acb3 38%,#707a82 68%,#56616b);
   -webkit-mask:url("./icono-informacion.png") center/contain no-repeat;
@@ -287,7 +287,19 @@
 }
 .exitInfo:hover,.exitInfo[aria-expanded="true"]{background:#edf0f2}
 .exitInfo:focus-visible{outline:2px solid #687681;outline-offset:2px}
-@media(forced-colors:active){.exitInfo::before{forced-color-adjust:none;background:ButtonText}}
+@media(forced-colors:active){:is(.exitInfo,.itemInfoIcon)::before{forced-color-adjust:none;background:ButtonText}}
+.itemSearchMenu .itemInfoToggle{cursor:pointer}
+.itemSearchMenu .itemInfoIcon{display:grid;place-items:center;align-self:start}
+.itemSearchMenu .itemInfoIcon::before{width:1.1rem;height:1.1rem}
+.itemSearchMenu .itemInfoMessage{grid-column:1/-1;color:#425969;font-size:.86rem;font-weight:500;line-height:1.4;white-space:normal}
+.itemSearchMenu .itemInfoMessage[hidden]{display:none}
+#deliveryForm .itemSearchMenu>.itemInfoToggle{
+ position:relative;padding-inline-start:calc(var(--reference-gutter) + 12px);
+}
+#deliveryForm .itemSearchMenu>.itemInfoToggle .inventoryItemBadges{
+ position:absolute;inset-inline-start:0;inset-block-start:.85rem;
+ justify-content:center;width:var(--reference-width);margin:0;
+}
 #mineExit [hidden],.exitChoices [hidden]{display:none}
 #mineExit h2{margin:0 0 1rem}
 .mineDestinations,.exitOperations{min-width:0;margin:0;padding:0;border:0}

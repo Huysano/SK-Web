@@ -106,16 +106,35 @@ const deviceAccess=createDeviceAccess('sk-plaza');
   const warehouseDestination=()=>satellites[warehouseId]?.location||'Producción';
   const warehouseLabel=()=>satellites[warehouseId]?.label||'Producción';
   const warehouseForRoute=route=>Object.keys(satellites).find(id=>satellites[id].route===route);
+  function allowsWarehouseItem(item,target){
+    const active=value=>['true','si','1','yes'].includes(norm(value));
+    return item&&!active(item.isEpp)&&(!satellites[target]||!active(item.isYtSpare));
+  }
   function allowsDeliveryItem(item){
     if(deliveryMode!=='warehouse'&&window.SKSpareGroups.isChainsawChain(item))return false;
     if(deliveryMode==='loan')return permitsLoan(item);
-    if(deliveryMode==='warehouse'){
-      const active=value=>['true','si','1','yes'].includes(norm(value));
-      return item&&!active(item.isEpp)&&(!satellites[warehouseId]||!active(item.isYtSpare));
-    }
+    if(deliveryMode==='warehouse')return allowsWarehouseItem(item,warehouseId);
     return item&&!isFixedItem(item);
   }
   function deliveryCatalog(){return deliveryItems().filter(allowsDeliveryItem)}
+  function deliveryPickerItems(){
+    if(deliveryMode!=='assignment')return deliveryCatalog();
+    return deliveryItems().filter(item=>item.id&&item.id!=='SYSTEM-FORM-OPTIONS-V1'&&
+      item.recordType!=='formOptions'&&!window.SKSpareGroups.isChainsawChain(item));
+  }
+  const exitRouteList=new Intl.ListFormat('es',{type:'disjunction'});
+  function deliveryItemInfo(item){
+    if(deliveryMode!=='assignment'||!isFixedItem(item))return '';
+    const routes=[];
+    if(permitsLoan(item))routes.push('«Préstamos → Prestar elementos»');
+    if(allowsWarehouseItem(item,'production')){
+      const route=allowsWarehouseItem(item,'desmin')?'Traslado a bodegas':'Traslado a bodegas → Producción';
+      routes.push('«'+route+'»');
+    }
+    if(!/auto[\s-]*r{1,2}escatador/.test(norm(itemName(item))))routes.push('«Fuera de mina»');
+    const message='Este elemento es un activo fijo.';
+    return routes.length?message+' Para registrar su salida, usa '+exitRouteList.format(routes)+'.':message+' En Entregas solo se puede consultar.';
+  }
   function findItem(id){return(data.inventoryCriteria||[]).find(item=>item.id===id)||deliveryItems().find(item=>item.id===id)}
   function plazaAssetProjection(original,snapshot=data,projection){
     if(!projection){
@@ -293,14 +312,24 @@ function matchesItemSearch(text,number,query){
  return !q||haystack.includes(q);
 }
   function setupItemSearch(form,title){
-    if(['deliveryForm','incomeForm'].includes(form.id)&&window.SKSparePicker&&window.SKSpareGroups)return window.SKSparePicker.mount(form,{title,isDelivery:form.id==='deliveryForm',loan:()=>deliveryMode==='loan',items:()=>form.id==='deliveryForm'?deliveryCatalog():deliveryItems(),fixed:isFixedItem,availability:itemAvailability,aliases:itemAliases,badge:stockBadge});
-    const label=form.elements.itemId.closest('label'),select=form.elements.itemId,input=document.createElement('input'),menu=document.createElement('div'),isDelivery=form.id==='deliveryForm',isMovement=isDelivery||form.id==='incomeForm',balance=isMovement?document.createElement('small'):null,isRecent=/^(delivery|income)HistoryQueryForm$/.test(form.id);label.classList.add('itemSearchField');if(isDelivery)input.id='deliveryFormItemSearch';input.type='search';input.className='itemSearchInput';input.placeholder=isRecent?'Todos los elementos · escribe para buscar…':'Escribe para buscar un elemento…';input.autocomplete='off';input.setAttribute('aria-label',title);menu.className='itemSearchMenu';menu.hidden=true;select.hidden=true;select.required=false;label.insertBefore(input,select);label.append(menu);if(balance){balance.className='itemSearchBalance';balance.setAttribute('aria-live','polite');label.append(balance)}const refreshBalance=()=>{if(!balance)return;const item=findItem(select.value);balance.textContent=item?`Existencia disponible: ${itemAvailability(item)} ${isFixedItem(item)?'activos':item.unit||item.CI_UNIDAD_MEDIDA||'unidades'}`:'';balance.hidden=!item};select.addEventListener('change',refreshBalance);label._refreshItemAvailability=()=>{refreshBalance();if(!menu.hidden)draw()};const close=()=>{menu.hidden=true;label.classList.remove('isOpen')};const draw=()=>{const query=norm(input.value),rows=(isDelivery?deliveryCatalog():deliveryItems()).filter(item=>matchesItemSearch([itemName(item),...itemAliases(item),item.spareItemName,item.spareItemNumber,item.spareEquipment,item.spareItemNumber?'item '+item.spareItemNumber:''].join(' '),item.spareItemNumber,query));
-      const options=rows.slice(0,80).map(item=>{
-        const aliases=itemAliases(item),availability=/QueryForm$/.test(form.id)?queryStock(item):itemAvailability(item),fixed=isFixedItem(item);
+    const delivery=form.id==='deliveryForm';
+    const showAllItems=()=>delivery&&deliveryMode==='assignment';
+    const itemInfo=item=>delivery?deliveryItemInfo(item):'';
+    if((delivery||form.id==='incomeForm')&&window.SKSparePicker&&window.SKSpareGroups){
+      return window.SKSparePicker.mount(form,{
+        title,isDelivery:delivery,loan:()=>deliveryMode==='loan',showAllItems,itemInfo,
+        items:()=>delivery?deliveryPickerItems():deliveryItems(),
+        fixed:isFixedItem,availability:itemAvailability,aliases:itemAliases,badge:stockBadge
+      });
+    }
+    const label=form.elements.itemId.closest('label'),select=form.elements.itemId,input=document.createElement('input'),menu=document.createElement('div'),isDelivery=form.id==='deliveryForm',isMovement=isDelivery||form.id==='incomeForm',balance=isMovement?document.createElement('small'):null,isRecent=/^(delivery|income)HistoryQueryForm$/.test(form.id);label.classList.add('itemSearchField');if(isDelivery)input.id='deliveryFormItemSearch';input.type='search';input.className='itemSearchInput';input.placeholder=isRecent?'Todos los elementos · escribe para buscar…':'Escribe para buscar un elemento…';input.autocomplete='off';input.setAttribute('aria-label',title);menu.className='itemSearchMenu';menu.hidden=true;select.hidden=true;select.required=false;label.insertBefore(input,select);label.append(menu);if(balance){balance.className='itemSearchBalance';balance.setAttribute('aria-live','polite');label.append(balance)}const refreshBalance=()=>{if(!balance)return;const item=findItem(select.value);balance.textContent=item?`Existencia disponible: ${itemAvailability(item)} ${isFixedItem(item)?'activos':item.unit||item.CI_UNIDAD_MEDIDA||'unidades'}`:'';balance.hidden=!item};select.addEventListener('change',refreshBalance);label._refreshItemAvailability=()=>{refreshBalance();if(!menu.hidden)draw()};const close=()=>{menu.hidden=true;label.classList.remove('isOpen')};const draw=()=>{const query=norm(input.value),rows=(isDelivery?deliveryPickerItems():deliveryItems()).filter(item=>matchesItemSearch([itemName(item),...itemAliases(item),item.spareItemName,item.spareItemNumber,item.spareEquipment,item.spareItemNumber?'item '+item.spareItemNumber:''].join(' '),item.spareItemNumber,query));
+      const options=(showAllItems()?rows:rows.slice(0,80)).map(item=>{
+        const info=itemInfo(item);
+        const aliases=itemAliases(item),availability=info?0:/QueryForm$/.test(form.id)?queryStock(item):itemAvailability(item),fixed=isFixedItem(item);
         const status=fixed&&availability<=0?{className:'empty',text:'SIN ACTIVOS DISPONIBLES'}:stockBadge(availability);
         const button=document.createElement('button'),name=itemName(item)||'Elemento';
-        button.type='button';button.dataset.itemId=item.id;button.disabled=isDelivery&&!fixed&&availability<=0;
-        button.innerHTML=`<span class="itemSearchNames"><strong>${window.SKSpareGroups.itemBadges(item)}${highlightMatch(name,query)}</strong>${query?window.SKSpareGroups.aliasLine(item,query):aliases.slice(0,2).map(alias=>`<span>${esc(alias)}</span>`).join('')}</span><span class="itemStock ${status.className}">${status.text}</span>`;
+        button.type='button';button.dataset.itemId=item.id;button.disabled=Boolean(info)||(isDelivery&&!fixed&&availability<=0);
+        button.innerHTML=`<span class="itemSearchNames"><strong>${window.SKSpareGroups.itemBadges(item)}${highlightMatch(name,query)}</strong>${info?`<small>${esc(info)}</small>`:query?window.SKSpareGroups.aliasLine(item,query):aliases.slice(0,2).map(alias=>`<span>${esc(alias)}</span>`).join('')}</span>${info?'':`<span class="itemStock ${status.className}">${status.text}</span>`}`;
         return window.SKInventoryReference.searchResult(button,item.referenceUrl,name);
       });
       if(!options.length){

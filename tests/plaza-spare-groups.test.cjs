@@ -63,15 +63,25 @@ class Node {
  append(...nodes){for(const node of nodes){if(node.parent)node.parent.children=node.parent.children.filter(x=>x!==node);node.parent=this;this.children.push(node)}}
  after(node){this.parent.append(node)}
  replaceChildren(...nodes){this.children=[];this.append(...nodes)}
- insertAdjacentHTML(position,html){assert.equal(position,'beforeend');this.innerHTML=(this.innerHTML||'')+html}
+ insertAdjacentHTML(position,html){assert.ok(['beforeend','afterbegin'].includes(position));this.innerHTML=position==='afterbegin'?html+(this.innerHTML||''):(this.innerHTML||'')+html}
+ getAttribute(k){return this.attributes[k]??null}
  setAttribute(k,v){this.attributes[k]=v}
  removeAttribute(k){delete this.attributes[k]}
  addEventListener(k,fn){(this.events[k]||=[]).push(fn)}
  dispatchEvent(event){event.stopPropagation??=()=>{};event.target??=this;for(const fn of this.events[event.type]||[])fn(event)}
  closest(tag){return this.tag===tag?this:this.parent?.closest(tag)}
  contains(node){return this===node||this.children.some(x=>x.contains(node))}
- querySelectorAll(query){return this.children.flatMap(x=>[...(x.tag==='button'&&(!query.includes(':disabled')||!x.disabled)?[x]:[]),...x.querySelectorAll(query)])}
- focus(){this.dispatchEvent({type:'focus'})}
+ querySelectorAll(query){
+  const matches=node=>query.split(',').some(part=>{
+   if(part.startsWith('.'))return node.className===part.slice(1);
+   if(part==='button:not(:disabled)')return node.tag==='button'&&!node.disabled;
+   if(part==='button[data-item-info]')return node.tag==='button'&&Boolean(node.dataset.itemInfo);
+   return node.tag===part;
+  });
+  return this.children.flatMap(child=>[...(matches(child)?[child]:[]),...child.querySelectorAll(query)]);
+ }
+ querySelector(query){return this.querySelectorAll(query)[0]||null}
+ focus(){this.focused=true;this.dispatchEvent({type:'focus'})}
  scrollIntoView(){}
  setCustomValidity(message){this.validityMessage=message}
  reportValidity(){return !this.validityMessage}
@@ -204,4 +214,34 @@ test('VER remains available for a linked zero-stock item and never selects it',(
  assert.equal(ui.main.menu.children.filter(node=>node.tag==='button').length,2);
  ui.main.menu.dispatchEvent({type:'click',target:link});
  assert.equal(ui.select.value,'');assert.equal(ui.main.menu.hidden,false);assert.equal(ui.changes(),0);
+});
+
+test('las filas informativas permiten consultar la explicación con clic o teclado sin añadir el activo',()=>{
+ const machine={id:'fixed',name:'Zeta Motosierra',isFixedAsset:true},message='Consulta este equipo en Préstamos o Traslados.';
+ let informative=true;
+ const c=picker(true,{showAllItems:()=>informative,itemInfo:row=>informative&&row.isFixedAsset?message:'',
+  fixed:row=>row.isFixedAsset,availability:row=>{assert.ok(!informative||row!==machine,'la fila informativa no consulta existencias');return 1}});
+ const ordinary=Array.from({length:85},(_,i)=>({id:'item-'+i,name:'Insumo '+i}));
+ c.setItems([...ordinary,machine]);c.main.open();
+ assert.equal(c.main.menu.children.length,86);
+ const findInfo=()=>c.main.menu.querySelectorAll('button').find(node=>node.dataset.itemInfo==='fixed');
+ const button=findInfo();
+ assert.ok(button);assert.ok(!button.dataset.itemId);assert.equal(button.getAttribute('aria-expanded'),'false');
+ const key=(control,key)=>control.dispatchEvent({type:'keydown',key,preventDefault(){}});
+ const click=()=>c.main.menu.dispatchEvent({type:'click',target:button.querySelector('.itemInfoIcon'),preventDefault(){}});
+ function checkHelp(open){
+  assert.equal(button.getAttribute('aria-expanded'),String(open));
+  const detail=button.querySelector('.itemInfoMessage');
+  assert.equal(detail.id,button.getAttribute('aria-controls'));assert.equal(detail.textContent,message);assert.equal(detail.hidden,!open);
+  assert.equal(c.select.value,'');assert.equal(c.changes(),0);assert.equal(c.main.menu.hidden,false);
+ }
+ key(c.main.input,'Tab');assert.equal(c.main.menu.hidden,false);
+ click();checkHelp(true);click();checkHelp(false);
+ key(c.main.input,'ArrowUp');assert.equal(c.main.input.getAttribute('aria-activedescendant'),button.id);
+ key(c.main.input,'Enter');checkHelp(true);key(c.main.input,'Enter');checkHelp(false);
+ key(c.main.input,'Escape');assert.equal(c.main.menu.hidden,true);
+ informative=false;c.main.open();
+ assert.equal(c.main.menu.children.length,80);assert.ok(!findInfo());
+ c.type('Zeta',c.main);key(c.main.input,'Enter');
+ assert.equal(c.select.value,'fixed');
 });

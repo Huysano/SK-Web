@@ -27,7 +27,9 @@ function client(wide=false){
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../produccion/history-query.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../asset-history.js'),'utf8'),ctx);
  vm.runInContext(fs.readFileSync(path.join(__dirname,'../asset-record-rules.js'),'utf8'),ctx);
- vm.runInContext(source+`\ndownloadBlob=(blob,name)=>window.capture(blob,name);window.audit={movementTimes,resetMovementTime,setRole:role=>{user={role}},set:value=>{data=value},sort:recentSort,priority:changeRecentPriority,rows:recentQueryRows,render:renderRecentQueries,reset:resetRecentFilters,excel:exportMovementExcel,pdf:exportMovementPdf,connectHistory:request=>{token='plaza-session';post=request},view:value=>{currentView=value},history:query=>plazaHistory().load(query)};})();`,ctx);
+ vm.runInContext(fs.readFileSync(path.join(__dirname,'../spare-groups.js'),'utf8'),ctx);
+ ctx.window.SKSparePicker={mount:(form,options)=>options};
+ vm.runInContext(source+`\ndownloadBlob=(blob,name)=>window.capture(blob,name);window.audit={picker:id=>setupItemSearch({id},'Elemento'),deliveryMode:value=>{deliveryMode=value},movementTimes,resetMovementTime,setRole:role=>{user={role}},set:value=>{data=value},sort:recentSort,priority:changeRecentPriority,rows:recentQueryRows,render:renderRecentQueries,reset:resetRecentFilters,excel:exportMovementExcel,pdf:exportMovementPdf,connectHistory:request=>{token='plaza-session';post=request},view:value=>{currentView=value},history:query=>plazaHistory().load(query)};})();`,ctx);
  ctx.window.capture=(blob,name)=>downloads.push({blob,name});ctx.window.audit.set(data);
  return{api:ctx.window.audit,data,node,alerts,downloads,select(kind,id){node('#'+kind+'HistoryQueryForm').elements.itemId.value=id},category(value,kind='delivery'){radios[kind].forEach(r=>r.checked=r.value===value)}};
 }
@@ -196,5 +198,25 @@ test('consulta y exportación muestran los segundos; solo un identificador compa
   for(const action of ['excel','pdf']){
    c.api[action]('delivery');assert.match(await c.downloads.at(-1).blob.text(),/6:08:42/);
   }
+ }
+});
+
+test('solo Entregas de Plaza presenta los activos fijos como informativos, y conserva el catálogo de cada movimiento',()=>{
+ const {data,api}=client(),asset=data.inventoryCriteria.find(row=>row.id==='asset');
+ asset.allowLoan=true;
+ const chain={id:'cadena',name:'Cadena 3/8 para motosierra'};
+ data.inventoryCriteria.push(chain,{id:'borrado',name:'Pulidora',isFixedAsset:true,deleted:true});
+ const delivery=api.picker('deliveryForm'),income=api.picker('incomeForm');
+ const ids=picker=>Array.from(picker.items(),row=>row.id);
+ assert.ok(ids(delivery).includes(asset.id));
+ assert.ok(!ids(delivery).includes(chain.id)&&!ids(delivery).includes('borrado'));
+ assert.ok(delivery.itemInfo(asset));assert.ok(!delivery.itemInfo(chain));
+ assert.equal(delivery.showAllItems(),true);
+ assert.ok(ids(income).includes(asset.id)&&ids(income).includes(chain.id));
+ assert.ok(!income.itemInfo(asset));
+ for(const mode of ['loan','warehouse']){
+  api.deliveryMode(mode);
+  assert.ok(!delivery.itemInfo(asset));assert.ok(ids(delivery).includes(asset.id));
+  assert.equal(ids(delivery).includes(chain.id),mode==='warehouse');
  }
 });
