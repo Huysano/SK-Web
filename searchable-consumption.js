@@ -27,7 +27,8 @@ function render(input,id,rows,onPick){
   }else{
    const searchText=row.p?[row.label,...window.SKSpareGroups.aliases(row.p)].join(' '):row.label;
    if(!(row.p?matchesItemSearch(searchText,row.p.numero,q):!q||norm(row.label).includes(q)))continue;
-   content=window.SKAssetSearch.escape(row.label)+window.SKSpareGroups.aliasLine(row.p,q);
+   const badges=id==='partLive'?window.SKSpareGroups.itemBadges(row.p):'';
+   content=badges+window.SKAssetSearch.escape(row.label)+window.SKSpareGroups.aliasLine(row.p,q);
   }
   hits.push({row,content});if(hits.length===50)break;
  }

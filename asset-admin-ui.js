@@ -118,7 +118,7 @@ function initClassPicker(){
   for(const item of rows){
    const button=document.createElement('button'),title=document.createElement('strong');
    button.type='button';button.setAttribute('role','option');button.dataset.classValue=item.name;
-   title.innerHTML=query.html(item.name);button.append(title);
+   title.innerHTML=window.SKSpareGroups.itemBadges(item)+query.html(item.name);button.append(title);
    if(input.value.trim()){
     button.insertAdjacentHTML('beforeend',window.SKSpareGroups.aliasLine(item,input.value));
    }else{

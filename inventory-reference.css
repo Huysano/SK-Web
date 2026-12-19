@@ -14,6 +14,10 @@
 @media(forced-colors:active){.inventoryReferenceInfo::before{forced-color-adjust:none;background:ButtonText}}
 .inventoryAliasMatch{display:block;font-weight:400;line-height:1.3;text-align:start;text-transform:none;overflow-wrap:anywhere}
 .inventoryAliasMatch mark{background:#ffe39a;color:#172f40;font-weight:600;border-radius:2px}
+.inventoryItemBadges{display:inline-flex;align-items:baseline;gap:.1em;margin-inline-end:.22em;vertical-align:baseline;line-height:1}
+.inventoryItemBadge::before{content:attr(data-symbol);font:700 .85em/1 system-ui,sans-serif}
+.inventoryItemBadge-fixed::before{color:#536858}
+.inventoryItemBadge-epp::before{color:#99534f}
 a.inventoryReferenceLink{display:inline-block;padding:.25rem .4rem;color:#165775;font-weight:600;text-decoration:underline;text-underline-offset:.16em}
 #inventoryReferenceHelp{box-sizing:border-box;max-width:min(24rem,90vw);padding:1.25rem;border:1px solid #abc1ce;border-radius:12px;color:#182f40;background:#fff}
 #inventoryReferenceHelp::backdrop{background:#102f4580}
@@ -56,6 +60,14 @@ a.inventoryReferenceLink{display:inline-block;padding:.25rem .4rem;color:#165775
 .spareResults>button{
   margin-inline-start:var(--reference-gutter);
   max-inline-size:calc(100% - var(--reference-gutter));
+}
+/* Aprovechar el espacio de la ficha cuando el elemento no tiene enlace. */
+:is(.itemSearchMenu,#warehouseForm .itemSearchMenu)>button[data-item-id]:has(.inventoryItemBadges){
+  position:relative;margin-inline-start:0;max-inline-size:100%;padding-inline-start:calc(var(--reference-gutter) + 12px)
+}
+.itemSearchMenu>button[data-item-id] .inventoryItemBadges{
+  position:absolute;inset-inline-start:0;inset-block-start:.85rem;
+  justify-content:center;width:var(--reference-width);margin:0;pointer-events:none
 }
 :is(.itemSearchMenu,#warehouseForm .itemSearchMenu) button.spareGroupOption{
   grid-template-columns:var(--reference-width) minmax(0,1fr);

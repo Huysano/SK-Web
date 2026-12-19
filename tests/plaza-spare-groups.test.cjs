@@ -3,6 +3,20 @@ const read=path=>fs.readFileSync(path,'utf8');
 const spare=(id,type,number,name='Resorte')=>({id,isYtSpare:true,spareEquipment:type,spareItemNumber:number,spareItemName:name,name:`Repuesto ${type} - Ítem ${number} - ${name}`,unit:'Unidad'});
 const fixtures=()=>[spare('yt1','YT 29','1'),spare('yt12','YT 29','12'),spare('yt2','YT 29','2'),spare('yt28','YT 28','1'),spare('col29','Columna 29','1'),spare('col28','Columna 28','1'),spare('unnumbered','YT 29','','Lubricador'),{id:'common',name:'Guantes'}, {...spare('removed','YT 29','3'),deleted:true}];
 function model(){const window={};vm.runInNewContext(read('spare-groups.js'),{window});return window.SKSpareGroups}
+test('los indicadores reflejan los criterios sin modificar el nombre del elemento',()=>{
+ const {itemBadges,itemBadgeText,recordName}=model();
+ for(const item of [null,{isFixedAsset:false,isEpp:'No'},{isYtSpare:true},{isFixedAsset:false,esActivoFijo:true}]){
+  assert.equal(itemBadges(item),'');
+  assert.equal(itemBadgeText(item),'');
+ }
+ assert.equal(itemBadgeText({CI_ES_A_FIJO:'Sí'}),'$ ');
+ assert.equal(itemBadgeText({isEpp:true}),'+ ');
+ const item={name:'Autorrescatador',isFixedAsset:true,isEpp:true};
+ assert.equal(itemBadgeText(item),'$ + ');
+ assert.match(itemBadges(item),/aria-label="Activo fijo"/);
+ assert.match(itemBadges(item),/aria-label="Elemento de protección personal"/);
+ assert.equal(recordName(item),'Autorrescatador');
+});
 test('identifica la cadena de motosierra 3/8 por el nombre o un alias del catálogo',()=>{
  const {isChainsawChain}=model();
  for(const item of [{name:'Cadena 3/8 para motosierra'},{CI_ELEMENTO:'MOTOSIERRA · CADENA ⅜"'},{nombreSecundario:'Cadena de moto sierra 3 / 8 pulgadas'}])

@@ -36,7 +36,7 @@
         const type=row.reversalOf||norm(row.movementType)==='reversion'?'reversal':norm(row.movementType)==='devolucion'?'returned':source;
         const criterion=criteria.get(row.itemId),item=row.itemName||criterion?.name||criterion?.CI_ELEMENTO||row.itemId||'Elemento';
         const register=registrationTime(row,type);
-        const entry={row,type,source,item,register,applied:timestamp(row.balanceAppliedAt),reversed:!!(row.reversed||row.reversado||row.reversedAt)};
+        const entry={row,type,source,item,criterion,register,applied:timestamp(row.balanceAppliedAt),reversed:!!(row.reversed||row.reversado||row.reversedAt)};
         result.push(entry);
         if(entry.reversed&&type!=='reversal'&&row.reversedAt&&!reversedIds.has(row.id)){
           // Algunas versiones antiguas solo anotaban la reversión en la fila original.
@@ -132,7 +132,7 @@
         const isMovement=['income','delivery','returned'].includes(e.type);
         const recipientRole=e.type==='income'?'Trae':e.type==='returned'?'Devuelve':r.exitKind==='mine'?'Transporta':'Recibe';
         const recipient=r.returnedByName||r.recipientName||r.broughtByName;
-        return '<tr data-type="'+e.type+'">'+cell(columns[0],esc(dateLabel(e.register)))+cell('Movimiento','<b>'+labels[e.type]+'</b>'+small(note))+cell('Elemento','<b>'+esc(e.item)+'</b>'+small(r.assetLabel))+
+        return '<tr data-type="'+e.type+'">'+cell(columns[0],esc(dateLabel(e.register)))+cell('Movimiento','<b>'+labels[e.type]+'</b>'+small(note))+cell('Elemento','<b>'+window.SKSpareGroups.itemBadges(e.criterion)+esc(e.item)+'</b>'+small(r.assetLabel))+
           cell(stockColumn,balances?stockSummary(r,qty):qty)+
           personCell('Persona del movimiento',isMovement&&recipient,recipientRole)+personCell('Bodeguero/a de turno',isMovement&&r.shiftKeeperName)+
           cell('Registró / solicitó',esc(actor(e)))+(canReverse?cell('Acción',!e.reversed&&!r.assetId&&['income','delivery'].includes(e.type)&&norm(r.deliveryType)!=='prestamo'&&r.syncState!=='pending'?'<button type="button" data-reverse-id="'+esc(r.id)+'" data-source="'+e.source+'">Revertir</button>':''):'')+'</tr>';

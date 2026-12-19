@@ -257,10 +257,10 @@ async function render(){
  if(catalogKind==='common')rows.sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'}));
  if(count)count.textContent=(q?`${rows.length} coincidencia${rows.length===1?'':'s'}`:`${rows.length} elementos`)+(classes.size?` · ${classes.size} sin criterio`:'');
  if(list)list.innerHTML=rows.map(({name,item})=>{
-  if(!item)return `<button type="button" class="invItem invMissingCriterion" data-inv-class="${esc(name)}"><span><b>${esc(name)}</b><small>Solo en Activos fijos · Sin criterio de inventario</small></span><span class="invMissingAction">Crear criterio</span></button>`;
+  if(!item)return `<button type="button" class="invItem invMissingCriterion" data-inv-class="${esc(name)}"><span><b>${window.SKSpareGroups.itemBadges({isFixedAsset:true})}${esc(name)}</b><small>Solo en Activos fijos · Sin criterio de inventario</small></span><span class="invMissingAction">Crear criterio</span></button>`;
   const unit=itemUnit(item);
   const application=item.isYtSpare&&spareUse(item);
-  return `<button type="button" class="invItem" data-inv-id="${esc(item.id)}"><span><b>${esc(name||'Sin nombre')}</b>${window.SKSpareGroups.aliasLine(item,q)}${application?` <span class="invPartUse">${esc(application)}</span>`:''}<small>${item.isYtSpare&&item.sparePartCode?esc(item.sparePartCode)+' · ':''}${esc(unit)}</small></span></button>`;
+  return `<button type="button" class="invItem" data-inv-id="${esc(item.id)}"><span><b>${window.SKSpareGroups.itemBadges(item)}${esc(name||'Sin nombre')}</b>${window.SKSpareGroups.aliasLine(item,q)}${application?` <span class="invPartUse">${esc(application)}</span>`:''}<small>${item.isYtSpare&&item.sparePartCode?esc(item.sparePartCode)+' · ':''}${esc(unit)}</small></span></button>`;
  }).join('')||'<p class="hint">No hay elementos que coincidan.</p>';
  syncResultSelection(form);
 }
@@ -890,7 +890,10 @@ async function openQuantities(options={}){
   menu.replaceChildren(...matches.map(row=>{
    const option=document.createElement('button');
    option.type='button';option.dataset.itemId=row.id;
-   const name=document.createElement('span');name.className='quantityName';name.textContent=itemName(row);option.append(name);
+   const name=document.createElement('span');name.className='quantityName';name.textContent=itemName(row);
+   const badges=window.SKSpareGroups.itemBadges(row);
+   if(badges)name.insertAdjacentHTML('afterbegin',badges);
+   option.append(name);
    const match=window.SKSpareGroups.aliasLine(row,query);
    if(match)name.insertAdjacentHTML('beforeend',match);
    const aliases=query?[]:[itemSecondary(row),itemTertiary(row)].filter(Boolean);

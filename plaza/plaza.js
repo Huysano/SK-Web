@@ -300,7 +300,7 @@ function matchesItemSearch(text,number,query){
         const status=fixed&&availability<=0?{className:'empty',text:'SIN ACTIVOS DISPONIBLES'}:stockBadge(availability);
         const button=document.createElement('button'),name=itemName(item)||'Elemento';
         button.type='button';button.dataset.itemId=item.id;button.disabled=isDelivery&&!fixed&&availability<=0;
-        button.innerHTML=`<span class="itemSearchNames"><strong>${highlightMatch(name,query)}</strong>${query?window.SKSpareGroups.aliasLine(item,query):aliases.slice(0,2).map(alias=>`<span>${esc(alias)}</span>`).join('')}</span><span class="itemStock ${status.className}">${status.text}</span>`;
+        button.innerHTML=`<span class="itemSearchNames"><strong>${window.SKSpareGroups.itemBadges(item)}${highlightMatch(name,query)}</strong>${query?window.SKSpareGroups.aliasLine(item,query):aliases.slice(0,2).map(alias=>`<span>${esc(alias)}</span>`).join('')}</span><span class="itemStock ${status.className}">${status.text}</span>`;
         return window.SKInventoryReference.searchResult(button,item.referenceUrl,name);
       });
       if(!options.length){
@@ -562,7 +562,7 @@ function matchesItemSearch(text,number,query){
       ).join('')+'</fieldset>';
     }
     return `<article class="deliverySelectionCard" tabindex="-1" aria-labelledby="deliveryCardTitle-${index}">
-      <div class="deliveryCardHead"><h3 id="deliveryCardTitle-${index}">${esc(row.itemName)}</h3><button type="button" data-remove-delivery="${index}" aria-label="Quitar ${esc(row.itemName)}">Quitar</button></div>
+      <div class="deliveryCardHead"><h3 id="deliveryCardTitle-${index}">${window.SKSpareGroups.itemBadges(item)}${esc(row.itemName)}</h3><button type="button" data-remove-delivery="${index}" aria-label="Quitar ${esc(row.itemName)}">Quitar</button></div>
       <small>Existencia disponible: ${esc(itemAvailability(item))} ${esc(unit)}</small>
       ${deliveryDraftQuantity(row,index)}${replacement}</article>`;
   }
@@ -572,7 +572,7 @@ function matchesItemSearch(text,number,query){
       host.innerHTML=deliveryDraft.map(deliveryCard).join('');
       return;
     }
-    host.hidden=false;host.innerHTML=deliveryDraft.length?`<p><b>${deliveryDraft.length} ${deliveryDraft.length===1?'elemento agregado':'elementos agregados'}</b></p>${deliveryDraft.map((row,index)=>`<article><span><b>${esc(row.itemName)}</b>${deliveryDraftQuantity(row,index)}${row.destination?`<small>Ubicación: ${esc(movementLocation(row))}</small>`:''}${row.deliveryType?`<small>Tipo de entrega: ${esc(row.deliveryType)}</small>`:''}${deliveryReplacementLabel(row)?`<small>Trae reposición: ${esc(deliveryReplacementLabel(row))}</small>`:''}</span><button type="button" data-remove-delivery="${index}">Quitar</button></article>`).join('')}`:`<p class="permission">Aún no has agregado elementos a ${deliveryMode==='loan'?'este préstamo':'esta entrega'}.</p>`}
+    host.hidden=false;host.innerHTML=deliveryDraft.length?`<p><b>${deliveryDraft.length} ${deliveryDraft.length===1?'elemento agregado':'elementos agregados'}</b></p>${deliveryDraft.map((row,index)=>`<article><span><b>${window.SKSpareGroups.itemBadges(findItem(row.itemId))}${esc(row.itemName)}</b>${deliveryDraftQuantity(row,index)}${row.destination?`<small>Ubicación: ${esc(movementLocation(row))}</small>`:''}${row.deliveryType?`<small>Tipo de entrega: ${esc(row.deliveryType)}</small>`:''}${deliveryReplacementLabel(row)?`<small>Trae reposición: ${esc(deliveryReplacementLabel(row))}</small>`:''}</span><button type="button" data-remove-delivery="${index}">Quitar</button></article>`).join('')}`:`<p class="permission">Aún no has agregado elementos a ${deliveryMode==='loan'?'este préstamo':'esta entrega'}.</p>`}
   function currentDeliveryItem(){
     const form=$('#deliveryForm'),item=findItem(form.elements.itemId.value),loan=deliveryMode==='loan';
     if(!item){alert(loan?'Selecciona el elemento a prestar.':'Selecciona el elemento a entregar.');return null}
@@ -694,7 +694,7 @@ function matchesItemSearch(text,number,query){
       'Existencia disponible: '+itemAvailability(item)+' '+(item?.unit||item?.CI_UNIDAD_MEDIDA||'unidades');
     const quantity=fixed?'':draftQuantityControl('income',row,index);
     return `<article class="incomeSelectionCard" tabindex="-1" aria-labelledby="incomeCardTitle-${index}">
-      <div class="incomeCardDetails"><h3 id="incomeCardTitle-${index}">${esc(row.itemName)}</h3><small>${esc(details)}</small></div>
+      <div class="incomeCardDetails"><h3 id="incomeCardTitle-${index}">${window.SKSpareGroups.itemBadges(item)}${esc(row.itemName)}</h3><small>${esc(details)}</small></div>
       ${quantity}<button type="button" data-remove-income="${index}" aria-label="Quitar ${esc(row.itemName)}">Quitar</button></article>`;
   }
   function renderIncomeDraft(){
@@ -1757,6 +1757,8 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     }
     const groups=window.SKSpareGroups,name=stockGroup?groups.partName(item):itemName(item);
     const label=row.insertCell();label.textContent=name;
+    const badges=groups.itemBadges(item);
+    if(badges)label.insertAdjacentHTML('afterbegin',badges);
     label.insertAdjacentHTML('beforeend',groups.aliasLine(item,query));
     if(stockGroup&&item.sparePartCode){
       const code=document.createElement('small');code.textContent='Código: '+item.sparePartCode;label.append(code);

@@ -42,7 +42,11 @@
     function itemButton(item,index,prefix,query,short=false){
       const button=document.createElement('button'),names=document.createElement('span'),strong=document.createElement('strong'),stock=document.createElement('span');
       button.type='button';button.tabIndex=-1;button.id=form.id+prefix+index;button.dataset.itemId=item.id;button.setAttribute('role','option');button.setAttribute('aria-selected',String(select.value===item.id));button.disabled=disabled(item);
-      names.className='itemSearchNames';strong.textContent=short?groups.partName(item):groups.recordName(item);names.append(strong);
+      const name=short?groups.partName(item):groups.recordName(item);
+      names.className='itemSearchNames';strong.textContent=name;
+      const badges=groups.itemBadges(item);
+      if(badges)strong.insertAdjacentHTML('afterbegin',badges);
+      names.append(strong);
       const match=groups.aliasLine(item,query);
       if(match)names.insertAdjacentHTML('beforeend',match);
       if(short&&api.showPartCode!==false&&item.sparePartCode){
@@ -55,7 +59,7 @@
       }
       const quantity=api.availability(item),badge=api.fixed(item)&&quantity<=0?{className:'empty',text:'SIN ACTIVOS DISPONIBLES'}:api.badge(quantity);
       stock.className='itemStock '+badge.className;stock.textContent=badge.text;button.append(names,stock);
-      return window.SKInventoryReference.searchResult(button,item.referenceUrl,strong.textContent);
+      return window.SKInventoryReference.searchResult(button,item.referenceUrl,name);
     }
     function empty(menu){if(!menu.children.length){const message=document.createElement('p');message.textContent='No hay elementos que coincidan.';menu.append(message)}}
     const main=picker(label,'ItemSearch','Ej.: Repuestos de YT29, guantes…',(menu,input)=>{

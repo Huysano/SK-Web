@@ -3,6 +3,22 @@
   const clean=value=>String(value??'').trim();
   const normalize=value=>clean(value).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
   const rawName=item=>clean(item?.name||item?.nombre||item?.element||item?.elemento||item?.CI_ELEMENTO||item?.ciElemento||item?.itemName);
+  const itemCategories=[
+    {symbol:'$',label:'Activo fijo',style:'fixed',value:item=>item.isFixedAsset??item.esActivoFijo??item.fixedAsset??item.CI_ES_A_FIJO},
+    {symbol:'+',label:'Elemento de protección personal',style:'epp',value:item=>item.isEpp??item.esEpp??item.esEPP??item.CI_ES_EPP}
+  ];
+  function categoriesOf(item){
+    return item?itemCategories.filter(category=>['true','si','1','yes'].includes(normalize(category.value(item)))):[];
+  }
+  function itemBadges(item){
+    const icons=categoriesOf(item).map(({label,style,symbol})=>
+      `<span class="inventoryItemBadge inventoryItemBadge-${style}" role="img" aria-label="${label}" title="${label}" data-symbol="${symbol}"></span>`
+    );
+    return icons.length?`<span class="inventoryItemBadges">${icons.join('')}</span>`:'';
+  }
+  function itemBadgeText(item){
+    return categoriesOf(item).map(({symbol})=>symbol+' ').join('');
+  }
   const types=['YT 29','YT 28','Columna 29','Columna 28'];
   function key(item){
     if(item?.isYtSpare!==true)return '';
@@ -67,5 +83,5 @@
     const groups=types.map(type=>({type,label:groupName(type),items:parts(active,type)})).filter(group=>group.items.length&&(!q||normalize(typeLabel(group.type)).includes(q)||group.items.some(item=>matches(item,q))));
     return [...groups,...active.filter(item=>!key(item)&&matches(item,query)).map(item=>({item}))];
   }
-  window.SKSpareGroups={types,key,typeLabel,groupName,partName,recordName,aliases,isChainsawChain,aliasLine,matches,parts,entries};
+  window.SKSpareGroups={types,key,typeLabel,groupName,partName,recordName,aliases,isChainsawChain,itemBadges,itemBadgeText,aliasLine,matches,parts,entries};
 })();

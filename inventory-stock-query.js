@@ -66,11 +66,14 @@
  function itemRow(item,query){
   const row=document.createElement('tr'),cell=row.insertCell(),name=folder?groups.partName(item):item.name;
   const line=document.createElement('div');line.className='stockItemLine';cell.append(line);
-  if(Object.values(item.assetsByWarehouse).some(assets=>assets.length)){
-   const toggle=button(name);
-   toggle.dataset.toggleAssets=item.id;toggle.setAttribute('aria-expanded',String(expandedId===item.id));
-   line.append(toggle);row.dataset.assetGroup=item.id;
-  }else line.textContent=name;
+  const hasAssets=Object.values(item.assetsByWarehouse).some(assets=>assets.length);
+  const label=hasAssets?button(name):document.createElement('span');
+  if(hasAssets){
+   label.dataset.toggleAssets=item.id;label.setAttribute('aria-expanded',String(expandedId===item.id));
+   row.dataset.assetGroup=item.id;
+  }else label.textContent=name;
+  label.insertAdjacentHTML('afterbegin',groups.itemBadges(item));
+  line.append(label);
   if(item.referenceUrl)line.append(reference.link(item.referenceUrl,name));
   cell.insertAdjacentHTML('beforeend',groups.aliasLine(item,query));
   if(folder&&item.sparePartCode){

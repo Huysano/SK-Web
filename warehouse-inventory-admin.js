@@ -273,7 +273,7 @@ function renderRows(){
   const output=value=>value==null?'—':format.format(value);
   const errorId='warehouseInventoryCountError-'+encodeURIComponent(row.itemId);
   const field=`<input type="number" inputmode="${row.integerOnly?'numeric':'decimal'}" step="${row.integerOnly?'1':'any'}" min="0" value="${esc(raw)}" data-count-item="${esc(row.itemId)}" aria-label="Cantidad física de ${esc(row.name)}" aria-describedby="${errorId}" aria-invalid="${Boolean(error)}">`;
-  const name=esc(inside?groups.partName(row):row.name);
+  const name=groups.itemBadges(criteria.get(row.itemId)||row)+esc(inside?groups.partName(row):row.name);
   const title=report||draft?.attempt?name:`<button type="button" data-select-count aria-label="Contar ${esc(row.name)}">${name}</button>`;
   return `<tr data-inventory-item="${esc(row.itemId)}"><th scope="row">${title}${row.unit?`<small>${esc(row.unit)}</small>`:''}<small data-count-error id="${errorId}">${esc(error)}</small></th>
    <td>${output(report?row.expected:row.quantity)}</td><td data-count-physical>${report?output(count?.physical):field}</td>

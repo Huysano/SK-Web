@@ -40,7 +40,7 @@ function resetPart(){q('#incomePartSearch').value='';q('#incomePart').innerHTML=
 function findParts(){
  const origin=q('#incomeInventory').value,type=origin.startsWith('Columna')?'Columna':'YT',term=norm(q('#incomePartSearch').value);
  partHits=parts.filter(p=>((p.isInventoryCriterion&&!p.isYtSpare)||window.SKSpareCatalog.filter([p],type,origin).length)&&(!term||norm(`${p.numero||''} ${p.nombre}`).includes(term))).sort(itemCompare).slice(0,50);
- const live=q('#incomePartLive');live.innerHTML=partHits.map((p,i)=>`<button type="button" data-income-part="${i}">${p.numero?`${esc(p.numero)} - `:''}${esc(p.nombre)}</button>`).join('')||(term?'<div class="noSuggestion">Sin coincidencias</div>':'');live.classList.toggle('open',!!partHits.length||!!term);
+ const live=q('#incomePartLive');live.innerHTML=partHits.map((p,i)=>`<button type="button" data-income-part="${i}">${window.SKSpareGroups.itemBadges(p)}${p.numero?`${esc(p.numero)} - `:''}${esc(p.nombre)}</button>`).join('')||(term?'<div class="noSuggestion">Sin coincidencias</div>':'');live.classList.toggle('open',!!partHits.length||!!term);
 }
 function choosePart(p){q('#incomePartSearch').value=p.numero?`${p.numero} - ${p.nombre}`:p.nombre;q('#incomePart').innerHTML=`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`;q('#incomePart').value=p.id;q('#incomePartNo').value=p.numero||'';q('#incomePartName').value=p.nombre||'';q('#incomePartLive').classList.remove('open');syncItemFields(p)}
 async function saveIncome(e){

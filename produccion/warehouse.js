@@ -386,7 +386,7 @@
  }
  function choices(){
   const rows=selectableCriteria(),before=f.itemId.value;
-  selectOptions(f.itemId,rows.map(row=>[row.id,itemLabel(row)]),'Seleccionar elemento');
+  selectOptions(f.itemId,rows.map(row=>[row.id,spareGroups.itemBadgeText(row)+itemLabel(row)]),'Seleccionar elemento');
   if(before&&!rows.some(row=>row.id===before))itemPicker.clear();
   itemPicker.refresh();fieldsForItem();
  }
@@ -543,7 +543,9 @@
   const list=find('#warehouseReturnList');
   list.replaceChildren(...rows.map(loan=>{
    const card=el('article'),details=el('div');
-   details.append(el('strong',loan.label),el('span','Prestado a: '+loan.borrower),
+   const title=el('strong',loan.label);
+   title.insertAdjacentHTML('afterbegin',spareGroups.itemBadges(criteriaById().get(loan.itemId)));
+   details.append(title,el('span','Prestado a: '+loan.borrower),
     el('span',displayDate(loan.fechaISO)+' · '+registrationHour(loan)+' · Pendiente: '+loan.left+' '+loan.unit));
    card.append(details);
    const retired=warehouseAssetRetired(loan.asset);
@@ -652,7 +654,7 @@
   }
   return indexedItems;
  }
- function stockRows(query,matchLines){
+ function stockRows(query,matchLines,itemsByRow){
   const values=new Map();
   const items=criteria().filter(row=>{
    const cells=[[itemLabel(row),row.isYtSpare&&row.sparePartCode].filter(Boolean).join(' · '),balance(row)];
@@ -668,7 +670,7 @@
     const cells=values.get(entry.item.id);
     rows.push(cells);
     if(++commonCount<=250){
-     display.push(cells);matchLines.set(cells,spareGroups.aliasLine(entry.item,query));
+     display.push(cells);itemsByRow.set(cells,entry.item);matchLines.set(cells,spareGroups.aliasLine(entry.item,query));
     }else truncated=true;
    }else{
     const expanded=stockExpanded.get(entry.type)??Boolean(query);
@@ -679,7 +681,7 @@
      if(!expanded)continue;
      if(index>=250){truncated=true;continue;}
      const visibleCells=[[spareGroups.partName(part),part.spareApplication||part.application||part.ubicacionAplicacion,part.sparePartCode].filter(Boolean).join(' · '),...cells.slice(1)];
-     display.push(visibleCells);matchLines.set(visibleCells,spareGroups.aliasLine(part,query));
+     display.push(visibleCells);itemsByRow.set(visibleCells,part);matchLines.set(visibleCells,spareGroups.aliasLine(part,query));
     }
    }
   }
@@ -864,7 +866,7 @@
   if(view==='history'){
    exportRows=[];find('thead').replaceChildren();find('tbody').replaceChildren();return;
   }
-  const historyQuery=historyQueries.get(view),matchLines=new Map(),testRows=new Set();
+  const historyQuery=historyQueries.get(view),matchLines=new Map(),testRows=new Set(),itemsByRow=new Map();
   const querySnapshot=warehouseQuerySnapshot();
   for(const button of find('#warehouseExports').querySelectorAll('button'))button.disabled=!querySnapshot;
   if(!querySnapshot){exportRows=[];find('thead').replaceChildren();find('tbody').replaceChildren();return;}
@@ -882,7 +884,7 @@
    return;
   }else if(view==='stock'){
    headers=['ELEMENTO','Disp.','FICHA'];
-   ({rows,display,truncated}=stockRows(query,matchLines));
+   ({rows,display,truncated}=stockRows(query,matchLines,itemsByRow));
   }else if(view==='loans'||historyQuery?.loanFilter){
    headers=['FECHA','HORA REGISTRO','ELEMENTO / ACTIVO','QUIÉN RECIBIÓ','PRESTADO','PENDIENTE','ESTADO'];
    const filter=historyQuery?.loanFilter||find('#warehouseLoanFilter').value;
@@ -890,7 +892,9 @@
     const cells=[displayDate(row.fechaISO),registrationHour(row),row.label,row.borrower,row.quantity,row.left,row.left>0?'PENDIENTE':'DEVUELTO'];
     if(!matchesQuery(cells,row.itemId,query))return [];
     if(row.isTestAsset===true||row.asset?.isTestAsset===true)testRows.add(cells);
-    if(query)matchLines.set(cells,spareGroups.aliasLine(criteriaById().get(row.itemId),query));
+    const criterion=criteriaById().get(row.itemId);
+    itemsByRow.set(cells,criterion);
+    if(query)matchLines.set(cells,spareGroups.aliasLine(criterion,query));
     return [cells];
    });
   }else{
@@ -907,7 +911,9 @@
     const cells=[displayDate(row.fechaISO),registrationHour(row),equipment?'Consumo de repuesto':kinds[kind]||kind,element,amount,row.personName||'—',row.shiftKeeperName||'—',row.recordedByName||row.recordedBy||'—',row.destination||'—',({review:'REQUIERE REVISIÓN',pending:'PENDIENTE',unconfirmed:'SIN CONFIRMAR',confirmed:'CONFIRMADO'})[state]];
     if(!matchesQuery(cells,row.itemId,query))return [];
     if(row.isTestAsset===true)testRows.add(cells);
-    if(query)matchLines.set(cells,spareGroups.aliasLine(criteriaById().get(row.itemId),query));
+    const criterion=criteriaById().get(row.itemId);
+    itemsByRow.set(cells,criterion);
+    if(query)matchLines.set(cells,spareGroups.aliasLine(criterion,query));
     return [cells];
    });
   }
@@ -930,6 +936,7 @@
      if(view==='stock'&&headers[index]==='FICHA')cell.append(window.SKInventoryReference.link(value,entry[0]));
      else cell.textContent=value??'';
      if(index===nameColumn){
+      cell.insertAdjacentHTML('afterbegin',spareGroups.itemBadges(itemsByRow.get(entry)));
       if(testRows.has(entry))cell.append(' ',el('small','Prueba'));
       if(matchLines.get(entry))cell.insertAdjacentHTML('beforeend',matchLines.get(entry));
      }
