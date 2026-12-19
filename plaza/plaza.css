@@ -739,9 +739,40 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany{grid-area:1/2}
 }
 @media(min-width:76rem){
- #deliveryForm[data-delivery-mode="assignment"]{grid-template-columns:clamp(29rem,40%,39rem) minmax(0,1fr) var(--actions-width)}
+ /* Descontados los tres espacios, Receptor ocupa la mitad y Fecha + Hora + Empresa la otra. */
+ #deliveryForm[data-delivery-mode="assignment"]{
+  --company-width:clamp(14rem,20vw - 1.5rem,24rem);
+  --date-time-width:calc((100% - var(--field-gap)) / 2 - var(--company-width));
+  grid-template-columns:var(--date-time-width) minmax(0,1fr) var(--actions-width);
+ }
  #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{grid-area:1/1}
- #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{grid-area:1/2/2/-1}
+ #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{
+  grid-area:1/2/2/-1;grid-template-columns:minmax(0,1fr) var(--company-width);
+ }
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:first-of-type{flex-grow:.62}
+}
+/* Conservar la fecha completa, el calendario y la hora con segundos en portátiles. */
+@media(min-width:76rem) and (max-width:94rem){
+ #deliveryForm[data-delivery-mode="assignment"]{--company-caption:5.625rem}
+ #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{--caption-width:3.25rem}
+ #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime .deliveryFieldCaption,
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany legend{
+  padding-inline:2px;font-size:.75rem;
+ }
+ #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime :is(.skCalendarEditor,.skCalendarMirror,input[type=time]){
+  padding-inline:3px;
+ }
+ #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime .skCalendarIcon{width:32px;flex-basis:32px}
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
+  gap:3px;padding-inline:1px;font-size:.75rem;
+ }
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany input[type=radio]{
+  flex-basis:16px;width:16px;height:16px;
+ }
+}
+@media(min-width:76rem) and (max-width:82rem){
+ #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime label{font-size:.78rem}
+ #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime label:has(input[type=time]){--caption-width:2.875rem}
 }
 
 #incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
