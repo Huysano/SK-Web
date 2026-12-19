@@ -435,9 +435,17 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  width:44px;height:44px;padding:0;background:transparent;color:#173d59;font-size:1.5rem;cursor:pointer
 }
 .removeSelectedAsset:focus-visible{outline:2px solid #397497;outline-offset:-3px}
-#incomeForm[data-asset-step="search"] .incomeAssetMode{order:1;display:block;padding:0;background:none}
-#incomeForm[data-asset-step="search"] [data-income-mode="registered"]{display:none}
-#incomeForm[data-asset-step="search"] [data-income-mode="new"]{width:100%;min-height:44px;background:#eef3f7;border:1px solid #b9c8d3}
+#incomeAssetPanel > :is(.incomeAssetMode,.incomeAssetSearchField,#incomeAssetSearchStatus,#incomeAssetResults){grid-column:1/-1}
+#incomeAssetPanel [hidden]{display:none!important}
+.incomeAssetMode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.incomeAssetMode button{
+ min-width:0;min-height:44px;padding:8px;border:1px solid #b9c8d3;border-radius:9px;
+ background:#eef3f7;color:#173d59;font-size:.9rem;
+}
+.incomeAssetMode button[aria-pressed="true"]{border-color:#173d59;background:#173d59;color:white}
+.incomeAssetMode button:focus-visible,#incomeAssetResults button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}
+#incomeAssetSearchStatus{margin:0;overflow-wrap:anywhere}
+#incomeAssetResults button:disabled{opacity:.75;cursor:default}
 
 #deliveryForm[data-delivery-mode="assignment"] :is(#addDeliveryItem,#deliveryDraft[hidden]){display:none}
 #deliveryForm[data-delivery-mode="assignment"] #deliveryDraft,#incomeDraft{border:0;padding:0;background:transparent;row-gap:3px}

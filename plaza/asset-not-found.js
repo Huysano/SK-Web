@@ -312,10 +312,10 @@ function mountIncome(){
  const panel=document.createElement('div');
  panel.id='incomeAssetPanel';panel.className='deliveryAssetDetails';panel.hidden=true;
  panel.innerHTML=`<h3><span id="incomeActiveClass"></span><button type="button" id="removeNewIncomeAsset" class="secondaryAction" aria-label="Quitar activo nuevo">Quitar</button></h3>
- <div class="incomeAssetMode" role="group" aria-label="Estado del registro del activo"><button type="button" data-income-mode="new" aria-pressed="false">ACTIVO NUEVO</button><button type="button" data-income-mode="registered" aria-pressed="true">ACTIVO REGISTRADO</button></div>
+ <div class="incomeAssetMode" role="group" aria-label="Seleccionar o registrar activo"><button type="button" data-income-mode="registered" aria-pressed="true">Buscar activo</button><button type="button" data-income-mode="new" aria-pressed="false">+ Nuevo</button></div>
  <p class="assetRegisterHint"></p>
  <select name="assetId" id="incomeAssetId" hidden aria-label="Activo seleccionado"><option value="">Seleccionar…</option></select>
- <label class="incomeAssetSearchField">BUSCAR ACTIVO<input type="search" id="incomeAssetSearch" placeholder="Buscar por serial, marca, mina, ubicación u observaciones…" autocomplete="off" aria-controls="incomeAssetResults" aria-describedby="incomeAssetSearchStatus"></label>
+ <label class="incomeAssetSearchField"><input type="search" id="incomeAssetSearch" aria-label="Buscar activo" placeholder="Buscar por serial, marca, mina, ubicación u observaciones…" autocomplete="off" aria-controls="incomeAssetResults" aria-describedby="incomeAssetSearchStatus"></label>
  <p id="incomeAssetSearchStatus" role="status" aria-live="polite"></p><div id="incomeAssetResults"></div>
  <label id="incomeOriginField">MINA PROPIETARIA<select id="incomeOriginMine"><option value="">Seleccionar…</option></select></label>
  <label data-income-area-field>ASIGNADA A<select data-income-asset-input="areaInicial"></select></label>
@@ -326,7 +326,6 @@ function mountIncome(){
  const summary=createAssetSummary('incomeAssetSummary');
  panel.querySelector('#incomeAssetResults').after(summary);
  form.elements.notes.closest('label').before(panel);
- const style=document.createElement('style');style.textContent=`#incomeAssetPanel .incomeAssetMode,#incomeAssetPanel .incomeAssetSearchField,#incomeAssetSearchStatus,#incomeAssetResults{grid-column:1/-1}#incomeAssetPanel [hidden]{display:none!important}.incomeAssetMode{display:grid;grid-template-columns:1fr 1fr;gap:4px;background:#e1e9ef;padding:4px;border-radius:12px}.incomeAssetMode button{min-width:0;padding:12px 8px;background:transparent;color:#36556c;border-radius:9px;font-size:.85rem;white-space:normal}.incomeAssetMode button[aria-pressed="true"]{background:#173d59;color:#fff;box-shadow:0 2px 5px #173d5926}.incomeAssetMode button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}#incomeAssetSearchStatus{margin:0;overflow-wrap:anywhere}#incomeAssetResults{max-height:260px;overflow:auto}#incomeAssetResults button:disabled{opacity:.75;cursor:default}#incomeAssetResults button:focus-visible{outline:3px solid #e7b45a;outline-offset:1px}`;document.head.append(style);
  const select=panel.querySelector('#incomeAssetId'),search=panel.querySelector('#incomeAssetSearch'),results=panel.querySelector('#incomeAssetResults'),status=panel.querySelector('#incomeAssetSearchStatus'),incomeType=panel.querySelector('#incomeType'),originMine=panel.querySelector('#incomeOriginMine'),originHint=panel.querySelector('#incomeOriginHint');
  const conditionField=panel.querySelector('#incomeConditionField'),conditions=Array.from(conditionField.querySelectorAll('input'));
  const clearCondition=()=>{for(const control of conditions){control.checked=false;control.setCustomValidity('');}};
@@ -337,7 +336,14 @@ function mountIncome(){
  const blockedReason=plazaIncomeBlockReason;
  const matches=query=>window.SKPlaza.assetPickerRows(classAssets(currentItem()),query);
  const markingContext=()=>incomeMarkingContext(itemName(currentItem()),originMine.value,incomeType.value);
- const rememberNew=()=>{if(mode==='new')newValues.areaInicial=input('areaInicial').value;if(mode==='new')for(const name of Object.keys(incomeFields(currentItem(),true,markingContext())))newValues[name]=input(name).value};
+ const rememberNew=()=>{
+  if(mode!=='new')return;
+  newValues.areaInicial=input('areaInicial').value;
+  newValues.originMine=originMine.value;
+  newValues.incomeType=incomeType.value;
+  newValues.receivedState=conditions.find(control=>control.checked)?.value||'';
+  for(const name of Object.keys(incomeFields(currentItem(),true,markingContext())))newValues[name]=input(name).value;
+ };
  const configure=()=>{
   const item=currentItem(),fixed=isFixed(item),isNew=mode==='new',asset=isNew?null:selectedAsset(),special=fixed&&isRepairClass(itemName(item))&&!returningFromIncident(asset),fields=incomeFields(item,isNew,markingContext());
   panel.hidden=!fixed;
@@ -378,7 +384,7 @@ function mountIncome(){
   if(isNew&&context.activoExterno&&context.incomeMarking)originHint.textContent+=` La marca llevará el prefijo de la mina de origen (ej. ${prefixFor(originMine.value)||'P'}${markSeparator}AA).`;
   const hint=panel.querySelector('.assetRegisterHint');
   hint.hidden=!!asset;
-  hint.textContent=isNew?newAssetHint(item):'Busca y selecciona un activo existente. Si aún no está registrado, elige ACTIVO NUEVO.';
+  hint.textContent=isNew?newAssetHint(item):'Busca y selecciona un activo existente. Si aún no está registrado, toca «+ Nuevo».';
   select.replaceChildren(new Option('Seleccionar…',''));if(fixed&&(isNew||asset)){select.add(new Option(isNew?'Nuevo activo':assetLabel(asset),isNew?'__new__':asset.id));select.value=isNew?'__new__':asset.id}
  };
  const choose=asset=>{if(blockedReason(asset))return;if(registeredId!==asset.id){clearCondition();incomeType.value='';originMine.value=''}registeredId=asset.id;search.value=window.SKAssetRules.isColumn(asset)?(window.SKAssetRules.columnIdentity(asset).number||window.SKAssetRules.columnIdentity(asset).mark):(window.SKAssetRules.searchSerial(asset.serial)||asset.marcaActual||asset.marcaInterna||assetNumber(asset));configure()};
@@ -390,7 +396,7 @@ function mountIncome(){
    const blocked=blockedReason(asset,row),disabled=blocked&&!window.SKAssetHistory.isRetired(asset);
    return {attributes:'data-income-asset="'+window.SKAssetSearch.escape(asset.id)+'"'+(disabled?' disabled':''),
     message:recovering(asset)?'Extravío · Registrar recuperación':blocked};
-  },query?'Sin coincidencias. Si el activo aún no está registrado, elige ACTIVO NUEVO.':'No hay activos registrados de esta clase. Elige ACTIVO NUEVO para registrarlo.');
+  },query?'Sin coincidencias. Si el activo aún no está registrado, toca «+ Nuevo».':'No hay activos registrados de esta clase. Toca «+ Nuevo» para registrarlo.');
  };
  results.addEventListener('click',event=>{
   const button=event.target.closest('button[data-income-asset]');if(!button||button.disabled)return;
@@ -404,7 +410,21 @@ function mountIncome(){
   window.SKPlaza.clearIncomeAsset();
   form.querySelector('#incomeFormItemSearch')?.focus();
  });
- panel.querySelectorAll('[data-income-mode]').forEach(button=>button.addEventListener('click',()=>{rememberNew();if(mode!==button.dataset.incomeMode){clearCondition();incomeType.value='';originMine.value=''}mode=button.dataset.incomeMode;configure();if(mode==='registered'&&!registeredId)renderSearch()}));
+ panel.querySelectorAll('[data-income-mode]').forEach(button=>button.addEventListener('click',()=>{
+  if(mode===button.dataset.incomeMode){
+   if(mode==='registered')search.focus();
+   return;
+  }
+  rememberNew();
+  mode=button.dataset.incomeMode;
+  const editing=mode==='new';
+  clearCondition();
+  incomeType.value=editing?newValues.incomeType||'':'';
+  originMine.value=editing?newValues.originMine||'':'';
+  if(editing)for(const control of conditions)control.checked=control.value===newValues.receivedState;
+  configure();
+  if(!editing&&!registeredId)renderSearch();
+ }));
  search.addEventListener('input',()=>{
   if(registeredId){originMine.value='';incomeType.value='';clearCondition()}
   registeredId='';configure();renderSearch();
@@ -419,7 +439,7 @@ function mountIncome(){
  const captureCurrent=()=>{
   const item=currentItem();if(!isFixed(item))return{};
   const asset=mode==='registered'?selectedAsset():null;
-  if(mode==='registered'&&!asset){alert('Busca y selecciona el ACTIVO REGISTRADO.');return null}
+  if(mode==='registered'&&!asset){alert('Selecciona el activo en la tabla.');return null}
   const special=isRepairClass(itemName(item))&&!returningFromIncident(asset);
   const owner=asset?window.SKAssetRules.custody(asset).owner:'';
   const context=incomeContext(incomeType.value,owner||originMine.value,special);
@@ -436,7 +456,7 @@ function mountIncome(){
   rememberNew();
   const candidate=readAssetFields(incomeFields(item,true,markingContext()),input,itemName(item));
   if(!prepareNewAsset(candidate,originMine.value,clean(input('areaInicial').value),context)||!validAssetForm(item,candidate,input))return null;
-  const found=duplicate(window.SKPlaza?.getData?.().assets||[],candidate);if(found){alert(`Este activo ya está registrado: ${assetLabel(found)}. Elige ACTIVO REGISTRADO para buscarlo.`);return null}
+  const found=duplicate(window.SKPlaza?.getData?.().assets||[],candidate);if(found){alert(`Este activo ya está registrado: ${assetLabel(found)}. Toca «Buscar activo» para seleccionarlo.`);return null}
   return{assetCandidate:candidate,assetLabel:assetLabel(candidate),...context};
  };
  const checkDraft=(draft,data,known)=>{
@@ -448,7 +468,7 @@ function mountIncome(){
  };
  const commit=(draft,timestamp,person,snapshot,recordedAt=timestamp,shift)=>{
   const data=snapshot||window.SKPlaza?.getData?.(),user=window.SKPlaza?.getUser?.();if(!data)return null;
-  let asset;if(draft.assetCandidate){checkDraft(draft,data,data.assets||[]);if(duplicate(data.assets||[],draft.assetCandidate))throw new Error('El activo ya fue registrado. Selecciónalo como ACTIVO REGISTRADO.');asset={id:uuid(),...draft.assetCandidate,...initialArrivalDetails(timestamp,person,shift),criteriaId:draft.itemId,fechaIngreso:initialArrivalDate(timestamp),createdAt:timestamp,recordedAt,updatedAt:recordedAt,syncState:'pending',registeredFrom:'plaza-income',registeredBy:user?.documento||''};Object.assign(asset,window.SKAssetMarking.prepare(asset));(data.assets||(data.assets=[])).push(asset)}else asset=(data.assets||[]).find(row=>row.id===draft.assetId);
+  let asset;if(draft.assetCandidate){checkDraft(draft,data,data.assets||[]);if(duplicate(data.assets||[],draft.assetCandidate))throw new Error('El activo ya fue registrado. Selecciónalo en «Buscar activo».');asset={id:uuid(),...draft.assetCandidate,...initialArrivalDetails(timestamp,person,shift),criteriaId:draft.itemId,fechaIngreso:initialArrivalDate(timestamp),createdAt:timestamp,recordedAt,updatedAt:recordedAt,syncState:'pending',registeredFrom:'plaza-income',registeredBy:user?.documento||''};Object.assign(asset,window.SKAssetMarking.prepare(asset));(data.assets||(data.assets=[])).push(asset)}else asset=(data.assets||[]).find(row=>row.id===draft.assetId);
   if(recovering(asset)){
    const received=window.SKAssetHistory.recover(asset,{createdAt:timestamp,receivedState:draft.receivedState,
     broughtByName:person?.nombre,broughtByDocument:person?.documento,...shift});

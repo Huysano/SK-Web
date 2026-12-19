@@ -24,6 +24,7 @@ function harness(initial={},sessionUser={id:'operator',documento:'operator',role
   order:assetOrder,deliveryPickerRows,pickerRows:assetPickerRows,pickerHTML:assetPickerHTML,matcher:assetQueryMatcher,cells:assetDirectoryCells,heading:assetDirectoryHeading,
   blockReason:assetDeliveryBlockReason,available:assetAvailableForDelivery,options:availableAssets,saveDelivery:saveDeliveryBatch,summary:loanReturnSummary,sync,reconcile:reconcilePlazaSnapshot,
   set:value=>{data=value;appReady=true;},get:()=>data,post:callback=>{post=callback},mode:value=>{deliveryMode=value},draft:rows=>{deliveryDraft=rows},
+  selectIncomeItem,clearIncomeAsset,incomeSelection:()=>incomeAssetItemId,incomeLines:()=>incomeDraft,
   preserve:callback=>{persistLocalChange=callback}};})();`,ctx);
  ctx.window.capture=(blob,name)=>downloads.push({blob,name});ctx.window.audit.set(initial);
  return {api:ctx.window.audit,front:ctx.window.SKPlazaReturns,ctx,nodes,node:selector=>document.querySelector(selector),downloads,alerts,writes};
@@ -493,4 +494,32 @@ test('Retorno reconoce la ubicación física de Plaza y explica los bloqueos con
  assert.match(h.api.blockReason({...row,syncError:'rechazado'}),/confirmación/);
  assert.match(h.api.blockReason({...row,estado:'Averiado/a'}),/Averiado/);
  assert.match(h.api.blockReason({...row,requiresWarehouseIncome:true,warehouseIncomeReason:'external'}),/salida fuera de mina/);
+});
+
+test('elegir una clase en Ingresos abre el selector y cancelar conserva los elementos comunes del borrador',()=>{
+ const data=seed();
+ data.inventoryCriteria.push({id:'cable',name:'Cable',fractionable:true},{id:'motosierra',name:'Motosierra',isFixedAsset:true});
+ const {api,node}=harness(data),steps=[];
+ const form=node('#incomeForm'),item=node('item'),notes=node('notes');
+ item.closest=()=>({_clearItemSearch:()=>{item.value=''}});
+ notes.closest=()=>node('label-notas');
+ form.elements={itemId:item,notes};
+ form.querySelector=()=>node('guardar-ingreso');
+ form.dispatchEvent=()=>steps.push(api.incomeSelection());
+ const select=id=>{item.value=id;api.selectIncomeItem()};
+ select('cable');
+ assert.equal(api.incomeSelection(),'');
+ assert.equal(api.incomeLines().length,1);
+ assert.deepEqual(steps,[]);
+ select('motosierra');
+ assert.equal(api.incomeSelection(),'motosierra');
+ assert.equal(api.incomeLines().length,1);
+ assert.deepEqual(steps,['motosierra']);
+ api.clearIncomeAsset();
+ assert.equal(api.incomeSelection(),'');
+ assert.deepEqual(steps,['motosierra','']);
+ assert.equal(api.incomeLines()[0].itemId,'cable');
+ select('pulidora');
+ assert.equal(steps.at(-1),'pulidora');
+ assert.equal(api.incomeLines()[0].quantity,1);
 });
