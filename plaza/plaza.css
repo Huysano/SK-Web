@@ -663,10 +663,19 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  position:absolute;inset:0 auto 0 0;width:var(--company-caption);
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
- flex:1 1 0;min-height:46px;padding:4px;gap:5px;
+ flex:1 1 0;min-height:46px;padding:4px;gap:5px;background:#fff;color:#21344b;
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:first-of-type{
  border-radius:0 8px 8px 0;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:has(input[value="SK"]:checked){
+ background:#ffb900;border-color:#c58900;color:#001a3e;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:has(input[value="DESMIN"]:checked){
+ background:#001a33;border-color:#001a33;color:#fff;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany input[type="radio"]:checked{
+ color:inherit;accent-color:currentColor;
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryItemField{
  --caption-width:8rem;border-radius:8px;cursor:pointer;
@@ -675,10 +684,11 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  color:#493410;background:#fff5d8;border-color:#ad883f;gap:5px;
 }
 #deliveryItemField>.itemSearchBalance{grid-column:1/-1}
-/* El buscador y las acciones cierran la lista de elementos agregados. */
+/* Cancelar ocupa el mismo ancho que DESMIN. Registrar abarca la leyenda y SK. */
 #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{
  container:delivery-actions / inline-size;
- grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--field-gap);
+ grid-template-columns:minmax(0,1fr) calc((100% - var(--company-caption) - var(--field-gap)) / 2);
+ gap:var(--field-gap);
 }
 #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{
  display:flex;align-items:center;justify-content:center;gap:8px;
@@ -703,8 +713,9 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button:focus-visible{
  outline:2px solid #285a7a;outline-offset:2px;
 }
-@container delivery-actions (max-width:17rem){
+@container delivery-actions (max-width:19rem){
  #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button{font-size:.75rem;padding-inline:2px;gap:4px}
+ #deliveryForm[data-delivery-mode="assignment"] #cancelDeliveryBtn{padding-inline:0;letter-spacing:-.025em}
  #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions button[type="submit"]:enabled::before{
   width:.65rem;height:.34rem;border-width:0 0 2px 2px;
  }
@@ -746,7 +757,7 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 @media(min-width:76rem){
  /* Descontados los tres espacios, Receptor ocupa la mitad y Fecha + Hora + Empresa la otra. */
  #deliveryForm[data-delivery-mode="assignment"]{
-  --company-width:clamp(14rem,20vw - 1.5rem,24rem);
+  --company-width:clamp(15.625rem,20vw - 1.5rem,24rem);
   --date-time-width:calc((100% - var(--field-gap)) / 2 - var(--company-width));
   grid-template-columns:var(--date-time-width) minmax(0,1fr) var(--company-width);
  }
@@ -782,6 +793,9 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 @media(min-width:76rem) and (max-width:82rem){
  #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime label{font-size:.78rem}
  #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime label:has(input[type=time]){--caption-width:2.875rem}
+ #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime :is(.skCalendarEditor,.skCalendarMirror,input[type=time]){
+  padding-inline:1px;font-size:.75rem;
+ }
 }
 
 #incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
