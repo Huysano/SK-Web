@@ -644,7 +644,7 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  min-width:0;gap:0;text-align:start;
 }
 #deliveryForm[data-delivery-mode="assignment"] :is(.deliveryFieldCaption,.deliveryPickerCaption),
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany legend{
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany legend{
  display:flex;align-items:center;justify-content:center;
  min-height:46px;padding:2px 6px;margin:0;
  color:#21465f;background:#eef4f8;border:1px solid #cbd3da;border-inline-end:0;
@@ -655,49 +655,79 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 }
 #deliveryForm[data-delivery-mode="assignment"] .deliveryControl>input{min-height:46px;text-align:start}
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>*{grid-column:1/-1;min-width:0}
-/* Los datos del funcionario comparten los dos bordes del buscador de Receptor. */
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>#recipientInfo{
- grid-column:1;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--field-gap);
- margin:0;container:recipient-details / inline-size;
+/* El resumen es un único botón. El buscador conserva el ID y vuelve al pulsarlo. */
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard:has(>button#recipientInfo:not([hidden]))>#deliveryRecipientField{
+ display:none;
 }
-#deliveryForm[data-delivery-mode="assignment"] #recipientInfo label{
- display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:1fr auto;align-items:center;
- min-width:0;gap:3px;text-align:center;color:#36546a;font-size:.75rem;line-height:1.15;
+#deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
+ position:relative;display:grid;grid-template-columns:minmax(0,1fr);
+ width:100%;min-height:46px;padding:0;overflow:hidden;cursor:pointer;
+ border:1px solid #bdcbd5;border-radius:8px;background:white;color:#21344b;font:inherit;text-align:start;
 }
-#deliveryForm[data-delivery-mode="assignment"] #recipientInfo input[readonly]{
- min-width:0;min-height:36px;padding:4px 6px;margin:0;text-align:center;
- color:#344f62;background:#f6f9fb;font-size:.86rem;font-weight:600;
+#deliveryForm .recipientSummary>span{
+ display:grid;grid-template-columns:var(--segment-caption,6.8rem) minmax(0,1fr);min-width:0;
 }
-@container recipient-details (min-width:30rem){
- #deliveryForm[data-delivery-mode="assignment"] #recipientInfo label{
-  grid-template-columns:var(--caption-width,6.2rem) minmax(0,1fr);grid-template-rows:auto;gap:0;
-  border:1px solid #cbd3da;border-radius:8px;background:#eef4f8;
+#deliveryForm .recipientSummary>span+span{border-block-start:1px solid #cbd3da}
+#deliveryForm .recipientSummary>span>span{
+ display:flex;align-items:center;justify-content:center;padding:4px;
+ border-inline-end:1px solid #d5dfe6;background:#eef4f8;color:#21465f;
+ font-size:.78rem;font-weight:750;line-height:1.15;
+}
+#deliveryForm .recipientSummary strong{
+ align-self:center;min-width:0;padding:7px 10px;font-size:.86rem;line-height:1.25;font-weight:650;overflow-wrap:anywhere;
+}
+#deliveryForm .recipientSummary [data-recipient-name]{font-weight:750;color:#111}
+#deliveryForm .recipientSummary [data-recipient-document]{font-variant-numeric:tabular-nums}
+#deliveryForm .recipientSummary [data-recipient-company]{padding-inline-end:26px}
+#deliveryForm .recipientSummary>span:last-child{position:relative}
+#deliveryForm .recipientSummary>span:last-child::after{
+ content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;
+ border:solid #36546a;border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);
+}
+#deliveryForm .recipientSummary:is(:hover,:focus-visible){outline:2px solid #397497;outline-offset:1px}
+@media(min-width:40rem){
+ #deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
+  grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
  }
- #deliveryForm[data-delivery-mode="assignment"] #recipientInfo label:last-child{--caption-width:7.25rem}
- #deliveryForm[data-delivery-mode="assignment"] #recipientInfo input[readonly]{
-  height:100%;border:0;border-inline-start:1px solid #cbd3da;border-radius:0 7px 7px 0;
- }
+ #deliveryForm .recipientSummary>span:nth-child(2){border-block-start:0}
+ #deliveryForm .recipientSummary>span:nth-child(even){border-inline-start:1px solid #cbd3da}
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany{
- position:relative;border:0;padding:0;padding-inline-start:var(--company-caption);gap:var(--field-gap);
+@media(min-width:76rem){
+ #deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
+  grid-template-columns:minmax(0,38fr) minmax(15rem,19fr) minmax(0,26fr) minmax(0,17fr);
+ }
+ #deliveryForm .recipientSummary>span+span{border-block-start:0;border-inline-start:1px solid #cbd3da}
+ #deliveryForm .recipientSummary>span:first-child{--segment-caption:calc(6.2rem - 1px)}
+ #deliveryForm .recipientSummary>span:nth-child(3){--segment-caption:4.6rem}
+ #deliveryForm .recipientSummary>span:last-child{--segment-caption:5.5rem}
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany{
+ position:relative;border:0;padding:0;padding-inline-start:var(--company-caption);gap:0;
  container:delivery-company / inline-size;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany legend{
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany legend{
  position:absolute;inset:0 auto 0 0;width:var(--company-caption);
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
- flex:1 1 0;min-height:46px;padding:4px;gap:5px;background:#fff;color:#21344b;
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label{
+ flex:0 0 50%;min-height:46px;padding:4px;gap:5px;background:#fff;color:#21344b;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:first-of-type{
- border-radius:0 8px 8px 0;
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label:first-of-type{border-radius:0}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label:nth-of-type(2){
+ border-inline-start:0;border-radius:0 8px 8px 0;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:has(input[value="SK"]:checked){
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label:has(input:focus-visible){
+ outline-offset:-3px;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label:has(input:checked:focus-visible){
+ outline-color:currentColor;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label:has(input[value="SK"]:checked){
  background:#ffb900;border-color:#c58900;color:#001a3e;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:has(input[value="DESMIN"]:checked){
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label:has(input[value="DESMIN"]:checked){
  background:#001a33;border-color:#001a33;color:#fff;
 }
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany input[type="radio"]:checked{
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany input[type="radio"]:checked{
  color:inherit;accent-color:currentColor;
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryItemField{
@@ -707,7 +737,7 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  color:#493410;background:#fff5d8;border-color:#ad883f;gap:5px;
 }
 #deliveryItemField>.itemSearchBalance{grid-column:1/-1}
-/* Cancelar ocupa el mismo ancho que DESMIN. Registrar abarca la leyenda y SK. */
+/* Centrar la separación de las acciones bajo la línea divisoria entre SK y DESMIN. */
 #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{
  container:delivery-actions / inline-size;
  grid-template-columns:minmax(0,1fr) calc((100% - var(--company-caption) - var(--field-gap)) / 2);
@@ -763,36 +793,21 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  }
 }
 @media(min-width:48rem){
- /* El buscador termina donde empieza la columna compartida por Empresa y las acciones. */
+ /* Fecha y Hora comparten el ancho de Elemento. Empresa y acciones se alinean a la derecha. */
  #deliveryForm[data-delivery-mode="assignment"]{
-  --company-width:clamp(19rem,44%,25rem);
+  --company-width:max(19rem,calc((100% - 2 * var(--field-gap)) / 3));
   grid-template-columns:minmax(0,1fr) var(--company-width);
  }
+ #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{grid-area:1/1}
+ #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCompany{grid-area:1/2}
+ #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{grid-area:2/1/3/-1}
  #deliveryForm[data-delivery-mode="assignment"]>#deliveryItemField{grid-column:1/-2;order:1}
  #deliveryForm[data-delivery-mode="assignment"]>.deliveryFormActions{grid-column:-2/-1;order:1}
  #deliveryForm[data-delivery-mode="assignment"]>.spareItemField{order:2}
- #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard{
-  grid-template-columns:minmax(0,1fr) var(--company-width);
- }
- #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>#deliveryRecipientField{grid-area:1/1}
- #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany{grid-area:1/2}
 }
-@media(min-width:76rem){
- /* Descontados los tres espacios, Receptor ocupa la mitad y Fecha + Hora + Empresa la otra. */
- #deliveryForm[data-delivery-mode="assignment"]{
-  --company-width:clamp(15.625rem,20vw - 1.5rem,24rem);
-  --date-time-width:calc((100% - var(--field-gap)) / 2 - var(--company-width));
-  grid-template-columns:var(--date-time-width) minmax(0,1fr) var(--company-width);
- }
- #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{grid-area:1/1}
- #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{grid-area:1/2/2/-1}
-}
-/* Conservar la fecha completa, el calendario y la hora con segundos en portátiles. */
-@media(min-width:76rem) and (max-width:94rem){
- #deliveryForm[data-delivery-mode="assignment"]{--company-caption:5.625rem}
+@media(min-width:48rem) and (max-width:54rem){
  #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{--caption-width:3.25rem}
- #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime .deliveryFieldCaption,
- #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany legend{
+ #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime .deliveryFieldCaption{
   padding-inline:2px;font-size:.75rem;
  }
  #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime :is(.skCalendarEditor,.skCalendarMirror,input[type=time]){
@@ -801,26 +816,18 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime .skCalendarIcon{width:32px;flex-basis:32px}
 }
 @container delivery-company (max-width:12.75rem){
- #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label{
   gap:3px;padding-inline:1px;font-size:.75rem;
  }
- #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany input[type=radio]{
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany input[type=radio]{
   flex-basis:16px;width:16px;height:16px;
  }
 }
 @container delivery-company (max-width:10.5rem){
- #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany label{
   flex-direction:column;gap:2px;line-height:1.1;
  }
 }
-@media(min-width:76rem) and (max-width:82rem){
- #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime label{font-size:.78rem}
- #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime label:has(input[type=time]){--caption-width:2.875rem}
- #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime :is(.skCalendarEditor,.skCalendarMirror,input[type=time]){
-  padding-inline:1px;font-size:.75rem;
- }
-}
-
 #incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
 #incomeDraft[hidden],#incomeForm #incomeNotesField[hidden]{display:none}
 #incomeDraft .incomeSelectionCard{

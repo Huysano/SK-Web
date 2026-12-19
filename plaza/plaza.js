@@ -508,8 +508,9 @@ function matchesItemSearch(text,number,query){
     const company=form.elements.recipientCompany[0].closest('fieldset'),draft=$('#deliveryDraft');
     const itemFields=[$('#deliveryItemField'),...form.querySelectorAll(':scope > .spareItemField')];
     if(deliveryMode==='assignment'){
-      // El bloque del receptor incluye las coincidencias y la opción de registrar personal.
-      $('#deliveryRecipientCard').append(company);
+      // Mantener el orden de tabulación de la primera fila antes del buscador.
+      company.id='deliveryRecipientCompany';
+      form.querySelector('.plazaMovementTime').after(company);
       $('#deliveryDestinationField').before(draft,...itemFields);
       return;
     }

@@ -61,15 +61,30 @@
   function missingFields(person){if(!person)return[];const full=splitName(person),missing=[];if(!String(full.documento||'').trim())missing.push('documento');if(!String(full.primerNombre||'').trim())missing.push('primer nombre');if(!String(full.primerApellido||'').trim())missing.push('primer apellido');if(!String(full.empresa||'').trim())missing.push('empresa');if(!String(full.area||'').trim())missing.push('área');if(!String(full.cargo||'').trim()||full.cargo==='No informado')missing.push('cargo');return missing}
   function bindRecipientSearch(){
     const search=$('#recipientSearch'),panel=$('#recipientResults'),options=$('#recipientOptions'),field=search.closest('label');
-    let active=-1;
+    let active=-1,reopening=false;
     function expand(open){
       active=-1;panel.hidden=!open;
       search.setAttribute('aria-expanded',String(open));
       search.removeAttribute('aria-activedescendant');
     }
     function close(){expand(false)}
+    function restoreSelection(){
+      if(!reopening)return;
+      reopening=false;close();
+      const info=$('#recipientInfo');
+      if(info&&recipientId.value){info.hidden=false;return info}
+    }
+    search.form.addEventListener('click',event=>{
+      const summary=event.target.closest('button#recipientInfo');
+      if(!summary)return;
+      reopening=true;
+      summary.hidden=true;
+      search.focus();
+      search.select();
+    });
+    search.addEventListener('blur',restoreSelection);
     function draw(){
-      const rows=matchingPeople(search);
+      const rows=matchingPeople(reopening?null:search);
       options.innerHTML=rows.map((person,index)=>{
         const key=personKey(person);
         return '<button type="button" role="option" tabindex="-1" id="recipientOption-'+index+'" aria-selected="'+(key===recipientId.value)+'" data-recipient-id="'+esc(key)+'"><b>'+esc(personName(person))+'</b><span>'+esc(person.documento||person.document||'')+'</span></button>';
@@ -80,13 +95,16 @@
     function choose(button){
       const person=activePeople().find(row=>personKey(row)===button.dataset.recipientId);
       if(!person){draw();return}
+      reopening=false;
       search.value=personName(person);recipientId.value=personKey(person);
       close();showRecipientInfo(person);updateDeliveryRegisterButton();updateDeliveryEditButton();
+      if(search.form.dataset.deliveryMode==='assignment')$('#recipientInfo').focus({preventScroll:true});
       window.SKPlaza?.validateDeliveryRecipient?.(recipientId.value);
     }
     search.addEventListener('focus',draw);
     search.addEventListener('click',()=>{if(panel.hidden)draw()});
     search.addEventListener('input',()=>{
+      reopening=false;
       recipientId.value=personKey(resolve(search));
       if(!recipientId.value)showRecipientInfo(null);
       draw();updateDeliveryRegisterButton();updateDeliveryEditButton();
@@ -101,7 +119,9 @@
     });
     search.addEventListener('keydown',event=>{
       if(event.isComposing)return;
-      if(event.key==='Escape'&&!panel.hidden){event.preventDefault();close();return}
+      if(event.key==='Escape'&&(!panel.hidden||reopening)){
+        event.preventDefault();close();restoreSelection()?.focus({preventScroll:true});return;
+      }
       if(event.key==='Tab'){close();return}
       if(!['ArrowDown','ArrowUp','Enter'].includes(event.key))return;
       if(event.key==='Enter'&&panel.hidden)return;
@@ -129,11 +149,49 @@
     function closeOutside(event){if(!panel.hidden&&!field.contains(event.target))close()}
     document.addEventListener('pointerdown',closeOutside);
     document.addEventListener('focusin',closeOutside);
-    search.form.addEventListener('reset',close);
+    search.form.addEventListener('reset',()=>{
+      reopening=false;close();
+      const info=$('#recipientInfo');if(info)info.hidden=true;
+    });
     return close;
   }
-  function ensureRecipientInfo(){if($('#recipientInfo'))return $('#recipientInfo');const search=$('#recipientSearch'),labelEl=search?.closest('label');if(!labelEl)return null;const info=document.createElement('div');info.id='recipientInfo';info.className='recipientInfo';info.hidden=true;info.innerHTML='<label>DOCUMENTO<input id="recipientDocument" type="text" readonly tabindex="-1"></label><label>EMPRESA DEL FUNCIONARIO<input id="recipientEmployerInfo" type="text" readonly tabindex="-1"></label>';labelEl.after(info);return info}
-  function showRecipientInfo(person){window.SKPlaza?.recipientDestinationChanged?.();const info=ensureRecipientInfo();if(!info)return;if(!person){info.hidden=true;$('#recipientDocument').value='';$('#recipientEmployerInfo').value='';return}$('#recipientDocument').value=person.documento||person.document||'';$('#recipientEmployerInfo').value=person.empresa||'';info.hidden=false}
+  function ensureRecipientInfo(){
+    const search=$('#recipientSearch'),labelEl=search?.closest('label');
+    if(!labelEl)return null;
+    const summary=search.form.dataset.deliveryMode==='assignment',old=$('#recipientInfo');
+    if(old&&(old.tagName==='BUTTON')===summary)return old;
+    const info=document.createElement(summary?'button':'div');
+    info.id='recipientInfo';info.hidden=true;
+    if(summary){
+      info.type='button';info.className='recipientSummary';info.title='Cambiar receptor';
+      info.innerHTML='<span><span>RECEPTOR</span><strong data-recipient-name></strong></span>'+
+        '<span><span>DOCUMENTO</span><strong data-recipient-document></strong></span>'+
+        '<span><span>CARGO</span><strong data-recipient-role></strong></span>'+
+        '<span><span>EMPRESA</span><strong data-recipient-company></strong></span>';
+    }else{
+      info.className='recipientInfo';
+      info.innerHTML='<label>DOCUMENTO<input id="recipientDocument" type="text" readonly tabindex="-1"></label><label>EMPRESA DEL FUNCIONARIO<input id="recipientEmployerInfo" type="text" readonly tabindex="-1"></label>';
+    }
+    if(old)old.replaceWith(info);else labelEl.after(info);
+    return info;
+  }
+  function showRecipientInfo(person){
+    window.SKPlaza?.recipientDestinationChanged?.();
+    const info=ensureRecipientInfo();if(!info)return;
+    const number=person?.documento||person?.document||'',company=person?.empresa||person?.EMPRESA||'';
+    if(info.tagName==='BUTTON'){
+      const name=person?personName(person):'',role=person?.cargo||person?.CARGO||'';
+      info.querySelector('[data-recipient-name]').textContent=name||'—';
+      info.querySelector('[data-recipient-document]').textContent=number||'—';
+      info.querySelector('[data-recipient-role]').textContent=role||'—';
+      info.querySelector('[data-recipient-company]').textContent=company||'—';
+      info.setAttribute('aria-label',`Cambiar receptor. ${name}. Documento ${number}. Cargo ${role}. Empresa del funcionario ${company}.`);
+    }else{
+      $('#recipientDocument').value=number;
+      $('#recipientEmployerInfo').value=company;
+    }
+    info.hidden=!person;
+  }
   function ensureRecipientNoMatch(){if($('#recipientNoMatch'))return $('#recipientNoMatch');const search=$('#recipientSearch'),labelEl=search?.closest('label');if(!labelEl)return null;const box=document.createElement('div');box.id='recipientNoMatch';box.className='recipientNoMatch';box.hidden=true;box.innerHTML='<span>SIN COINCIDENCIAS</span>';labelEl.after(box);box.append($('#newRecipientBtn'));return box}
   function updateDeliveryRegisterButton(){const search=$('#recipientSearch'),button=$('#newRecipientBtn'),box=ensureRecipientNoMatch(),query=norm(search?.value);if(!button||!box)return;const show=Boolean(query&&matchingPeople(search).length===0);box.hidden=!show;button.hidden=!show;button.textContent='REGISTRAR COLABORADOR'}
   function updateDeliveryEditButton(){const button=$('#editRecipientBtn');if(!button)return;button.hidden=true;button.disabled=true;button.onclick=null;button.textContent='EDITAR COLABORADOR'}
