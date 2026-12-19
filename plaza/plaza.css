@@ -660,46 +660,44 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
  display:none;
 }
 #deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
- position:relative;display:grid;grid-template-columns:minmax(0,1fr);
- width:100%;min-height:46px;padding:0;overflow:hidden;cursor:pointer;
- border:1px solid #bdcbd5;border-radius:8px;background:white;color:#21344b;font:inherit;text-align:start;
+ display:grid;grid-template-columns:minmax(0,1fr);align-content:center;row-gap:6px;
+ width:100%;min-height:46px;padding:8px 0;cursor:pointer;
+ border:0;border-radius:8px;box-shadow:inset 0 0 0 1px var(--summary-edge,#cbd5dc);
+ background:#fff;color:#173d59;font:inherit;text-align:start;
 }
 #deliveryForm .recipientSummary>span{
- display:grid;grid-template-columns:var(--segment-caption,6.8rem) minmax(0,1fr);min-width:0;
+ display:grid;grid-template-columns:6rem minmax(0,1fr);align-items:center;
+ min-width:0;gap:8px;padding-inline:12px;
 }
-#deliveryForm .recipientSummary>span+span{border-block-start:1px solid #cbd3da}
 #deliveryForm .recipientSummary>span>span{
- display:flex;align-items:center;justify-content:center;padding:4px;
- border-inline-end:1px solid #d5dfe6;background:#eef4f8;color:#21465f;
- font-size:.78rem;font-weight:750;line-height:1.15;
+ color:#606e7b;font-size:.7rem;font-weight:650;letter-spacing:.025em;line-height:1.15;
 }
 #deliveryForm .recipientSummary strong{
- align-self:center;min-width:0;padding:7px 10px;font-size:.86rem;line-height:1.25;font-weight:650;overflow-wrap:anywhere;
+ min-width:0;font-size:.86rem;line-height:1.25;font-weight:600;overflow-wrap:anywhere;
 }
-#deliveryForm .recipientSummary [data-recipient-name]{font-weight:750;color:#111}
+#deliveryForm .recipientSummary [data-recipient-name]{font-weight:750}
 #deliveryForm .recipientSummary [data-recipient-document]{font-variant-numeric:tabular-nums}
-#deliveryForm .recipientSummary [data-recipient-company]{padding-inline-end:26px}
-#deliveryForm .recipientSummary>span:last-child{position:relative}
+#deliveryForm .recipientSummary>span:last-child{position:relative;padding-inline-end:28px}
 #deliveryForm .recipientSummary>span:last-child::after{
  content:"";position:absolute;right:12px;top:50%;width:6px;height:6px;
  border:solid #36546a;border-width:0 2px 2px 0;transform:translateY(-70%) rotate(45deg);
 }
-#deliveryForm .recipientSummary:is(:hover,:focus-visible){outline:2px solid #397497;outline-offset:1px}
-@media(min-width:40rem){
+#deliveryForm .recipientSummary:hover{--summary-edge:#7795a9}
+#deliveryForm .recipientSummary:focus-visible{outline:2px solid #397497;outline-offset:1px}
+@media(min-width:30rem){
  #deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
-  grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);
+  grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);padding-block:6px;row-gap:8px;
  }
- #deliveryForm .recipientSummary>span:nth-child(2){border-block-start:0}
- #deliveryForm .recipientSummary>span:nth-child(even){border-inline-start:1px solid #cbd3da}
+ #deliveryForm .recipientSummary>span{
+  grid-template-columns:minmax(0,1fr);align-content:start;gap:2px;
+ }
 }
-@media(min-width:76rem){
+@media(min-width:48rem){
+ /* El contorno interior conserva el ancho del formulario. Empresa empieza justo bajo DESMIN. */
  #deliveryForm[data-delivery-mode="assignment"] .recipientSummary:not([hidden]){
-  grid-template-columns:minmax(0,38fr) minmax(15rem,19fr) minmax(0,26fr) minmax(0,17fr);
+  grid-template-columns:38% max(8.25rem,19%) minmax(0,1fr) calc((var(--company-width) - var(--company-caption)) / 2);
  }
- #deliveryForm .recipientSummary>span+span{border-block-start:0;border-inline-start:1px solid #cbd3da}
- #deliveryForm .recipientSummary>span:first-child{--segment-caption:calc(6.2rem - 1px)}
- #deliveryForm .recipientSummary>span:nth-child(3){--segment-caption:4.6rem}
- #deliveryForm .recipientSummary>span:last-child{--segment-caption:5.5rem}
+ #deliveryForm .recipientSummary>span:last-child{padding-inline-start:0}
 }
 #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCompany{
  position:relative;border:0;padding:0;padding-inline-start:var(--company-caption);gap:0;
