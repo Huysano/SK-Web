@@ -311,6 +311,38 @@ function matchesItemSearch(text,number,query){
  if(/^\d+$/.test(q)&&String(number??'').trim())return String(number).trim()===q;
  return !q||haystack.includes(q);
 }
+  function setupDeliveryDropdowns(){
+    const form=$('#deliveryForm'),panels=form.querySelectorAll('.plazaItemViewport');
+    const wide=window.matchMedia('(min-width:721px)');
+    // Medir al abrir y al mover el formulario. El desplazamiento interno de la lista
+    // no cambia la posición del campo ni debe volver a calcular el alto.
+    function fit(){
+      if(!wide.matches||form.dataset.deliveryMode!=='assignment')return;
+      const panel=Array.from(panels).find(node=>node.getClientRects().length);
+      if(!panel)return;
+      const field=panel.parentElement.getBoundingClientRect(),bounds=form.getBoundingClientRect();
+      const outside=field.bottom<=0||field.top>=window.innerHeight;
+      panel.classList.toggle('fieldOffscreen',outside);
+      if(outside)return;
+      const back=$('#plazaBack')?.getBoundingClientRect();
+      const bottom=Math.min(window.innerHeight,back?.height?back.top:window.innerHeight)-8;
+      const below=bottom-field.bottom-4,above=field.top-12;
+      const flip=below<160&&above>below;
+      panel.classList.toggle('aboveField',flip);
+      panel.style.setProperty('--picker-left',bounds.left+'px');
+      panel.style.setProperty('--picker-width',bounds.width+'px');
+      panel.style.setProperty('--picker-top',(flip?field.top-4:field.bottom+4)+'px');
+      panel.style.setProperty('--picker-room',Math.max(0,flip?above:below)+'px');
+    }
+    const visibility=new MutationObserver(fit);
+    for(const panel of panels){
+      visibility.observe(panel,{attributes:true,attributeFilter:['hidden']});
+      visibility.observe(panel.parentElement,{attributes:true,attributeFilter:['class']});
+    }
+    new ResizeObserver(fit).observe(form);
+    window.addEventListener('resize',fit);
+    window.addEventListener('scroll',fit,{passive:true});
+  }
   function setupItemSearch(form,title){
     const delivery=form.id==='deliveryForm';
     const showAllItems=()=>delivery&&deliveryMode==='assignment';
@@ -2106,7 +2138,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     const style=document.createElement('style');style.textContent='.recipientCompany{display:flex;gap:12px;border:1px solid #b9c8d3;border-radius:10px;padding:12px;grid-column:1/-1}.recipientCompany legend{font-weight:800}.recipientCompany label{flex:1;display:flex;align-items:center;gap:8px;padding:12px;border:1px solid #c4cacf;border-radius:8px;cursor:pointer}.recipientCompany input{width:20px;height:20px;margin:0}.recipientCompany label:has(input:checked){background:#e1eff8;border-color:#173d59}.inventoryQuery form{display:block}.inventoryQuery .recentMovementList{margin:16px 0}.stockBalance{font-weight:800;padding:16px;background:#eaf1f6;border-radius:10px}.inventoryQuery h3{margin-top:20px}';document.head.append(style);renderInventoryQueries();
   }
 
-  injectItemSearchStyle();setupDeliveryForm();setupDeliveryAssetSearch();setupIncomeForm();setupItemSearch($('#deliveryForm'),'Buscar elemento a entregar');setupItemSearch($('#incomeForm'),'Buscar elemento a ingresar');renderDeliveryDraft();renderIncomeDraft();setupRegisterMenu();setupQueryMenu();setupInventoryQueries();setupSessionHeader();$('#sessionWelcomeStart').addEventListener('click',closeWelcomeMessage);$('#sessionWelcome').addEventListener('click',event=>{if(event.target.id==='sessionWelcome')closeWelcomeMessage()});
+  injectItemSearchStyle();setupDeliveryForm();setupDeliveryAssetSearch();setupIncomeForm();setupItemSearch($('#deliveryForm'),'Buscar elemento a entregar');setupItemSearch($('#incomeForm'),'Buscar elemento a ingresar');setupDeliveryDropdowns();renderDeliveryDraft();renderIncomeDraft();setupRegisterMenu();setupQueryMenu();setupInventoryQueries();setupSessionHeader();$('#sessionWelcomeStart').addEventListener('click',closeWelcomeMessage);$('#sessionWelcome').addEventListener('click',event=>{if(event.target.id==='sessionWelcome')closeWelcomeMessage()});
   window.SKPlaza={assetPickerRows,renderAssetPicker,assetQueryMatcher,assetProjection:plazaAssetProjection,incomeSupplier,clearIncomeAsset,getIncomeAssetItem:()=>findItem(incomeAssetItemId),incomeHasAsset:id=>incomeDraft.some(row=>row.assetId===id),openPersonHistory,recipientDestinationChanged,post,getData:()=>data,getHistoryData:plazaHistoryData,getView:()=>currentView,getUser:()=>user,movementShift,movementTimes,resetMovementTime,saveData:persistLocalChange,sync,renderRecentQueries,refreshDelivery:updateDeliveryFields,updatePendingBadge,renderRecipients:null,validateDeliveryRecipient,validateIncomeCollaborator,resumeDeliveryAfterCollaborator:async()=>{if(!pendingDeliveryAfterCollaborator)return false;pendingDeliveryAfterCollaborator=false;return saveDeliveryBatch($('#deliveryForm'))}};
   const mineExitForm=window.SKPlazaMineExits.mount({...window.SKPlaza,uuid,esc,isFixedItem,itemName,assetLabel,assetSelectionLabel,assetAvailableForDelivery,assetDeliveryBlockReason,recipientSnapshot});
   $('#app').addEventListener('click',event=>{
