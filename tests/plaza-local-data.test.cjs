@@ -86,6 +86,7 @@ function client(){
   const node=()=>({value:'',hidden:false,textContent:'',dataset:{},classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){},addEventListener(){}});
   Object.assign(c.ctx,{document:{hidden:false,querySelector(s){if(!nodes.has(s))nodes.set(s,node());return nodes.get(s)}},sessionStorage:{getItem:k=>k==='skPlazaToken'?'test':k==='skPlazaUser'?JSON.stringify({documento:'operator'}):null},console,crypto:require('node:crypto').webcrypto,alert:msg=>alerts.push(msg),setTimeout(){return 1},clearTimeout(){},Event:class{},navigator:{onLine:true},localStorage:{...c.localStorage,setItem:(k,v)=>{if(k==='skPlazaData')throw new Error('legacy storage write');c.rows.set(k,v)}}});
   Object.assign(c.ctx.window,{alert:msg=>alerts.push(msg),addEventListener(){},dispatchEvent(){},SK_SYNC_CONFIG:{apiUrl:'test'}});
+  vm.runInContext(read('spare-groups.js'),c.ctx);
   const source=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
   vm.runInContext(source+'\nrender=()=>{};window.audit={sync,get:()=>data,set:value=>{data=value;appReady=true},post:fn=>{post=fn},saveDeliveryBatch,saveIncomeBatch,prepareDelivery:rows=>{deliveryDraft=rows;validateDeliveryRecipient=()=>true;movementShift=()=>({});discardDeliveryForm=()=>{};renderRecentQueries=()=>{}},incomeSupplier,validateIncomeCollaborator,prepareIncome:rows=>{incomeDraft=rows;movementShift=()=>({});discardIncomeForm=()=>{};renderRecentQueries=()=>{}}};})();',c.ctx);
   return{...c,nodes,alerts,audit:c.ctx.window.audit};

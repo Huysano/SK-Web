@@ -14,6 +14,7 @@
   const keeper=form.querySelector('[data-keeper]'),recipient=form.querySelector('[data-person]');
   const recipientLabel=form.querySelector('[data-person-label]'),itemField=form.querySelector('#warehouseItemField');
   const dateField=fields.fechaISO?.closest('label'),assetField=form.querySelector('[data-asset]');
+  const equipmentField=form.querySelector('[data-chain-equipment]');
   const quantityField=fields.quantity?.closest('label'),destinationField=form.querySelector('[data-destination]');
   const notesField=fields.notes?.closest('label'),submit=form.querySelector('button[type="submit"]');
   const controls=[fields.assetId,fields.quantity,fields.destination,fields.notes];
@@ -137,9 +138,9 @@
      {node:submit,original:submit.textContent,value:title}
     ]
    };
-   const moved=new Set([dateField,keeper,recipient,itemField,...spareFields,assetField,quantityField,destinationField,notesField,submit]);
+   const moved=new Set([dateField,keeper,recipient,itemField,...spareFields,assetField,equipmentField,quantityField,destinationField,notesField,submit]);
    timeRow.append(dateField,hourLabel);
-   details.replaceChildren(detailsTitle,assetField,quantityField,destinationField,notesField);
+   details.replaceChildren(detailsTitle,assetField,...(equipmentField?[equipmentField]:[]),quantityField,destinationField,notesField);
    actions.append(submit,cancel);
    // Mover los nodos conserva selectores, calendario, validaciones y manejadores originales.
    form.replaceChildren(timeRow,keeper,recipient,itemField,...spareFields,details,...children.filter(node=>!moved.has(node)),actions);

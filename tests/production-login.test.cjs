@@ -84,7 +84,7 @@ function noticeContext(){
   return nodes.get(id);
  };
  const c=vm.createContext({byId,session:savedSession,state:{lastSyncAt:'2026-11-10T19:52:00Z'},navigator:{onLine:false},syncing:false,syncFailed:false,canSync:()=>true,paint(){},window:{addEventListener(){}},setInterval(){}});
- vm.runInContext(app.slice(app.indexOf('function syncAge('),app.indexOf('if(invitation){')),c);
+ vm.runInContext(app.slice(app.indexOf('function syncAge('),app.indexOf('function redirectLegacyInvitation(')),c);
  return c;
 }
 test('offline screen uses Spanish local dates and opens saved records without a network call',()=>{

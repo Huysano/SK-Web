@@ -40,7 +40,6 @@ let session=null,state={},draft=[],syncing=false,saving=false;
 const sessionPolicy=window.SKEntry.sessionPolicy('production',()=>session?.token,message=>closeSession(true,message));
 try{session=JSON.parse(localStorage.getItem(sessionKey)||'null');}catch{}
 
-const invitation=new URLSearchParams(location.hash.slice(1)).get('invitation');
 const displayDate=value=>value?value.split('-').reverse().join('/'):'';
 function parseDate(value){
  const match=value.trim().match(/^(\d{2})(\/?)(\d{2})\2(\d{4})$/);
@@ -1304,11 +1303,6 @@ byId('login').querySelector('button').disabled=false;
 byId('accessStatus').textContent=sessionPolicy.notice();
 setInterval(refreshShift,15000);
 window.addEventListener('focus',refreshShift);
-submitAccess('activate',async values=>{
- await api('accessInvitationAccept',{...values,invitation,expectedScope:'production'});history.replaceState(null,'',location.pathname);
- byId('activate').reset();byId('activate').hidden=true;byId('login').hidden=false;byId('login').elements.document.value=values.document;
- status('Acceso activado. Ingresa con tu nueva contraseña.');
-});
 byId('logout').onclick=()=>closeSession(false);
 function closeSession(forced,message=''){
  if(!forced)sessionPolicy.signedOut?.();
@@ -1386,14 +1380,20 @@ byId('refreshOfflineData').onclick=async event=>{
 window.addEventListener('focus',paintOfflineEntry);
 window.addEventListener('online',paintOfflineEntry);
 setInterval(paintOfflineEntry,60000);
-if(invitation){
- byId('login').hidden=true;
- api('accessInvitationInfo',{invitation}).then(info=>{
-  if(info.scope!=='production')throw new Error('Esta invitación corresponde a otra aplicación');
-  byId('activate').elements.document.value=info.document;byId('activate').hidden=false;
- }).catch(error=>{status(error.message);byId('login').hidden=false});
-}else if(document.readyState!=='complete')document.addEventListener('DOMContentLoaded',()=>openWorkspace().catch(error=>status(error.message)),{once:true});
-else openWorkspace().catch(error=>status(error.message));
+function redirectLegacyInvitation(){
+ const hash=new URLSearchParams(location.hash.slice(1));
+ if(!hash.has('invitation'))return false;
+ byId('access').hidden=true;
+ const url=new URL('../crear-acceso.html?app=production',location.href);
+ url.hash='invite='+encodeURIComponent(hash.get('invitation'));
+ location.replace(url.href);
+ return true;
+}
+window.addEventListener('hashchange',redirectLegacyInvitation);
+if(!redirectLegacyInvitation()){
+ if(document.readyState!=='complete')document.addEventListener('DOMContentLoaded',()=>openWorkspace().catch(error=>status(error.message)),{once:true});
+ else openWorkspace().catch(error=>status(error.message));
+}
 const workerRegistration=navigator.serviceWorker?.register('sw.js',{updateViaCache:'none'})
  .catch(error=>console.error(error));
 

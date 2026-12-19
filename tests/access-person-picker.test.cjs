@@ -12,14 +12,15 @@ const seed=[
  {id:'inactive',nombre:'Inactivo',documento:'333',active:false}
 ];
 function app(scope='plaza',{owner=true,failAccess=false,adminRoles=['assistant','admin'],productionUsers=()=>({users:[]}),createInvite,renewForSync,waitForLoginRenewal}={}){
- let click,dialog;const nodes={},requests=[];
+ let click,dialog,copied;const nodes={},requests=[];
  const document={readyState:'loading',activeElement:null,querySelector:()=>null,getElementById:()=>null,
   addEventListener(type,handler){if(type==='click')click=handler},createElement:make,createTextNode:textContent=>({textContent}),body:{append(node){dialog=node}}};
  function make(tag){
   const node={tag,children:[],value:'',hidden:false,disabled:false,attrs:{},style:{},classList:{
     toggle(name,enabled){if(enabled)this.names.add(name);else this.names.delete(name)},names:new Set()
    },
-   append(...children){this.children.push(...children);for(const child of children)child.parent=this},
+   get childElementCount(){return this.children.length},
+   append(...children){this.children.push(...children);for(const child of children){child.parent=this;if(tag==='dialog'&&child.className?.includes('accessWarehouse'))nodes.warehouse=child}},
    replaceChildren(...children){this.children=[];this.textContent='';this.append(...children)},
    setAttribute(name,value){this.attrs[name]=value},contains(other){return this===other||this.children.some(child=>child.contains?.(other))},
    focus(){document.activeElement=this;this.onfocus?.()},scrollIntoView(){},add(option){this.append(option);if(!this.value)this.value=option.value},
@@ -27,9 +28,9 @@ function app(scope='plaza',{owner=true,failAccess=false,adminRoles=['assistant',
    showModal(){this.open=true},close(){this.open=false}
   };
   if(tag==='dialog')Object.defineProperty(node,'innerHTML',{set(){
-   for(const selector of ['[data-active]','[data-results]','[data-manage]','#accessPersonSearch','[role=status]','[data-copy]','[data-person-info]','[data-document]','[data-company]','h2','[data-close]','.accessPersonField'])nodes[selector]=make('div');
+   for(const selector of ['[data-active]','[data-pending]','[data-invitations]','[data-results]','[data-manage]','#accessPersonSearch','[role=status]','[data-copy]','[data-person-info]','[data-document]','[data-company]','h2','[data-close]','.accessPersonField'])nodes[selector]=make('div');
    nodes['.accessPersonField'].append(nodes['#accessPersonSearch'],nodes['[data-results]']);
-   nodes['[data-active]'].closest=()=>({before:section=>{nodes.warehouse=section}});
+   nodes['[data-invitations]'].querySelector=()=>make('summary');
    for(const key of ['[data-results]','[data-manage]','[data-person-info]'])nodes[key].hidden=true;
   }});
   return node;
@@ -37,19 +38,20 @@ function app(scope='plaza',{owner=true,failAccess=false,adminRoles=['assistant',
  const window={addEventListener(){},SKAdminAuth:{isAdmin:()=>owner,renewForSync,waitForLoginRenewal,async request(action,data){
   requests.push({action,data});
   if(action==='adminUsersList'){if(failAccess)throw Error('Offline');return {users:[],adminRoles}}
-  if(action==='desminUsers')return {users:[]};
+  if(['desminUsers','obrasUsers','selectivosUsers','laborUsers'].includes(action))return {users:[],scope:action.replace('Users','')};
   if(action==='productionUsers')return productionUsers();
   if(action==='plazaChangeActiveRole')return {personId:data.personId,plazaRole:data.role,updatedAt:'2026-11-24'};
   if(action==='accessInvitationCreate')return createInvite?createInvite(data):{token:'test-token',plazaRole:data.plazaRole,productionRole:data.productionRole,adminRole:data.adminRole};
   throw Error('Unexpected request: '+action);
  }}};
  vm.runInNewContext(source,{document,window,console,all:async()=>structuredClone(seed),put:async()=>{},URL,location:{href:'https://example.test/SK-Web/'},queueMicrotask,
-  Option:class{constructor(text,value){this.textContent=text;this.value=value}},navigator:{clipboard:{writeText:async()=>{}}},confirm:()=>false});
- const trigger={id:scope==='desmin'?'desminUsersBtn':scope==='admin'?'adminUsersBtn':scope==='production'?'productionUsersBtn':''};
+  Option:class{constructor(text,value){this.textContent=text;this.value=value}},navigator:{clipboard:{writeText:async value=>{copied=value}}},confirm:()=>false});
+ const trigger={id:scope==='plaza'?'':scope+'UsersBtn'};
  const open=async()=>{click({target:{closest:()=>trigger},preventDefault(){},stopImmediatePropagation(){}});await tick()};
  const search=async value=>{const input=nodes['#accessPersonSearch'];input.focus();input.value=value;input.oninput();await tick()};
  const results=()=>nodes['[data-results]'].children;
  return{open,search,results,nodes,requests,document,dialog:()=>dialog,
+  async copy(){await nodes['[data-copy]'].children.find(node=>node.textContent==='Copiar enlace').onclick();return new URL(copied)},
   role(value){nodes['[data-manage]'].children.flatMap(node=>node.children).find(node=>node.tag==='select').value=value},
   choose(index=0){results()[index].onclick()},
   generate:async()=>{nodes['[data-manage]'].children.find(node=>node.tag==='button').onclick();await tick()}};
@@ -191,7 +193,7 @@ test('si vence la sesión al generar, permite renovarla y reintentar con el mism
 
 test('un administrador puede corregir el rol de una cuenta de Plaza activa sin generar una invitación',async()=>{
  const s=app();await s.open();
- s.nodes['[data-active]'].children[0].children.find(n=>n.textContent==='Gestionar accesos').onclick();
+ s.nodes['[data-active]'].children[0].children.flatMap(n=>n.children).find(n=>n.textContent==='Gestionar accesos').onclick();
  const controls=s.nodes['[data-manage]'].children,select=controls.flatMap(node=>node.children).find(n=>n.tag==='select');
  const save=controls.find(n=>n.textContent==='Guardar rol');
  assert.equal(save.hidden,true);
@@ -213,4 +215,16 @@ test('DESMIN ofrece solo roles de bodega y usa sus propias invitaciones',async()
  assert.equal(s.requests.at(-1).data.scope,'desmin');
  assert.equal(s.requests.at(-1).data.desminRole,'warehouse');
  assert.ok(s.requests.some(row=>row.action==='desminUsers'));
+});
+
+test('las invitaciones copiadas abren Crear acceso para la app y conservan el código completo',async()=>{
+ for(const scope of ['production','plaza','admin','desmin','obras','selectivos','labor']){
+  const token='test+/= token';
+  const s=app(scope,{createInvite:data=>({...data,token})});
+  await s.open();await s.search('ana');s.choose();await s.generate();
+  const url=await s.copy();
+  assert.equal(url.pathname,'/SK-Web/crear-acceso.html');
+  assert.equal(url.searchParams.get('app'),scope);
+  assert.equal(new URLSearchParams(url.hash.slice(1)).get('invite'),token);
+ }
 });

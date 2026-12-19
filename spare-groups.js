@@ -24,6 +24,13 @@
       item.CI_ALIAS_SECUNDARIO,item.CI_ALIAS_TERCIARIO];
     return [...new Set(names.map(clean).filter(Boolean))];
   }
+  function isChainsawChain(item){
+    return [rawName(item),...aliases(item)].some(name=>{
+      const normalized=normalize(name.normalize('NFKD')).replace(/⁄/g,'/');
+      if(!/^(?:cadenas?|moto\s*sierras?)\b/.test(normalized))return false;
+      return /\bcadenas?\b/.test(normalized)&&/\b3\s*\/\s*8\b/.test(normalized)&&/\bmoto\s*sierras?\b/.test(normalized);
+    });
+  }
   function aliasLine(item,search){
     if(!clean(search)||!item)return '';
     const names=aliases(item);
@@ -60,5 +67,5 @@
     const groups=types.map(type=>({type,label:groupName(type),items:parts(active,type)})).filter(group=>group.items.length&&(!q||normalize(typeLabel(group.type)).includes(q)||group.items.some(item=>matches(item,q))));
     return [...groups,...active.filter(item=>!key(item)&&matches(item,query)).map(item=>({item}))];
   }
-  window.SKSpareGroups={types,key,typeLabel,groupName,partName,recordName,aliases,aliasLine,matches,parts,entries};
+  window.SKSpareGroups={types,key,typeLabel,groupName,partName,recordName,aliases,isChainsawChain,aliasLine,matches,parts,entries};
 })();

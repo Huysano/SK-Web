@@ -115,7 +115,7 @@ function historyColumns_(series, row) {
   const reversal = !!row.reversalOf || row.movementType === 'REVERSIÓN';
   const author = row.operatorName || row.recordedByName || row.registradoPorNombre || row.registeredBy || row.registradoPor;
   return [series,row.id,row.movementType || row.kind || row.action || series,
-    row.itemId || row.partId || row.after?.partId || null,row.assetId || null,
+    row.itemId || row.partId || row.after?.partId || null,row.assetId || row.equipmentAssetId || null,
     row.sourceCreatedAt || row.recordedAt || row.at || null,row.fechaISO || row.date || row.createdAt || null,
     row.syncedAt || null,row.quantity ?? row.cantidad ?? null,row.balanceBefore ?? null,row.balanceAfter ?? null,
     reversal || typeof author !== 'string' ? null : author,reversal ? null : row.actorRole || row.recordedByRole || null,

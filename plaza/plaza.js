@@ -107,6 +107,7 @@ const deviceAccess=createDeviceAccess('sk-plaza');
   const warehouseLabel=()=>satellites[warehouseId]?.label||'Producción';
   const warehouseForRoute=route=>Object.keys(satellites).find(id=>satellites[id].route===route);
   function allowsDeliveryItem(item){
+    if(deliveryMode!=='warehouse'&&window.SKSpareGroups.isChainsawChain(item))return false;
     if(deliveryMode==='loan')return permitsLoan(item);
     if(deliveryMode==='warehouse'){
       const active=value=>['true','si','1','yes'].includes(norm(value));
@@ -575,8 +576,12 @@ function matchesItemSearch(text,number,query){
   function currentDeliveryItem(){
     const form=$('#deliveryForm'),item=findItem(form.elements.itemId.value),loan=deliveryMode==='loan';
     if(!item){alert(loan?'Selecciona el elemento a prestar.':'Selecciona el elemento a entregar.');return null}
-    if(!loan&&!allowsDeliveryItem(item)){alert(deliveryMode==='warehouse'?warehouseLabel()+' no recibe este elemento.':'Los activos fijos se registran en otra opción de salida.');return null}
-    if(loan&&!permitsLoan(item)){alert('Este elemento no permite préstamos en Criterios de inventario.');return null}
+    if(!allowsDeliveryItem(item)){
+      if(window.SKSpareGroups.isChainsawChain(item))alert('La cadena 3/8 para motosierra solo puede salir de Plaza Blending por Traslado a bodegas.');
+      else if(loan)alert('Este elemento no permite préstamos en Criterios de inventario.');
+      else alert(deliveryMode==='warehouse'?warehouseLabel()+' no recibe este elemento.':'Los activos fijos se registran en otra opción de salida.');
+      return null;
+    }
     const fixed=isFixedItem(item),quantity=fixed?1:Number(form.elements.quantity.value),asset=fixed?(data.assets||[]).find(row=>row.id===form.elements.assetId.value):null;
     const selected={itemId:item.id,assetId:asset?.id};
     if((!fixed||asset)&&deliveryDraft.some(row=>deliveryLineKey(row)===deliveryLineKey(selected))){
@@ -760,6 +765,10 @@ function matchesItemSearch(text,number,query){
   function recipientSnapshot(id){const person=(data.personal||[]).find(row=>row.id===id);return {recipientName:person?.nombre||[person?.primerNombre,person?.segundoNombre,person?.primerApellido,person?.segundoApellido].filter(Boolean).join(' '),recipientDocument:person?.documento||person?.document||'',recipientArea:person?.area||'',recipientCargo:person?.cargo||''}}
   async function saveDeliveryBatch(form){if(deliverySaving||(!deliveryDraft.length&&!form.elements.itemId.value))return false;if(form.elements.itemId.closest?.('label')?._validateItemSearch?.()===false)return false;let shift;try{shift=movementShift()}catch(error){alert(error.message);return false}deliverySaving=true;updateDeliveryButtons(form);try{const recipientCompany=form.elements.recipientCompany.value,recipientCompanies=deliveryMode==='loan'?['SK','DESMIN','ARIS MINING']:['SK','DESMIN'];if(!recipientCompanies.includes(recipientCompany)){alert('Selecciona la EMPRESA RECEPTORA: '+recipientCompanies.join(', ')+'.');return false}const batch=deliveryDraft.map(row=>({...row}));if(form.elements.itemId.value){const row=currentDeliveryItem();if(!row)return false;batch.push(row)}if(!batch.length){alert('Agrega por lo menos un elemento a la entrega.');return false}if(batch.some(row=>!allowsDeliveryItem(findItem(row.itemId)))){alert('Un elemento ya no está habilitado para esta salida. Revisa el registro.');return false}if(recipientCompany==='ARIS MINING'&&batch.some(row=>norm(row.deliveryType)!=='prestamo')){alert('ARIS MINING solo está disponible para préstamos.');return false}const incompleteEpp=batch.find(row=>replacementApplies(findItem(row.itemId),row)&&!validReplacement(row.bringsReplacement));if(incompleteEpp){alert(`Falta TRAE REPOSICIÓN para ${incompleteEpp.itemName||itemName(findItem(incompleteEpp.itemId))}. Selecciona SÍ, NO o PRIMERA ENTREGA en su tarjeta.`);return false}for(const row of batch)if(!replacementApplies(findItem(row.itemId),row))delete row.bringsReplacement;if(batch.some(row=>row.deliveryType==='PRÉSTAMO'&&!permitsLoan(findItem(row.itemId)))){alert('Uno de los elementos ya no permite préstamo. Revisa Criterios de inventario.');return false}const recipientId=form.elements.recipientId.value;if(!recipientId){alert('Busca y selecciona el colaborador que recibe.');return false}if(!validateDeliveryRecipient(recipientId)){pendingDeliveryAfterCollaborator=true;return false}pendingDeliveryAfterCollaborator=false;const seen=new Set();
     for(const draft of batch){
+      if(window.SKSpareGroups.isChainsawChain(findItem(draft.itemId))&&
+          (draft.exitKind!=='warehouse'||draft.destinationWarehouseId!==warehouseId||draft.deliveryType!=='TRASLADO A BODEGAS')){
+        alert('Vuelve a seleccionar la cadena 3/8 en Traslado a bodegas.');return false;
+      }
       const key=deliveryLineKey(draft);
       if(seen.has(key)){showDuplicateDeliveryItem(draft);return false}
       seen.add(key);

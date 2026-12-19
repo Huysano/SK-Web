@@ -287,12 +287,10 @@ async function open(scope){
    if(scope==='production'&&(result.productionRole!==data.productionRole||(data.productionRoles.includes('warehouse')&&JSON.stringify(result.productionRoles)!==JSON.stringify(data.productionRoles))))throw new Error('Actualiza y despliega Code.gs para asignar roles de Producción.');
    if(satellite&&(result.scope!==scope||result[scope+'Role']!==role))throw new Error('La base central no confirmó el rol en '+app.name+'.');
    if(!result.token)throw new Error('El servicio no devolvió una invitación.');
-   const url=new URL(scope==='production'?'produccion/':'crear-acceso.html',location.href);
-   if(scope==='production')url.hash=new URLSearchParams({invitation:result.token});
-   else url.searchParams.set('invite',result.token);
-   if(satellite)url.searchParams.set('app',scope);
+   const url=new URL('crear-acceso.html',location.href);
+   url.searchParams.set('app',scope);
+   url.hash='invite='+encodeURIComponent(result.token);
    if(scope==='labor'){
-    url.searchParams.set('app','labor');
     const account=access.find(other=>same(other,row));
     if(!account){
      access.push({...row,role:data.laborRole,pending:true});renderActive();

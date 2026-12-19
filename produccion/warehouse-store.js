@@ -77,6 +77,7 @@
    if(!receipt||!['accepted','already-applied','rejected'].includes(receipt.status))throw new Error('Confirmación no válida.');
    if(receipt.closedTestAssetId!==undefined&&(receipt.status!=='rejected'||!belongsToClosedTest(request,receipt.closedTestAssetId)))throw new Error('El cierre de prueba no corresponde al movimiento enviado.');
    if(receipt.status!=='rejected'&&saved?.requestSignature!==JSON.stringify(clean(request)))throw new Error('El movimiento confirmado no coincide con lo enviado.');
+   if(receipt.status!=='rejected'&&request.equipmentAssetId&&saved?.equipmentAssetId!==request.equipmentAssetId)throw new Error('El servicio no confirmó la motosierra del consumo. Se conserva el movimiento pendiente.');
    if(receipt.status!=='rejected'&&scope==='obras'&&request.kind==='delivery'&&request.horaRegistro!==undefined&&saved?.horaRegistro!==request.horaRegistro)throw new Error('El servicio no confirmó la hora de la entrega. Se conserva el movimiento pendiente.');
   }
   return receipts;

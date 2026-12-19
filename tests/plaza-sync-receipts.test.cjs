@@ -14,7 +14,7 @@ function client(){
  const storage=new Map(),nodes=new Map();
  const node=()=>({value:'',hidden:false,textContent:'',dataset:{},classList:{add(){},remove(){}},setAttribute(){},removeAttribute(){},addEventListener(){}});
  const ctx=vm.createContext({document:{querySelector(selector){if(!nodes.has(selector))nodes.set(selector,node());return nodes.get(selector)}},alert(){},window:{SKEntry:entry,SK_SYNC_CONFIG:{apiUrl:'https://script.google.com/macros/s/test/exec'},alert(){},addEventListener(){},dispatchEvent(){}},sessionStorage:{setItem(){},getItem:key=>key==='skPlazaToken'?'test':key==='skPlazaUser'?JSON.stringify({id:'operator',documento:'operator',role:'plaza_operator'}):null},localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},navigator:{onLine:true},console,crypto:require('node:crypto').webcrypto,setTimeout(){return 1},clearTimeout(){},Event:class Event{}});
- vm.runInContext(read('asset-history.js'),ctx);vm.runInContext(read('asset-record-rules.js'),ctx);
+ vm.runInContext(read('spare-groups.js'),ctx);vm.runInContext(read('asset-history.js'),ctx);vm.runInContext(read('asset-record-rules.js'),ctx);
  ctx.window.SKPlazaLocal={write:async next=>{persisted=JSON.stringify(next)}};
  const start=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
  vm.runInContext(start+'\nrender=()=>{};movementShift=()=>({});window.audit={sync,queryStock,availableAssets,mode:value=>{deliveryMode=value},get:()=>data,set:value=>{data=value;appReady=true;window.SKPlazaLocal.write(value)},post:fn=>{post=fn},periodicSync,refreshSharedData,refreshSyncedView,setView:view=>{currentView=view},expireAttempt:()=>{lastSyncAttempt=0},saveDeliveryBatch,prepareDelivery:rows=>{deliveryDraft=rows;validateDeliveryRecipient=()=>true;discardDeliveryForm=()=>{};renderRecentQueries=()=>{}}};})();',ctx);
@@ -422,4 +422,20 @@ test('Plaza permite trasladar el único activo de prueba de una clase con existe
  assert.equal(await c.api.saveDeliveryBatch(form),true);
  assert.equal(c.api.get().blendingDeliveries[0].isTestAsset,true);
  assert.equal(c.api.queryStock(criterion),0);
+});
+
+test('la cadena de motosierra solo se guarda en Plaza como traslado a la bodega elegida',async()=>{
+ const c=client(),chain={id:'c',name:'Cadena ⅜ para motosierra',allowLoan:true};
+ c.api.set({personal:[{id:'p'}],assets:[],inventoryCriteria:[chain],inventoryStock:[{id:'stock-c',itemId:'c',quantity:3}],blendingIncomes:[],blendingDeliveries:[]});
+ const form={elements:{itemId:{value:''},recipientId:{value:'p'},recipientCompany:{value:'SK'}},querySelector:()=>({})};
+ const row={itemId:'c',itemName:chain.name,quantity:2},transfer={...row,exitKind:'warehouse',deliveryType:'TRASLADO A BODEGAS',destinationWarehouseId:'production'};
+ for(const [mode,draft] of [['assignment',row],['loan',{...row,deliveryType:'PRÉSTAMO'}],['warehouse',row],['warehouse',{...transfer,destinationWarehouseId:'desmin'}]]){
+   c.api.mode(mode);c.api.prepareDelivery([draft]);
+   assert.equal(await c.api.saveDeliveryBatch(form),false);
+   assert.equal(c.api.get().inventoryStock[0].quantity,3);
+   assert.equal(c.api.get().blendingDeliveries.length,0);
+ }
+ c.api.prepareDelivery([transfer]);assert.equal(await c.api.saveDeliveryBatch(form),true);
+ assert.equal(c.api.get().inventoryStock[0].quantity,1);
+ assert.equal(c.api.get().blendingDeliveries[0].syncState,'pending');
 });

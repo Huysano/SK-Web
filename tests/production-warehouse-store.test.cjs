@@ -107,3 +107,15 @@ test('el cierre quita confirmados y pendientes de la prueba sólo en la cuenta s
  assert.equal((await store.read('otra-cuenta')).pending[0].id,tarde.id);
  await assert.rejects(store.reconcile(account,{...base,reset:true},[]),/cierre/);
 });
+
+test('el consumo en una bodega conserva el equipo y el pendiente hasta recibir la identidad confirmada',async()=>{
+ const {store}=runtime(),request={...op('cadena'),kind:'delivery',equipmentAssetId:'sierra'};
+ await store.queue('a',request);
+ for(const id of [undefined,'otra']){
+  const result=response([request]);result.rows[0].equipmentAssetId=id;
+  await assert.rejects(store.reconcile('a',result,[request]),/no confirmó la motosierra/);
+  const local=await store.read('a');assert.equal(local.pending[0].equipmentAssetId,'sierra');assert.equal(local.records.length,0);
+ }
+ await store.reconcile('a',response([request]),[request]);
+ const local=await store.read('a');assert.equal(local.pending.length,0);assert.equal(local.records[0].equipmentAssetId,'sierra');
+});

@@ -48,7 +48,7 @@
    <small id="${id}Info" hidden></small>
   </div>`;
  }
- panel.innerHTML='<div class="warehouseHeading"><h2>BODEGA DE PRODUCCIÓN</h2><button type="button" id="warehouseInfoToggle" aria-label="Información de la bodega" aria-expanded="false" aria-controls="warehouseNote">i</button></div><p id="warehouseNote" class="warehouseHint" hidden></p><div class="warehouseActions" role="group" aria-label="Tareas de bodega"></div><p id="warehouseStatus" role="status" aria-live="polite"></p><div id="warehousePending"></div><div id="warehouseReturnPicker" hidden><label>BUSCAR PRÉSTAMO<input id="warehouseReturnSearch" type="search" placeholder="Elemento, marca, serial, nombre o documento" autocomplete="off"></label><div id="warehouseReturnList"></div></div><form id="warehouseForm" hidden>'+personField('keeper','BODEGUERO/A DE TURNO')+'<strong data-return-summary class="wide" hidden></strong><label class="wide" id="warehouseItemField"><span data-item-caption>SELECCIONE ELEMENTO A ENTREGAR</span><select name="itemId" required></select></label><label data-asset-mode class="wide" hidden>ACTIVO<select name="assetMode"><option value="registered">Registrado</option><option value="new">Registrar activo nuevo</option></select></label><div data-new-asset class="wide" hidden><label>SERIAL<input name="newSerial" maxlength="160"></label><label>MODELO<input name="newModel" maxlength="100"></label><label>MARCA COMERCIAL<input name="newBrand" maxlength="100"></label><label>MARCA O NÚMERO ANTERIOR<input name="newMark" maxlength="100"></label><label>NÚMERO DE CLASE (YT / COLUMNA)<input name="newNumber" maxlength="30"></label><label>MINA PROPIETARIA<input name="newMine" value="Sandra K" maxlength="100"></label><label>ASIGNADA A<select name="newInitialArea"></select></label><label>LONGITUD<input name="newLength" maxlength="40" placeholder="Cuando aplique"></label></div><label data-asset class="wide" hidden>ACTIVO REGISTRADO<select name="assetId"></select></label><label data-source-loan class="wide" hidden>PRÉSTAMO DE PLAZA A DEVOLVER<select name="sourceLoanId"></select></label><label>FECHA<input name="fechaISO" type="text" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" required></label><label>CANTIDAD<input name="quantity" type="number" min="0.001" step="any" required></label>'+personField('person','QUIÉN RECIBE')+'<label data-destination class="wide">DÓNDE ESTARÁ EL ELEMENTO<input name="destination" maxlength="160" placeholder="Área, nivel o lugar"></label><label data-income class="wide" hidden>MOTIVO DEL INGRESO<select name="incomeType"><option value="ENTRADA">Entrada externa</option><option value="REPARACIÓN">Reparación</option></select></label><label class="wide">OBSERVACIONES<textarea name="notes" rows="2" maxlength="1000"></textarea></label><button class="wide" type="submit">GUARDAR</button><button type="button" class="wide" data-cancel-return hidden>CANCELAR</button></form><div id="warehouseFilters"><input type="search" id="warehouseSearch" placeholder="Buscar en la consulta"><select id="warehouseLoanFilter" aria-label="Estado de préstamos" hidden><option value="pending">PENDIENTES</option><option value="returned">DEVUELTOS</option><option value="all">TODOS</option></select></div><div id="warehouseExports"><button type="button" data-excel>EXPORTAR EXCEL</button><button type="button" data-pdf>EXPORTAR PDF</button></div><div class="tableWrap"><table id="warehouseTable"><thead></thead><tbody></tbody></table></div>';
+ panel.innerHTML='<div class="warehouseHeading"><h2>BODEGA DE PRODUCCIÓN</h2><button type="button" id="warehouseInfoToggle" aria-label="Información de la bodega" aria-expanded="false" aria-controls="warehouseNote">i</button></div><p id="warehouseNote" class="warehouseHint" hidden></p><div class="warehouseActions" role="group" aria-label="Tareas de bodega"></div><p id="warehouseStatus" role="status" aria-live="polite"></p><div id="warehousePending"></div><div id="warehouseReturnPicker" hidden><label>BUSCAR PRÉSTAMO<input id="warehouseReturnSearch" type="search" placeholder="Elemento, marca, serial, nombre o documento" autocomplete="off"></label><div id="warehouseReturnList"></div></div><form id="warehouseForm" hidden>'+personField('keeper','BODEGUERO/A DE TURNO')+'<strong data-return-summary class="wide" hidden></strong><label class="wide" id="warehouseItemField"><span data-item-caption>SELECCIONE ELEMENTO A ENTREGAR</span><select name="itemId" required></select></label><label data-asset-mode class="wide" hidden>ACTIVO<select name="assetMode"><option value="registered">Registrado</option><option value="new">Registrar activo nuevo</option></select></label><div data-new-asset class="wide" hidden><label>SERIAL<input name="newSerial" maxlength="160"></label><label>MODELO<input name="newModel" maxlength="100"></label><label>MARCA COMERCIAL<input name="newBrand" maxlength="100"></label><label>MARCA O NÚMERO ANTERIOR<input name="newMark" maxlength="100"></label><label>NÚMERO DE CLASE (YT / COLUMNA)<input name="newNumber" maxlength="30"></label><label>MINA PROPIETARIA<input name="newMine" value="Sandra K" maxlength="100"></label><label>ASIGNADA A<select name="newInitialArea"></select></label><label>LONGITUD<input name="newLength" maxlength="40" placeholder="Cuando aplique"></label></div><label data-asset class="wide" hidden>ACTIVO REGISTRADO<select name="assetId"></select></label><label data-chain-equipment class="wide" hidden>MOTOSIERRA QUE RECIBE LA CADENA<select name="equipmentAssetId" disabled></select></label><label data-source-loan class="wide" hidden>PRÉSTAMO DE PLAZA A DEVOLVER<select name="sourceLoanId"></select></label><label>FECHA<input name="fechaISO" type="text" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" required></label><label>CANTIDAD<input name="quantity" type="number" min="0.001" step="any" required></label>'+personField('person','QUIÉN RECIBE')+'<label data-destination class="wide">DÓNDE ESTARÁ EL ELEMENTO<input name="destination" maxlength="160" placeholder="Área, nivel o lugar"></label><label data-income class="wide" hidden>MOTIVO DEL INGRESO<select name="incomeType"><option value="ENTRADA">Entrada externa</option><option value="REPARACIÓN">Reparación</option></select></label><label class="wide">OBSERVACIONES<textarea name="notes" rows="2" maxlength="1000"></textarea></label><button class="wide" type="submit">GUARDAR</button><button type="button" class="wide" data-cancel-return hidden>CANCELAR</button></form><div id="warehouseFilters"><input type="search" id="warehouseSearch" placeholder="Buscar en la consulta"><select id="warehouseLoanFilter" aria-label="Estado de préstamos" hidden><option value="pending">PENDIENTES</option><option value="returned">DEVUELTOS</option><option value="all">TODOS</option></select></div><div id="warehouseExports"><button type="button" data-excel>EXPORTAR EXCEL</button><button type="button" data-pdf>EXPORTAR PDF</button></div><div class="tableWrap"><table id="warehouseTable"><thead></thead><tbody></tbody></table></div>';
  if(satellite){
   panel.querySelector('h2').textContent=headingText;
   panel.querySelector('[name=newNumber]').parentNode.firstChild.textContent='NÚMERO DE CLASE (SI APLICA)';
@@ -356,6 +356,19 @@
   if(['stock','delivery','loan'].includes(kind))return group?.available||[];
   return group?.registered||[];
  }
+ function eligibleChainsaws(catalog){
+  return (catalog?.assetDirectory||[]).filter(asset=>asset?.id&&!asset.deleted&&asset.isTestAsset!==true&&
+   /^moto\s*sierras?$/.test(assetClass(asset.clase))&&!warehouseAssetRetired(asset)&&
+   ![asset.estado,asset.ubicacion].some(value=>/extraviad[oa]|no apareci[oó]/.test(assetClass(value))));
+ }
+ function chainEquipment(selected){
+  const required=view==='delivery'&&spareGroups.isChainsawChain(selected);
+  const field=find('[data-chain-equipment]'),select=f.equipmentAssetId;
+  field.hidden=select.disabled=!required;select.required=required;
+  if(!required){select.value='';return;}
+  const machines=eligibleChainsaws(snapshot.catalog);
+  selectOptions(select,warehouseAssetOptions(machines,snapshot.catalog),machines.length?'Seleccionar motosierra':'Sin motosierras disponibles. Sincroniza la bodega.');
+ }
  function balance(criterion){
   if(criterion.isFixedAsset){
    const available=fixedAssets(criterion,view==='transfer_out'?view:'stock');
@@ -369,7 +382,7 @@
  function selectOptions(select,options,placeholder){const before=select.value;select.replaceChildren(new Option(placeholder,''),...options.map(([value,label])=>new Option(label,value)));if(options.some(([value])=>String(value)===before))select.value=before;}
  function selectableCriteria(){
   const sparesBlocked=['delivery','loan','transfer_out'].includes(view)&&!snapshot.settings?.allowSpareDelivery;
-  return criteria().filter(row=>(!sparesBlocked||!row.isYtSpare)&&(view!=='loan'||row.allowLoan)).sort((a,b)=>itemLabel(a).localeCompare(itemLabel(b),'es',{numeric:true,sensitivity:'base'}));
+  return criteria().filter(row=>(!sparesBlocked||!row.isYtSpare)&&(view!=='loan'||row.allowLoan&&!spareGroups.isChainsawChain(row))).sort((a,b)=>itemLabel(a).localeCompare(itemLabel(b),'es',{numeric:true,sensitivity:'base'}));
  }
  function choices(){
   const rows=selectableCriteria(),before=f.itemId.value;
@@ -389,6 +402,7 @@
  function fieldsForItem(){
   updateSaveButton();
   const selected=item(f.itemId.value),fixed=selected?.isFixedAsset;
+  chainEquipment(selected);
   const creating=fixed&&view==='income'&&f.assetMode.value==='new';
   find('[data-asset-mode]').hidden=!fixed||view!=='income';find('[data-new-asset]').hidden=!creating;
   find('[data-asset]').hidden=!fixed||creating;
@@ -599,6 +613,7 @@
    find('[data-destination]').hidden=!['delivery','loan'].includes(view);f.destination.required=['delivery','loan'].includes(view);
    find('[data-income]').hidden=view!=='income'||f.incomeType.options.length<2;find('[type=submit]').textContent='GUARDAR '+kinds[view].toUpperCase();
    if(returning){
+    chainEquipment(null);
     for(const selector of ['[data-asset-mode]','[data-new-asset]','[data-asset]','[data-source-loan]'])find(selector).hidden=true;
     f.assetId.required=false;renderReturns();
    }else{itemCaption();choices();}
@@ -887,7 +902,9 @@
     const amount=kind==='quantity_adjustment'?row.balanceBefore+' → '+row.balanceAfter:
      kind==='opening'&&row.kind==='quantity_adjustment'?row.balanceAfter:row.quantity;
     const state=window.SKHistoryQuery?.rowStatus(row)||(row.syncRejected?'review':row.pending?'pending':'confirmed');
-    const cells=[displayDate(row.fechaISO),registrationHour(row),kinds[kind]||kind,row.assetLabel||row.itemName,amount,row.personName||'—',row.shiftKeeperName||'—',row.recordedByName||row.recordedBy||'—',row.destination||'—',({review:'REQUIERE REVISIÓN',pending:'PENDIENTE',unconfirmed:'SIN CONFIRMAR',confirmed:'CONFIRMADO'})[state]];
+    const equipment=row.equipmentAssetId&&(row.equipmentAssetLabel||assetLabel((snapshot.catalog?.assetDirectory||[]).find(asset=>asset.id===row.equipmentAssetId)||{})||row.equipmentAssetId);
+    const element=equipment?[row.itemName,equipment].filter(Boolean).join(' → '):row.assetLabel||row.itemName;
+    const cells=[displayDate(row.fechaISO),registrationHour(row),equipment?'Consumo de repuesto':kinds[kind]||kind,element,amount,row.personName||'—',row.shiftKeeperName||'—',row.recordedByName||row.recordedBy||'—',row.destination||'—',({review:'REQUIERE REVISIÓN',pending:'PENDIENTE',unconfirmed:'SIN CONFIRMAR',confirmed:'CONFIRMADO'})[state]];
     if(!matchesQuery(cells,row.itemId,query))return [];
     if(row.isTestAsset===true)testRows.add(cells);
     if(query)matchLines.set(cells,spareGroups.aliasLine(criteriaById().get(row.itemId),query));
@@ -1074,11 +1091,14 @@
     do{
      const local=await store.read(active.user.document),waiting=(local.pending||[]).filter(row=>!row.syncRejected).slice(0,1000);
      // Respeta el orden de captura cuando quedan pendientes de una versión anterior.
-     const withShift=Boolean(waiting[0]?.recordedBy),boundary=waiting.findIndex(row=>Boolean(row.recordedBy)!==withShift);
+     // Una versión anterior del servidor ignora chainMovements y deja el consumo en la cola.
+     const batchField=row=>row?.equipmentAssetId?'chainMovements':row?.recordedBy?'shiftMovements':'pending';
+     const field=batchField(waiting[0]),boundary=waiting.findIndex(row=>batchField(row)!==field);
      const sent=(boundary<0?waiting:waiting.slice(0,boundary)).map(store.clean);
      const reviewTestAssetIds=[...new Set((local.pending||[]).filter(row=>row.syncRejected).map(row=>row.assetId||row.newAsset?.id).filter(Boolean))];
-     const result=await api(scope+'WarehouseSync',{token:active.token,protocol:scope+'-warehouse-v1',...(withShift?{shiftMovements:sent}:{pending:sent}),cursor:local.cursor||0,catalogRevision:local.catalogRevision||'',historyEpoch:local.historyState?.epoch,operationalHistoryV1:true,warehouseCleanupV1:true,...(reviewTestAssetIds.length?{reviewTestAssetIds}:{})});
-     if(withShift&&!result.shiftKeeperV1)throw new Error('Actualiza Code.gs y publica la nueva versión para sincronizar el bodeguero de turno. Los registros siguen guardados en este equipo.');
+     const result=await api(scope+'WarehouseSync',{token:active.token,protocol:scope+'-warehouse-v1',[field]:sent,cursor:local.cursor||0,catalogRevision:local.catalogRevision||'',historyEpoch:local.historyState?.epoch,operationalHistoryV1:true,warehouseCleanupV1:true,...(reviewTestAssetIds.length?{reviewTestAssetIds}:{})});
+     if(field==='chainMovements'&&!result.capabilities?.chainsawChainConsumptionV1)throw new Error('El servicio aún no confirma consumos de cadena. El registro sigue pendiente en este equipo.');
+     if(field!=='pending'&&!result.shiftKeeperV1)throw new Error('Actualiza Code.gs y publica la nueva versión para sincronizar el bodeguero de turno. Los registros siguen guardados en este equipo.');
      await store.reconcile(active.user.document,result,sent);
      const fresh=await store.read(active.user.document);
      if(session!==active)return {ok:false};
@@ -1177,6 +1197,10 @@
    const creating=selected.isFixedAsset&&view==='income'&&f.assetMode.value==='new';
    if(selected.isFixedAsset&&!assetId&&!creating)throw new Error('Selecciona el activo registrado.');
    if(selected.isFixedAsset&&outgoing(view)&&!fixedAssets(selected,view,actor.principal===true).some(asset=>asset.id===assetId))throw new Error('El activo no está disponible en la bodega de '+name+'.');
+   const consumingChain=view==='delivery'&&spareGroups.isChainsawChain(selected);
+   const equipmentAssetId=consumingChain?f.equipmentAssetId.value:'';
+   if(consumingChain&&!eligibleChainsaws(snapshot.catalog).some(asset=>asset.id===equipmentAssetId))throw new Error('Selecciona la motosierra que recibe la cadena.');
+   if(view==='loan'&&spareGroups.isChainsawChain(selected))throw new Error('Registra la cadena en Entregas e indica qué motosierra la recibe.');
    const receivedAsset=selected.isFixedAsset&&!creating?fixedAssets(selected,'income',actor.principal===true).find(asset=>asset.id===assetId):null;
    if(selected.isFixedAsset&&!creating&&!receivedAsset)throw new Error('El activo ya no está habilitado para este movimiento.');
    const incomeReason=assetIncomeReason(receivedAsset),recovery=view==='income'&&incomeReason==='loss';
@@ -1192,7 +1216,7 @@
    const sourceLoan=view==='transfer_out'?sourceLoanForItem():null;
    const createdAt=automaticTime||new Date().toISOString(),operationTime=deliveryTime(date,createdAt);
    if(recovery&&!incomeAfterIncident(receivedAsset,{createdAt}))throw new Error('Revisa la hora del equipo: el ingreso debe registrarse después de la novedad del activo.');
-   const row=prepareWarehouseMovement({id:crypto.randomUUID(),kind:view,recordedBy:actor.document,recordedByName:actor.name,shiftKeeperId:keeper.id,shiftKeeperDocument:keeper.documento,shiftKeeperName:keeper.nombre,itemId:selected.id,quantity,fechaISO:date,assetId,personId:f.personId.value,destination:f.destination.value,loanId:loan?.id||incomeLoan?.id||'',sourceLoanId:view==='transfer_out'?f.sourceLoanId.value:'',incomeType:view==='income'?f.incomeType.value:'',...(view==='income'&&selected.isFixedAsset&&!creating?{assetAvailabilityVersion:1}:{}),...(receivedState?{receivedState}:{}),notes:f.notes.value.trim(),createdAt,...operationTime,...(creating?{newAsset:newWarehouseAsset()}:{})},selected,today(),sourceLoan);
+   const row=prepareWarehouseMovement({id:crypto.randomUUID(),kind:view,recordedBy:actor.document,recordedByName:actor.name,shiftKeeperId:keeper.id,shiftKeeperDocument:keeper.documento,shiftKeeperName:keeper.nombre,itemId:selected.id,quantity,fechaISO:date,assetId,...(consumingChain?{equipmentAssetId}:{}),personId:f.personId.value,destination:f.destination.value,loanId:loan?.id||incomeLoan?.id||'',sourceLoanId:view==='transfer_out'?f.sourceLoanId.value:'',incomeType:view==='income'?f.incomeType.value:'',...(view==='income'&&selected.isFixedAsset&&!creating?{assetAvailabilityVersion:1}:{}),...(receivedState?{receivedState}:{}),notes:f.notes.value.trim(),createdAt,...operationTime,...(creating?{newAsset:newWarehouseAsset()}:{})},selected,today(),sourceLoan);
    if(view==='transfer_out'&&!confirm('¿Enviar '+quantity+' '+selected.name+' a Plaza Blending? Al sincronizar se descontará en '+name+' y se registrará el ingreso en Plaza.'))return;
    savingMovement=true;form.inert=true;find('[type=submit]').disabled=true;
    await store.queue(active.user.document,row,()=>sessionPolicy.requireActive(active.token));

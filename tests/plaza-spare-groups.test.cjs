@@ -3,6 +3,13 @@ const read=path=>fs.readFileSync(path,'utf8');
 const spare=(id,type,number,name='Resorte')=>({id,isYtSpare:true,spareEquipment:type,spareItemNumber:number,spareItemName:name,name:`Repuesto ${type} - Ítem ${number} - ${name}`,unit:'Unidad'});
 const fixtures=()=>[spare('yt1','YT 29','1'),spare('yt12','YT 29','12'),spare('yt2','YT 29','2'),spare('yt28','YT 28','1'),spare('col29','Columna 29','1'),spare('col28','Columna 28','1'),spare('unnumbered','YT 29','','Lubricador'),{id:'common',name:'Guantes'}, {...spare('removed','YT 29','3'),deleted:true}];
 function model(){const window={};vm.runInNewContext(read('spare-groups.js'),{window});return window.SKSpareGroups}
+test('identifica la cadena de motosierra 3/8 por el nombre o un alias del catálogo',()=>{
+ const {isChainsawChain}=model();
+ for(const item of [{name:'Cadena 3/8 para motosierra'},{CI_ELEMENTO:'MOTOSIERRA · CADENA ⅜"'},{nombreSecundario:'Cadena de moto sierra 3 / 8 pulgadas'}])
+   assert.equal(isChainsawChain(item),true);
+ for(const name of ['Cadena 1/4 para motosierra','Cadena 3/8 de amarre','Lima para cadena de motosierra 3/8','Motosierra','Cadena 13/8 motosierra'])
+   assert.equal(isChainsawChain({name}),false);
+});
 test('four distinct groups preserve item identities and numeric order without mutating the catalog',()=>{
  const api=model(),items=fixtures(),before=JSON.stringify(items),groups=api.entries(items);
  assert.deepEqual(Array.from(groups,x=>x.type||x.item.id),['YT 29','YT 28','Columna 29','Columna 28','common']);

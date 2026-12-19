@@ -261,3 +261,12 @@ test('una clase grande conserva las fichas sin número, las bajas y los resultad
  assert.ok(directory.rows.some(row=>row[5]==='SN-269'&&row[9]==='Dado de baja'));
  assert.equal(c.warehousePickerRows({name:'Motosierra'},{assetDirectory},[],'','').available,0);
 });
+
+test('el consumo de cadena encuentra la motosierra en socavón y excluye equipos dados de baja, extraviados o de prueba',()=>{
+ const machine={id:'en-corte',clase:'Motosierra',estado:'Operativo/a',ubicacion:'Socavón'};
+ const catalog={assetDirectory:[machine,{...machine,id:'perdida',estado:'Extraviado'},
+  {...machine,id:'perdida-ubicacion',ubicacion:'Extraviada'},{...machine,id:'baja',estado:'Dado/a de baja'},
+  {...machine,id:'prueba',isTestAsset:true},{...machine,id:'borrada',deleted:true},
+  {...machine,id:'afilador',clase:'Afilador de motosierra'}]};
+ assert.deepEqual(Array.from(c.eligibleChainsaws(catalog),row=>row.id),['en-corte']);
+});

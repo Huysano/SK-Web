@@ -1,6 +1,8 @@
 (()=>{
  'use strict';
- const params=new URLSearchParams(location.search),token=params.get('invite')||'';
+ const params=new URLSearchParams(location.search);
+ const token=new URLSearchParams(location.hash.slice(1)).get('invite')||params.get('invite')||'';
+ window.addEventListener('hashchange',()=>location.reload());
  const destinations=new Map([
   ['admin',{name:'SK Web Admin',href:'./'}],
   ['plaza',{name:'Plaza Blending',href:'plaza/'}],
@@ -19,14 +21,16 @@
   return result;
  }
  async function init(){
-  if(!token){intro.textContent='Falta el enlace de invitación.';return}
+  if(!token){intro.textContent='Falta el código de invitación. Abre el enlace completo que te enviaron.';return}
   try{
    const info=await call('accessInvitationInfo'),app=destinations.get(info.scope);
    if(!app||(params.has('app')&&params.get('app')!==info.scope))throw new Error('El enlace no corresponde a esta aplicación.');
    scope=info.scope;
    intro.textContent='Acceso a '+app.name+'. Escribe tu documento y crea una contraseña que solo tú conozcas.';
    form.hidden=false;
-  }catch(error){intro.textContent=error.message}
+  }catch(error){
+   intro.textContent=error instanceof TypeError?'No se pudo comprobar la invitación. Revisa la conexión y vuelve a abrir el enlace.':error.message;
+  }
  }
  form.addEventListener('submit',async event=>{
   event.preventDefault();const button=form.querySelector('button');

@@ -11,7 +11,7 @@ function harness(){
  const ctx=vm.createContext({document,alert:message=>alerts.push(message),window:{SKEntry:entry,alert:message=>alerts.push(message),addEventListener(){},dispatchEvent(){},SKPlazaReturns:{setSyncError:message=>errors.push(message)}},sessionStorage:{getItem:key=>key==='skPlazaToken'?'test':key==='skPlazaUser'?JSON.stringify({id:'operator',documento:'operator'}):null},localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value),removeItem:key=>storage.delete(key)},navigator:{onLine:true},console,crypto:{},setTimeout(){return 1},clearTimeout(){},Event:class Event{}});
  ctx.window.SKPlazaLocal={write:async next=>{persisted=JSON.stringify(next)}};
  const source=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
- vm.runInContext(read('asset-history.js'),ctx);
+ vm.runInContext(read('spare-groups.js'),ctx);vm.runInContext(read('asset-history.js'),ctx);
  vm.runInContext(source+`\nrender=()=>{};window.testing={sync,deliveryCatalog,currentDeliveryItem,mode:value=>{deliveryMode=value},get:()=>data,set:value=>{data=value;appReady=true;window.SKPlazaLocal.write(value)},post:fn=>{post=fn},storage:next=>{data=next;appReady=true;window.SKPlazaLocal.write(next)}};})();`,ctx);
  return {api:ctx.window.testing,storage,persisted:()=>persisted,alerts,errors,ctx,nodes};
 }
@@ -66,9 +66,10 @@ test('el formulario conserva el préstamo si falla el almacenamiento y evita dob
  assert.equal(data.blendingDeliveries.length,2);assert.equal(data.blendingDeliveries[1].shiftKeeperName,'Bodeguera de turno');assert.equal(data.assets[0].ubicacion,'Bodega de Superficie');assert.equal(syncs,1);assert.equal(form.hidden,true);
 });
 test('Prestar filtra por el permiso existente y Entregas excluye activos fijos',()=>{
- const h=harness();h.api.set({inventoryCriteria:[{id:'fixed',isFixedAsset:true,allowLoan:true},{id:'quantity',allowLoan:true},{id:'no',allowLoan:false},{id:'unspecified'},{id:'inactive',allowLoan:true,active:false}]});
+ const h=harness();h.api.set({inventoryCriteria:[{id:'fixed',isFixedAsset:true,allowLoan:true},{id:'quantity',allowLoan:true},{id:'no',allowLoan:false},{id:'unspecified'},{id:'inactive',allowLoan:true,active:false},{id:'chain',name:'CADENA 3 / 8 PARA MOTOSIERRA',allowLoan:true}]});
  h.api.mode('loan');assert.deepEqual(Array.from(h.api.deliveryCatalog(),row=>row.id).sort(),['fixed','quantity']);
  h.api.mode('assignment');assert.deepEqual(Array.from(h.api.deliveryCatalog(),row=>row.id).sort(),['no','quantity','unspecified']);
+ h.api.mode('warehouse');assert.ok(h.api.deliveryCatalog().some(item=>item.id==='chain'));
 });
 test('el modo determina préstamo o asignación sin selector y controla cantidades fraccionadas',()=>{
  const h=harness(),criterion={id:'fixed',name:'Pulidora',isFixedAsset:true,allowLoan:true};
