@@ -1,4 +1,4 @@
-const CACHE='sk-desmin-shell-20261218-194920';
+const CACHE='sk-desmin-shell-20261218-202929';
 const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-002206','../asset-directory.css?v=20261217-234723','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
  "../branding/logo-sk.webp","../branding/armadillo-inicio.webp",
@@ -10,7 +10,7 @@ const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-00220
  "icon-192.png?v=20261212-114858",
  "../styles.css?v=20261216-130434",
  "../app-update-icon.css?v=desmin-20261211-094057",
- "../inventory-reference.css?v=20261218-194920",
+ "../inventory-reference.css?v=20261218-202929",
  "../date-calendar.css?v=desmin-20261211-094057",
  "../produccion/warehouse.css?v=20261218-111230",
  "app.css?v=20261212-125457",
