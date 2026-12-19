@@ -293,45 +293,77 @@
 .itemSearchMenu .itemInfoIcon::before{width:1.1rem;height:1.1rem}
 .itemSearchMenu .itemInfoMessage{grid-column:1/-1;color:#425969;font-size:.86rem;font-weight:500;line-height:1.4;white-space:normal}
 .itemSearchMenu .itemInfoMessage[hidden]{display:none}
-/* Una columna de lectura por cada 28 rem disponibles, hasta dos. */
+/* Cada pareja de resultados comparte altura y línea divisoria. */
 .plazaItemViewport{
  position:absolute;z-index:30;inset:100% 0 auto;margin-top:4px;max-height:360px;
  overflow:auto;overscroll-behavior:contain;padding:3px;background:#fff;
  border:1px solid #b9c6d1;border-radius:9px;box-shadow:0 12px 28px rgba(23,61,89,.18);
- --item-target:30px;--item-divider:1px solid #cdd9e2;
+ container:plaza-picker / inline-size;
+ --item-target:30px;--item-divider:1px solid #cdd9e2;--badge-slot:1.15rem;
 }
 .itemSearchField:not(.isOpen)>.plazaItemViewport{display:none}
 .plazaItemViewport>.itemSearchMenu{
  position:static;max-height:none;overflow:visible;margin:0;padding:0;border:0;box-shadow:none;
 }
-.plazaItemViewport>.itemSearchMenu:has(> :nth-child(2)){
- columns:28rem 2;column-gap:5px;column-rule:var(--item-divider);
+.plazaItemViewport>.itemSearchMenu:not([hidden]){
+ display:grid;grid-template-columns:minmax(0,1fr);
+}
+@container plaza-picker (min-width:56rem){
+ .plazaItemViewport>.itemSearchMenu:not([hidden]):has(> :nth-child(2)){
+  grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+ .plazaItemViewport>.itemSearchMenu>:nth-child(even){border-inline-start:var(--item-divider)}
+ /* Los nombres alternativos pueden compartir el renglón sin recortarse. */
+ .plazaItemViewport .itemSearchMenu .itemSearchNames{display:block;font-size:.77rem;line-height:1.15}
+ #app .plazaItemViewport .itemSearchMenu .itemSearchNames>span{display:inline}
+ .plazaItemViewport .itemSearchNames>span+span::before{content:" · "}
 }
 @media (pointer:coarse),(max-width:799px){
  .plazaItemViewport{--item-target:44px}
 }
-/* VER, los tres nombres y las existencias siempre pasan juntos a la otra columna. */
+@media(max-width:720px){
+ .itemSearchField.isOpen>.plazaItemViewport{position:relative;inset:auto;grid-column:1/-1;max-height:min(360px,48dvh)}
+}
 .plazaItemViewport>.itemSearchMenu>:is(button[role="option"],.inventoryReferenceResult){
- break-inside:avoid;min-inline-size:0;max-inline-size:100%;margin:0;
+ min-inline-size:0;max-inline-size:100%;margin:0;
  border-block-end:var(--item-divider);
 }
 .plazaItemViewport .inventoryReferenceResult{align-items:stretch}
 .plazaItemViewport .inventoryReferenceResult>a.inventoryReferenceLink{min-height:var(--item-target)}
 .plazaItemViewport .itemSearchMenu button[role="option"]{
  min-height:var(--item-target);padding:4px 8px;border-radius:0;
- align-content:center;align-items:center;gap:1px 8px;
+ align-content:center;align-items:center;gap:1px 8px;font-family:inherit;
 }
 .plazaItemViewport button[aria-selected="true"]{outline:2px solid #397497;outline-offset:-2px}
-.plazaItemViewport .itemStock{grid-row:auto}
+.plazaItemViewport .itemStock{grid-row:auto;font-weight:650;line-height:1.2;font-variant-numeric:tabular-nums}
 .plazaItemViewport .itemSearchNames{gap:1px}
-:is(#deliveryForm,#incomeForm) .plazaItemViewport .itemSearchNames>:is(strong,span,small){line-height:1.2}
-/* Mantener la columna de VER incluso sin enlace y extender el separador hasta el borde. */
-:is(#deliveryForm,#incomeForm) .plazaItemViewport>.itemSearchMenu>button[role="option"]:not(.spareGroupOption){
- position:relative;padding-inline-start:calc(var(--reference-gutter) + 8px)
+#app .plazaItemViewport .itemSearchMenu .itemSearchNames>strong{overflow:visible;font-weight:600;line-height:1.2}
+#app .plazaItemViewport .itemSearchMenu .itemSearchNames>:is(span,small){font-size:.77rem;line-height:1.15}
+/* VER tiene su propia zona de clic. Con o sin enlace, $ y EPP conservan su sitio. */
+#app .plazaItemViewport .itemSearchMenu[role="listbox"] button[role="option"]{
+ --link-space:var(--reference-gutter);
+ position:relative;padding-inline-start:calc(var(--link-space) + 2 * var(--badge-slot) + 4px);
 }
-:is(#deliveryForm,#incomeForm) .plazaItemViewport>.itemSearchMenu>button .inventoryItemBadges{
- position:absolute;inset-inline-start:0;inset-block-start:50%;transform:translateY(-50%);
- justify-content:center;width:var(--reference-width);margin:0;pointer-events:none
+#app .plazaItemViewport .itemSearchMenu .inventoryReferenceResult>button[role="option"]{
+ --link-space:0px;
+}
+#app .plazaItemViewport button[role="option"] .inventoryItemBadges{
+ position:absolute;inset-inline-start:var(--link-space);inset-block-start:50%;transform:translateY(-50%);
+ display:grid;grid-template-columns:repeat(2,var(--badge-slot));place-items:center;gap:0;
+ width:auto;margin:0;pointer-events:none;
+}
+.plazaItemViewport .itemSearchNames :is(.inventoryItemBadges,.inventoryItemBadge){
+ overflow:visible;font-size:.95rem;line-height:1;
+}
+.plazaItemViewport .inventoryItemBadge-fixed{grid-area:1/1}
+.plazaItemViewport .inventoryItemBadge-epp{grid-area:1/2}
+#app .plazaItemViewport button.spareGroupOption[role="option"]{
+ grid-template-columns:minmax(0,1fr);
+}
+.plazaItemViewport .spareGroupIcon{position:absolute;inset-inline-start:var(--reference-gutter);align-self:center}
+@container inventory-results (max-width:390px){
+ .plazaItemViewport .itemSearchMenu button[role="option"]{--badge-slot:1rem}
+ .plazaItemViewport .itemStock{max-inline-size:100%;white-space:normal;text-align:end;overflow-wrap:anywhere}
 }
 #mineExit [hidden],.exitChoices [hidden]{display:none}
 #mineExit h2{margin:0 0 1rem}
@@ -505,14 +537,8 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 
 
 #deliveryRecipientCard{display:contents}
-#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard{
- display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:12px 14px;
- border:1px solid #9bbacf;border-inline-start:5px solid #295c7d;border-radius:10px;background:#edf5fa;
-}
 #deliveryRecipientCard .recipientInfo input{margin-block-start:auto}
-#deliveryRecipientCard>.recipientCompany{border:0;padding:0}
-#deliveryRecipientCard>.recipientCompany legend{padding:0;margin:0 0 6px}
-:is(#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField,#incomeItemField){
+#incomeItemField{
  gap:8px;padding:12px 14px;border:2px solid #aa771e;border-radius:10px;background:#fff5d8;cursor:pointer;
 }
 :is(#deliveryForm[data-delivery-mode="assignment"],#incomeForm) .deliveryPickerCaption{
@@ -527,6 +553,76 @@ form[data-asset-step="selected"] .selectedAssetSummary{position:relative;padding
 }
 :is(#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField,#incomeItemField)>.itemSearchInput{
  border-color:#ad883f;background:white;text-align:start;
+}
+
+/* Entregas: una etiqueta fija a la izquierda del dato, como en Consumos. */
+#app #delivery.view.active:has(>#deliveryForm[data-delivery-mode="assignment"]){
+ width:100%;max-width:none;padding:12px;
+}
+#delivery:has(>#deliveryForm[data-delivery-mode="assignment"])>h2{margin:0 0 10px}
+#deliveryForm[data-delivery-mode="assignment"]{
+ --field-gap:8px;--company-caption:6.75rem;
+ gap:var(--field-gap);align-items:start;
+}
+#deliveryForm[data-delivery-mode="assignment"]>*{grid-column:1/-1}
+#deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime,
+#deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{
+ display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:var(--field-gap);
+}
+#deliveryForm[data-delivery-mode="assignment"] .deliveryControl{
+ display:grid;grid-template-columns:var(--caption-width,6.2rem) minmax(0,1fr);
+ min-width:0;gap:0;text-align:start;
+}
+#deliveryForm[data-delivery-mode="assignment"] :is(.deliveryFieldCaption,.deliveryPickerCaption),
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany legend{
+ display:flex;align-items:center;justify-content:center;
+ min-height:46px;padding:2px 6px;margin:0;
+ color:#21465f;background:#eef4f8;border:1px solid #cbd3da;border-inline-end:0;
+ border-radius:8px 0 0 8px;font-size:.81rem;line-height:1.15;text-align:center;
+}
+#deliveryForm[data-delivery-mode="assignment"] .deliveryControl :is(input:not([type=hidden]),.skCalendarControls){
+ min-width:0;border-start-start-radius:0;border-end-start-radius:0;
+}
+#deliveryForm[data-delivery-mode="assignment"] .deliveryControl>input{min-height:46px;text-align:start}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>*{grid-column:1/-1;min-width:0}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany{
+ position:relative;border:0;padding:0;padding-inline-start:var(--company-caption);gap:4px;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany legend{
+ position:absolute;inset:0 auto 0 0;width:var(--company-caption);
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label{
+ min-height:46px;padding:4px;gap:5px;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany label:first-of-type{
+ border-radius:0 8px 8px 0;flex-grow:.75;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField{
+ --caption-width:8rem;border-radius:8px;cursor:pointer;
+}
+#deliveryForm[data-delivery-mode="assignment"] #deliveryItemField>.deliveryPickerCaption{
+ color:#493410;background:#fff5d8;border-color:#ad883f;gap:5px;
+}
+#deliveryItemField>.itemSearchBalance{grid-column:1/-1}
+@media(max-width:720px){
+ #deliveryForm[data-delivery-mode="assignment"] #recipientResults{position:relative;inset:auto;grid-column:1/-1}
+}
+@media(min-width:34rem){
+ #deliveryForm[data-delivery-mode="assignment"] .plazaMovementTime{
+  --caption-width:4rem;grid-template-columns:repeat(2,minmax(0,1fr));
+ }
+}
+@media(min-width:48rem){
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard{
+  grid-template-columns:minmax(0,1fr) clamp(19rem,44%,25rem);
+ }
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>#deliveryRecipientField{grid-area:1/1}
+ #deliveryForm[data-delivery-mode="assignment"] #deliveryRecipientCard>.recipientCompany{grid-area:1/2}
+}
+@media(min-width:76rem){
+ #deliveryForm[data-delivery-mode="assignment"]{grid-template-columns:clamp(29rem,40%,39rem) minmax(0,1fr)}
+ #deliveryForm[data-delivery-mode="assignment"]>.plazaMovementTime{grid-area:1/1}
+ #deliveryForm[data-delivery-mode="assignment"]>#deliveryRecipientCard{grid-area:1/2}
 }
 
 #incomeAssetPanel>h3{display:flex;align-items:center;justify-content:space-between;gap:8px}
