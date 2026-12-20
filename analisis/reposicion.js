@@ -43,9 +43,24 @@ window.reposicionSK=(()=>{
   const grupos=[0,0,0,0];
   for(const r of entregas.values())grupos[r.estado]++;
   const [si,no]=grupos,base=si+no;
-  const valor=base?100*si/base:null;
-  const porcentaje=valor===null?'—':valor>0&&valor<0.1?'<0,1 %':valor<100&&valor>99.9?'>99,9 %':valor.toLocaleString('es-CO',{maximumFractionDigits:1})+' %';
-  return {filas:[...entregas.values()],grupos,base,porcentaje};
+  const decimas=base?Math.round(1000*si/base):0;
+  function tasa(cantidad,redondeado){
+   if(!base)return '—';
+   if(cantidad&&cantidad*1000<base)return '<0,1 %';
+   if(cantidad<base&&(base-cantidad)*1000<base)return '>99,9 %';
+   return (redondeado/10).toLocaleString('es-CO',{maximumFractionDigits:1})+' %';
+  }
+  const porcentaje=tasa(si,decimas),porcentajeNo=tasa(no,1000-decimas);
+  return {filas:[...entregas.values()],grupos,base,porcentaje,porcentajeNo};
  }
- return Object.freeze({agrupar,clasificar});
+ // En la escala del SVG la vuelta completa mide 100. El borde comparte
+ // exactamente el inicio y el final visibles del sector de EPP.
+ function tramos({base,grupos},inicio,longitud){
+  if(longitud<=0)return [];
+  if(!base)return [{estado:3,inicio,longitud}];
+  const si=longitud*(grupos[0]/base);
+  return [{estado:0,inicio,longitud:si},{estado:1,inicio:inicio+si,longitud:longitud-si}]
+   .filter(t=>t.longitud>0);
+ }
+ return Object.freeze({agrupar,clasificar,tramos});
 })();

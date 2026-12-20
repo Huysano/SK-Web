@@ -21,8 +21,8 @@ button.metricaSK:disabled{opacity:1}
 .met-anillo{position:relative;display:grid;place-items:center}
 .met-anillo svg{stroke-width:8;stroke-linecap:butt;fill:none;width:100%;height:auto;display:block}
 .met-anillo circle{stroke:var(--met-color)}
-.met-g0{--met-color:#0e8874}
-.met-g1{--met-color:#e2a949}
+.met-g0{--met-color:#128159}
+.met-g1{--met-color:#c34859}
 .met-g2{--met-color:#295975}
 .met-g3{--met-color:#b8c7d0}
 .met-anillo .met-cifra{position:absolute;display:grid;text-align:center;justify-items:center;line-height:1;font-weight:700;color:#086858;font-size:16px}
@@ -63,20 +63,24 @@ button.metricaSK:disabled{opacity:1}
 .met-tabla tr :is(th,td):last-child{padding-right:22px;text-align:right;white-space:nowrap;font-weight:600}
 .met-tabla th{position:sticky;top:0;background:#f3f7f9;color:#416074}
 .met-mas{display:block;margin:12px auto}
-/* La tasa se distingue de la participación del EPP en el total de entregas. */
+/* El borde sigue solo el sector naranja de entregas de EPP. */
+.aro:has(.arcosReposicion){margin-block:clamp(4px,2cqw,7px)}
+.aro svg:has(.arcosReposicion){overflow:visible}
+.arcosReposicion circle{stroke:var(--met-color);cursor:pointer;pointer-events:visibleStroke}
+.arcosReposicion circle:hover,.donaContenido:has(.tasaReposicion:is(:hover,:focus-visible)) .arcosReposicion circle{filter:brightness(1.1);stroke-width:9}
 .tasaReposicion{
- display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 6px;
- width:calc(100% - 6px);height:auto;margin:0 0 2px 6px;padding:5px 7px;
- border:0;border-left:2px solid #d78146;border-radius:0 5px 5px 0;
- background:#edf7f4;color:#155e55;font-size:11.5px;line-height:1.25;
+ display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:3px 4px;
+ width:calc(100% - 6px);height:auto;margin:0 0 2px 6px;padding:4px 7px;
+ border:0;border-left:2px solid #e6aa80;border-radius:0 5px 5px 0;
+ background:#f5f8fa;color:#37536a;font-size:11.5px;line-height:1.25;
  white-space:normal;text-align:left;font-variant-numeric:tabular-nums
 }
-.tasaReposicion:hover:not(:disabled){background:#dbf1e9;border-left-color:#c46527}
-.tasaReposicion b{font-size:12.5px;font-weight:700;white-space:nowrap}
-.tasaReposicion progress{display:block;width:100%;grid-column:1/-1;max-width:none;height:5px;margin:0;border:0;border-radius:4px;overflow:hidden;background:#cfe4df;accent-color:#138271}
-.tasaReposicion progress::-webkit-progress-bar{background:#cfe4df}
-.tasaReposicion progress::-webkit-progress-value{background:#138271;border-radius:4px}
-.tasaReposicion progress::-moz-progress-bar{background:#138271}
+.tasaReposicion:hover:not(:disabled),.donaContenido:has(.arcosReposicion:hover) .tasaReposicion{background:#edf3f6;border-left-color:#c46527}
+.tasaReposicion [class^=met-g]{display:flex;align-items:center;gap:5px}
+.tasaReposicion [class^=met-g]::before{content:'';width:7px;height:7px;flex:none;border-radius:50%;background:var(--met-color)}
+.tasaReposicion :is(b,.porcentajeNo){font-size:12px;font-weight:680;white-space:nowrap;text-align:right}
+.tasaReposicion:not(.sinBase) b{color:#096245}
+.tasaReposicion .porcentajeNo{color:#a3374b}
 .tasaReposicion.sinBase{color:#466379;background:#f1f5f7;opacity:1}
 .tasaReposicion small{grid-column:1/-1;color:#546d80;font-size:10.5px;font-weight:400}
 .met-detalle .met-porcentaje{padding-bottom:0;color:#096556;font-weight:650;font-size:17px}
@@ -84,7 +88,8 @@ button.metricaSK:disabled{opacity:1}
 .met-anillo .met-cifra.met-extensa{font-size:12px}
 @container (max-width:250px){
  .tasaReposicion{font-size:11px;margin-left:1px;width:calc(100% - 1px);padding-inline:4px;gap:3px}
- .tasaReposicion b{font-size:11px}
+ .tasaReposicion :is(b,.porcentajeNo){font-size:11px}
+ .tasaReposicion [class^=met-g]{gap:3px}
  .met-anillo .met-cifra.met-extensa{font-size:10.5px}
 }
 @container (max-width:185px){

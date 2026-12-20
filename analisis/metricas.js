@@ -73,21 +73,19 @@ window.crearMetricasSK=()=>{
   r.aviso=periodo?.replacementNotice||'';
   const b=nodo('button',undefined,'tasaReposicion');
   b.type='button';b.disabled=!filas.length;
-  b.title=explicacion(r)+' Se excluyen las primeras entregas y las respuestas sin dato.';
+  b.title=explicacion(r)+(r.base?' · Sin reposición · '+r.porcentajeNo+'.':'')+' Se excluyen las primeras entregas y las respuestas sin dato.';
   b.setAttribute('aria-label','Reposición de EPP. '+b.title);
   b.setAttribute('aria-haspopup','dialog');
-  const numero=nodo('b',r.porcentaje);
-  b.append(span('Con reposición'),numero);
   if(r.base){
-   const barra=nodo('progress');
-   barra.max=r.base;barra.value=r.grupos[0];barra.setAttribute('aria-hidden','true');
-   b.append(barra);
+   b.append(span('Con reposición','met-g0'),nodo('b',r.porcentaje),
+    span('Sin reposición','met-g1'),span(r.porcentajeNo,'porcentajeNo'));
   }else{
    b.classList.add('sinBase');
-   b.append(nodo('small',filas.length?'Sin respuestas válidas':'Sin entregas'));
+   b.append(span('Reposición','met-g3'),nodo('b',r.porcentaje),nodo('small',filas.length?'Sin respuestas válidas':'Sin entregas'));
   }
   b.onclick=()=>{r.filas.sort(porFecha);ver(r,q,true,null);};
   ancla.after(b);
+  return {r,boton:b};
  }
  function circulo({grupos,base,porcentaje}){
   const ns='http://www.w3.org/2000/svg',svg=document.createElementNS(ns,'svg');

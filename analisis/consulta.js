@@ -12,7 +12,22 @@ window.crearConsultaSK=({metricas,$,el,n,fold,match,ord,day,button,row,tabla,vac
   for(const [k,v] of Object.entries(attrs))x.setAttribute(k,v);
   return x;
  }
- function dona(titulo,filas,pie,onClick,nota,etiqueta='registros'){
+ function bordeEpp(svg,anillo,inicio,longitud,{r,boton}){
+  const borde=crearSVG('g',{class:'arcosReposicion'});
+  const clases=['arcoSi','arcoNo','','arcoSinDato'];
+  const textos=['Con reposición · '+r.porcentaje,'Sin reposición · '+r.porcentajeNo,'','Sin respuestas válidas'];
+  for(const tramo of window.reposicionSK.tramos(r,inicio,longitud)){
+   const {estado,longitud:l}=tramo;
+   const arco=crearSVG('circle',{...anillo,r:57.5,'stroke-width':7.5,class:clases[estado]+' met-g'+estado,
+    'stroke-dasharray':l+' '+(100-l),'stroke-dashoffset':-tramo.inicio});
+   const titulo=crearSVG('title',{});
+   titulo.textContent='EPP · '+textos[estado]+(r.base?' ('+n(r.grupos[estado])+' de '+n(r.base)+')':'');
+   arco.append(titulo);borde.append(arco);
+  }
+  borde.addEventListener('click',()=>boton.click());
+  svg.append(borde);
+ }
+ function dona(titulo,filas,pie,onClick,nota,{etiqueta='registros',reposicion}={}){
   const caja=el('section',undefined,'donaSK tarjeta'),total=filas.reduce((v,[,cantidad])=>v+cantidad,0);
   const cab=el('div',undefined,'donaCab');
   cab.append(el('h2',titulo),el('small',pie||''));
@@ -37,12 +52,14 @@ window.crearConsultaSK=({metricas,$,el,n,fold,match,ord,day,button,row,tabla,vac
    linea.append(el('i'),el('span',nombres[k]),el('strong',n(c)),el('small',pct>0&&pct<1?'<1 %':Math.round(pct)+' %'));
    if(k==='otro')linea.disabled=true;
    leyenda.append(linea);
+   const detalle=k==='epp'&&reposicion&&metricas.adjuntarReposicion(linea,reposicion.filas,periodo,reposicion.q);
    if(c){
     const valor=filas.filter(([,x])=>x>0).length===1?pct:Math.max(.05,pct-Math.min(.65,pct*.12));
     const arco=crearSVG('circle',{...anillo,stroke:colores[k],'stroke-dasharray':valor+' '+(100-valor),'stroke-dashoffset':-pos});
     const title=crearSVG('title',{});title.textContent=titulo;arco.append(title);
     if(k!=='otro'){arco.classList.add('sector');arco.addEventListener('click',activar);}
     svg.append(arco);
+    if(detalle)bordeEpp(svg,anillo,pos,valor,detalle);
    }
    pos+=pct;
   }
@@ -204,11 +221,10 @@ window.crearConsultaSK=({metricas,$,el,n,fold,match,ord,day,button,row,tabla,vac
    const personal=directorio(datos,info);
    const incompleto=!periodo?'Consultando ingresos…':!info.ingresos?periodo.incomeNotice||'Ingresos sin confirmar.':'';
    const fuente=!personal.completo?datos.personalNotice||'Personal no está disponible. Pulsa Actualizar.':!info.completo?'Hay '+n(personal.total)+' personas registradas. Movimientos sin confirmar.':'';
-   const grafPersonal=dona('Personas registradas',[['con',personal.cantidad],['sin',personal.total-personal.cantidad]],'Personal',k=>{filtro=k;seleccion='';abrirGrupo('funcionario');},fuente,'personas');
+   const grafPersonal=dona('Personas registradas',[['con',personal.cantidad],['sin',personal.total-personal.cantidad]],'Personal',k=>{filtro=k;seleccion='';abrirGrupo('funcionario');},fuente,{etiqueta:'personas'});
    const ig=dona('Ingresos',info.distribucionI,'Por artículo',abrirGrupo,incompleto);
-   const eg=dona('Entregas',info.distribucionE,'Por artículo',abrirGrupo,!info.entregasOk?'Entregas sin confirmar.':!periodo?'Consultando entregas…':'');
-   const epp=eg.querySelector('.renglonSK.epp');
-   if(epp)metricas.adjuntarReposicion(epp,info.epp,periodo,{warehouse:datos.warehouse,from:inicio,to:fin,general:true});
+   const reposicion={filas:info.epp,q:{warehouse:datos.warehouse,from:inicio,to:fin,general:true}};
+   const eg=dona('Entregas',info.distribucionE,'Por artículo',abrirGrupo,!info.entregasOk?'Entregas sin confirmar.':!periodo?'Consultando entregas…':'',{reposicion});
    cuadro.append(ig,eg,grafPersonal);
    if(persona)listarPersonas({datos,info,personal,nombre,escoger});
   }
