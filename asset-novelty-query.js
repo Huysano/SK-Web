@@ -48,7 +48,9 @@
    const [assets,data]=await Promise.all([all('assets'),window.SKAssetHistoryUI.read()]);
    if(version!==revision)return;
    const byId=new Map(assets.map(asset=>[asset.id,asset]));
-   rows=window.SKAssetHistory.conRegistro(assets,window.SKAssetHistory.timeline(data)).map(entry=>historyRow(entry,byId.get(entry.assetId)));
+   const movements=window.SKAssetHistory.timeline(data);
+   const events=window.SKAssetHistory.conRegistro?.(assets,movements)??movements;
+   rows=events.map(entry=>historyRow(entry,byId.get(entry.assetId)));
    draw();
   }catch(error){
    if(version!==revision)return;

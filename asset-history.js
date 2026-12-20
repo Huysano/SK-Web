@@ -143,24 +143,25 @@ function createAssetHistory(){
   const marcaPlaza=original.source==='plaza'||/^plaza-(income|delivery)$/.test(asset.registeredFrom);
   const marcaAdmin=original.source==='admin'||(!marcaPlaza&&!!asset.registrationFingerprint);
   // Una recepción posterior del mismo equipo no es el alta.
-  const ingreso=!marcaAdmin&&events.find(e=>e.assetId===asset.id&&e.kind==='income'&&!e.raw.reversalOf&&
+  const ingreso=marcaAdmin?undefined:events.find(e=>e?.assetId===asset.id&&e.kind==='income'&&e.raw&&!e.raw.reversalOf&&
    norm(e.raw.movementType)!=='reversion'&&(
     guardado&&selloInicial(e.raw.recordedAt)?millis(e.raw.recordedAt)===millis(guardado):
     creado&&millis(e.raw.createdAt)===millis(creado)
    ));
   const plaza=marcaPlaza||!!ingreso;
-  const at=guardado||selloInicial(ingreso?.raw.recordedAt)||(!plaza?creado:'');
   const doc=text(asset.registeredBy),operador=ingreso?.raw;
+  // Las fichas antiguas de Admin pueden tener solo createdAt o ninguna fecha de alta.
+  const at=guardado||selloInicial(operador?.recordedAt)||(!plaza?creado:'');
   const autorIngreso=operador&&(!doc||doc===text(operador.operatorDocument))?text(operador.operatorName):'';
   const by=text(original.by)||autorIngreso||text(asset.registeredByName)||doc||text(operador?.operatorDocument);
   if(!at&&!by&&!marcaPlaza&&!marcaAdmin)return null;
   const title=plaza?'Ingresa':'Registro',origin=plaza?'Plaza Blending':marcaAdmin?'SK Web':'';
   const key='registro:'+asset.id;
   const when=localTime(at);
-  const existente=ingreso||events.find(e=>e.assetId===asset.id&&e.kind==='novelty'&&!e.reversed&&
+  const existente=ingreso||events.find(e=>e?.assetId===asset.id&&e.kind==='novelty'&&e.raw&&!e.reversed&&
    norm(e.title)===norm(title)&&when.date&&e.date===when.date&&e.time===when.time);
   return {key,assetId:asset.id,kind:'registration',source:'assets',title,origin,at,epoch:millis(at),...when,
-   by:by||text(existente?.raw.registeredByName)||text(existente?.raw.registeredBy),
+   by:by||text(existente?.raw?.registeredByName)||text(existente?.raw?.registeredBy),
    linkedKey:existente?.key,order:0,location:existente?.location||'',state:existente?.state||'',
    responsible:existente?.responsible,warehouse:existente?.warehouse,raw:existente?.raw||{id:key},
    reversed:!!existente?.reversed,pending:!!existente?.pending||(!asset.syncedAt&&asset.syncState==='pending'&&asset.updatedAt===asset.createdAt)};

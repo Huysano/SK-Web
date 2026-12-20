@@ -40,7 +40,7 @@
   }:null;
   const recent=events.find(entry=>valid(entry)&&!entry.raw.historyOnly);
   const latest=recent||events.find(valid);
-  const initial=window.SKAssetHistory.registroDeActivo(asset,events);
+  const initial=window.SKAssetHistory.registroDeActivo?.(asset,events);
   const creation=window.SKAssetHistory.localTime(asset.createdAt);
   const sameStamp=!date||[creation,initial].some(t=>t?.date===date&&(!time||t.time===time));
   const auto=initial&&(!latest||latest.key===initial.linkedKey)&&sameStamp&&
@@ -106,7 +106,7 @@
   const box=typeof target==='string'?panel(target):target;if(!box)return;if(!asset){box.hidden=true;box.replaceChildren();return;}
   box.hidden=false;
   const original=events;
-  events=window.SKAssetHistory.conRegistro([asset],original);
+  events=window.SKAssetHistory.conRegistro?.([asset],original)??original;
   const summary=!original.length&&latestNovelty({asset,events:original});
   const stored=summary&&!summary.registration?'<article class="assetHistoryEntry"><b>'+escape(summary.title)+'</b><small>'+
    escape([summary.date?.split('-').reverse().join('/'),summary.time].filter(Boolean).join(' · '))+'</small></article>':'';
@@ -187,7 +187,8 @@
   }
   const movements=window.SKAssetHistory.timeline(data);
   pickerReport=window.SKAssetHistory.reportIndex(movements);
-  const events=window.SKAssetHistory.conRegistro(assets,movements);
+  // Una copia offline anterior a las altas automáticas aún puede mostrar los movimientos.
+  const events=window.SKAssetHistory.conRegistro?.(assets,movements)??movements;
   const selectedId=document.querySelector('#novAsset')?.value||'';
   const heading=document.querySelector('#novRecentTitle');
   if(expandedAsset!==selectedId)expandedAsset='';

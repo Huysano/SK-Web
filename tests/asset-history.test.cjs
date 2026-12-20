@@ -4,6 +4,39 @@ const asset={id:'saw27',clase:'Motosierra',numeroClase:'27',marcaInterna:'AAE',s
 const people=[{id:'receiver',documento:'10001',nombre:'Operador de prueba',area:'Desmin - Obras civiles',cargo:'Operador minero'},{id:'warehouse',documento:'warehouse-doc',nombre:'Bodeguera de prueba'}];
 const delivery={id:'delivery',assetId:asset.id,recipientId:'receiver',shiftKeeperId:'warehouse',shiftKeeperDocument:'warehouse-doc',operatorId:'warehouse',operatorDocument:'warehouse-doc',operatorName:'Bodeguera de prueba',actorDocument:'warehouse-doc',deliveryType:'ASIGNACIÓN',destination:'Operación',createdAt:'2026-10-18T21:06:00Z',syncState:'synced'};
 const seed=()=>({personal:structuredClone(people),blendingDeliveries:[structuredClone(delivery)],blendingIncomes:[],novelties:[]});
+test('el alta antigua de Admin usa su fecha de creación y conserva aparte las recepciones en Plaza',()=>{
+ const createdAt='2026-10-01T14:00:00Z';
+ const old={id:'old',clase:'Pulidora',registrationFingerprint:'anterior',createdAt,registeredByName:'Administración'};
+ const income={id:'i',assetId:old.id,createdAt,recordedAt:'2026-11-01T12:00:00Z',operatorName:'Bodega'};
+ const events=history.timeline({blendingIncomes:[income]});
+ const projected=history.conRegistro([old],events);
+ assert.equal(projected.length,2);
+ assert.equal(projected[0],events[0]);
+ assert.equal(projected[1].at,createdAt);
+ assert.equal(projected[1].by,'Administración');
+ assert.equal(projected[1].origin,'SK Web');
+ assert.equal(projected[1].linkedKey,undefined);
+});
+test('un alta sin fecha válida no toma la hora de edición ni la de sincronización',()=>{
+ const original={id:'x',clase:'Taladro',initialRegistration:{source:'admin',by:'Auxiliar',at:'pendiente'},
+  recordedAt:null,createdAt:'',updatedAt:'2026-12-20T14:30:00Z',syncedAt:'2026-12-20T15:30:00Z'};
+ const row=history.registroDeActivo(original);
+ assert.equal(row.at,'');assert.equal(row.date,'');assert.equal(row.by,'Auxiliar');
+ assert.equal(history.registroDeActivo({...original,recordedAt:'2026-01-20T20:30:00Z'}).at,'2026-01-20T20:30:00Z');
+ assert.equal(history.registroDeActivo({...original,deleted:true}),null);
+});
+test('Plaza enlaza el ingreso original una sola vez y no inventa un sello cuando falta',()=>{
+ const item={id:'p',clase:'Pulidora',registeredFrom:'plaza-income',createdAt:'2026-09-10T11:00:00Z'};
+ const income={id:'i',assetId:item.id,createdAt:item.createdAt,recordedAt:'2026-09-10T14:25:00Z',operatorName:'Operadora',syncState:'pending'};
+ const before=structuredClone({item,income});
+ const events=history.timeline({blendingIncomes:[null,income]});
+ const rows=history.conRegistro([null,item],events);
+ assert.equal(rows.length,1);assert.equal(rows[0].at,income.recordedAt);
+ assert.equal(rows[0].by,'Operadora');assert.equal(rows[0].pending,true);
+ assert.equal(rows[0].linkedKey,events[0].key);
+ assert.equal(history.registroDeActivo(item,[{kind:'income',assetId:item.id}]).at,'');
+ assert.deepEqual({item,income},before);
+});
 test('la consulta por lote conserva la misma ficha e historial que la consulta individual',()=>{
  const data=seed(),other={id:'another',clase:'YT'},empty={id:'empty'};
  data.personal.push({id:'duplicate',documento:people[0].documento,nombre:'Otro registro'});
