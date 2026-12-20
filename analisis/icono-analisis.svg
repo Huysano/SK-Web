@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 88" width="88" height="88" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>Análisis de datos</title>
+  <defs>
+    <linearGradient id="fondo" x1="0" y1="0" x2="1" y2=".76">
+      <stop stop-color="#224563"/>
+      <stop offset="1" stop-color="#112a42"/>
+    </linearGradient>
+  </defs>
+  <rect width="88" height="88" rx="16" fill="url(#fondo)"/>
+  <defs>
+    <linearGradient id="bar-gold" x1="0" y1="0" x2=".5" y2="1">
+      <stop offset="0" stop-color="#fff2ae"/><stop offset=".3" stop-color="#ffcc48"/><stop offset="1" stop-color="#f9a70a"/>
+    </linearGradient>
+    <linearGradient id="bar-edge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffc632"/><stop offset="1" stop-color="#d47f04"/>
+    </linearGradient>
+  </defs>
+  <g stroke="none" fill="url(#bar-edge)">
+    <path d="M9 55h15l4-3v19l-4 3H9Z"/><path d="M34 43h15l4-3v31l-4 3H34Z"/><path d="M59 32h15l4-3v42l-4 3H59Z"/>
+  </g>
+  <g stroke="none" fill="url(#bar-gold)">
+    <rect x="9" y="55" rx="1.2" width="15" height="19"/><rect x="34" y="43" rx="1.2" width="15" height="31"/><rect x="59" y="32" rx="1.2" width="15" height="42"/>
+  </g>
+  <path d="M9 55l4-3h15l-4 3Zm25-12 4-3h15l-4 3Zm25-11 4-3h15l-4 3Z" fill="#ffe782" stroke="none"/>
+  <path d="M9 42 30 24l15 4L70 9m-15 0h15v14" stroke-width="5" stroke="#f4f7fc"/>
+</svg>
