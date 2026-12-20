@@ -60,7 +60,7 @@ const label=a=>{
   : summary;
 };
 const compare=(a,b)=>{const pa=isSK(a)?0:1,pb=isSK(b)?0:1;if(pa!==pb)return pa-pb;const cls=group(a).localeCompare(group(b),'es',{numeric:true,sensitivity:'base'});if(cls)return cls;const na=num(a),nb=num(b);if(!!na!==!!nb)return na?-1:1;return na.localeCompare(nb,'es',{numeric:true,sensitivity:'base'})||label(a).localeCompare(label(b),'es',{numeric:true,sensitivity:'base'})};
-const arrivalDate=asset=>window.SKDateCalendar?.displayDate(asset.fechaIngreso)||'No registra';
+const arrivalDate=asset=>(window.SKDateCalendar?.displayDate?.(asset.fechaIngreso)??clean(asset.fechaIngreso))||'—';
 function matchingEntries(rows,query){
  const entries=query.rows(rows.filter(a=>!a.deleted),asset=>{
   const values=pickerValues(asset);

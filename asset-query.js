@@ -266,7 +266,7 @@
     column||text(a.largo)?field('Largo (ft)',a.largo):'',
     selfRescuer||text(a.estadoVisor)?field('Color del visor',a.estadoVisor):'',
     field('¿Marcada físicamente?',a.marcada),field('Mina propietaria',clean(a.mina)||a.minaOrigen),field('Asignada a',window.SKAssetRules.custody(a).initial||'Sin registro'),
-    field('Fecha de ingreso',unknown?'No registra':window.SKDateCalendar?.displayDate(a.fechaIngreso)||date(text(a.fechaIngreso))),
+    field('Fecha de ingreso',unknown?'—':window.SKDateCalendar?.displayDate?.(a.fechaIngreso)||date(text(a.fechaIngreso))),
     '<div class="assetArrivalAge"><dt>Desde que llegó</dt><dd>'+ageLabel+
      (retired&&!unknown?'<small>El cálculo llega hasta hoy. Para evaluar la baja, compara las fechas de ingreso y de baja.</small>':'')+'</dd></div>'
    ].join(''))}

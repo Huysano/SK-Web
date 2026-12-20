@@ -3,6 +3,22 @@ const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8');
 function frontend(file,exports){const context=vm.createContext({Intl,Date,console,window:{addEventListener(){}},document:{querySelector(){return null}}});let source=read(file);source=source.replace(/\}\)\(\);\s*$/,`window.testing={${exports}};})();`);vm.runInContext(source,context);return context.window.testing}
 const plaza=frontend('plaza/asset-not-found.js','initialArrivalDetails'),admin=frontend('asset-admin-ui.js','arrivalDetails,restoreAssetValue');
 const plain=value=>JSON.parse(JSON.stringify(value));
+test('ficha y listado distinguen una fecha de ingreso desconocida de la fecha de registro',()=>{
+ const host={querySelector:()=>null},window={addEventListener(){},SKAssetHistory:require('../asset-history.js')};
+ const document={readyState:'loading',addEventListener(){},getElementById:()=>host};
+ const ctx=vm.createContext({window,document,Date:class extends Date{static now(){return Date.parse('2026-12-20T16:00:00Z')}}});
+ for(const file of ['date-calendar.js','asset-sort.js','asset-record-rules.js','asset-field-compat.js','asset-list-order.js'])
+  vm.runInContext(read(file),ctx);
+ vm.runInContext(read('asset-query.js').replace(/ mount\(\);\n\}\)\(\);/,' window.drawDetail=drawDetail;\n})();'),ctx);
+ for(const fechaIngreso of [undefined,null,'','No registra','31/02/2026','2026-12-10','10/12/2026']){
+  const asset=Object.freeze({id:'a',clase:'Pulidora',fechaIngreso,createdAt:'2026-12-19T14:00:00Z'});
+  const known=['2026-12-10','10/12/2026'].includes(fechaIngreso);
+  assert.equal(window.SKAssetOwnership.pickerValues(asset).arrival,known?'10/12/2026':'—');
+  window.drawDetail({asset,events:[]});
+  assert.match(host.innerHTML,known?/<dt>Fecha de ingreso<\/dt><dd>10\/12\/2026<\/dd>/:/<dt>Fecha de ingreso<\/dt><dd>—<\/dd>/);
+  assert.match(host.innerHTML,known?/<dt>Desde que llegó<\/dt><dd>10 días<\/dd>/:/<dt>Desde que llegó<\/dt><dd><span [^>]*>∞<\/span><\/dd>/);
+ }
+});
 test('la llegada inicial toma fecha/hora de Colombia y las personas del ingreso',()=>{
  const result=plain(plaza.initialArrivalDetails('2026-10-06T02:15:00Z',{documento:'123',nombre:'Quien trae'},{shiftKeeperDocument:'456',shiftKeeperName:'Bodeguera'}));
  assert.deepEqual(result,{fechaNovedad:'2026-10-05',horaNovedad:'21:15',descripcionNovedad:'Llegada a mina',documentoResponsable:'123',nombreResponsable:'Quien trae',documentoBodeguero:'456',nombreBodeguero:'Bodeguera'});

@@ -22,7 +22,7 @@ function updateArrivalDate(form,editing){
  const output=form.querySelector('#assetArrivalDate');
  if(!output)return;
  const value=editing&&displayedAsset?.id===form.elements.id.value?txt(displayedAsset.fechaIngreso):'';
- output.textContent=editing?(window.SKDateCalendar?.displayDate(value)||value||'No registra'):'Automática al guardar';
+ output.textContent=editing?((window.SKDateCalendar?.displayDate?.(value)??value)||'—'):'Automática al guardar';
 }
 let displayedAsset=null,displayedAssetRevision='';
 function canManageTestAssets(){
