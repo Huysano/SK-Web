@@ -122,6 +122,29 @@ test('new external fixed asset gets one global identity and repeated sync does n
  r.sync([incoming]);assert.equal(r.central.assets.length,1);assert.equal(r.central.assetMarkRegistry.length,1);
  assert.equal(r.sync([op('income',1,{itemId:fixed.id,newAsset:{id:randomUUID(),serial:'SERIAL-NEW',modelo:'Modelo A'}})]).receipts[0].status,'rejected');
 });
+test('el ingreso con tamaño guarda la medida en la central y en el catálogo, incluso tras un reintento',()=>{
+ const fixed={id:'pulidora',name:'Pulidora',isFixedAsset:true,usesSize:true,unidadTamano:'in'};
+ const r=runtime({central:{inventoryCriteria:[fixed]}}),id=randomUUID();
+ const request=op('income',1,{itemId:fixed.id,recordedBy:'doc',shiftKeeperId:'person',newAsset:{id,serial:'DISCO-01',tamano:4.5,unidadTamano:'in'}});
+ const send=request=>r.sync([],{sizeMovements:[request]});
+ const first=send(request);
+ assert.equal(first.capabilities.warehouseAssetSizeV1,true);
+ assert.equal(first.receipts[0].status,'accepted',first.receipts[0].error);
+ assert.equal(send(request).receipts[0].status,'already-applied');
+ for(const asset of [r.central.assets[0],first.catalog.assets[0],first.catalog.assetDirectory[0]]){
+  assert.equal(asset.tamano,4.5);
+  assert.equal(asset.unidadTamano,'in');
+ }
+ assert.equal(r.central.assets.length,1);
+ for(const fields of [{tamano:-1,unidadTamano:'in'},{tamano:5,unidadTamano:'ft'},{unidadTamano:'in'}]){
+  const invalid={...request,id:randomUUID(),newAsset:{id:randomUUID(),serial:'DISCO-02',...fields}};
+  assert.equal(send(invalid).receipts[0].status,'rejected');
+ }
+ assert.equal(r.central.assets.length,1);
+ const queued=op('income',1,{itemId:fixed.id,newAsset:{id:randomUUID(),serial:'ANTERIOR'}});
+ assert.equal(r.sync([queued]).receipts[0].status,'accepted');
+ assert.equal(r.central.assets.find(asset=>asset.serial==='ANTERIOR').tamano,undefined);
+});
 test('fixed assets are counted by their identity without editable warehouse openings',()=>{
  const fixed={id:'machine-criterion',name:'Taladro',isFixedAsset:true};
  const r=runtime({central:{inventoryCriteria:[fixed],assets:['a','b'].map(id=>({id,clase:'Taladro',estado:'Operativo',ubicacion:'Producción'}))}});

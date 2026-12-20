@@ -3318,6 +3318,21 @@ function warehouseCustodyFields_(asset,report){
  }
  return out;
 }
+function warehouseAssetSizeFields_(asset){
+ return asset.tamano!=null&&asset.unidadTamano?{tamano:asset.tamano,unidadTamano:asset.unidadTamano}:{};
+}
+function warehouseNewAssetSize_(input,item){
+ if(input.tamano===undefined&&input.unidadTamano===undefined)return {};
+ const grinder=/^pulidoras?\b/.test(cargoNorm_(item.name||item.CI_ELEMENTO));
+ const configured=truthy_(item.usesSize??item.CI_USA_TAMANO);
+ const unit=grinder?'in':item.unidadTamano??item.CI_UNIDAD_TAMANO;
+ if(!grinder&&!configured)throw new Error('El criterio ya no solicita tamaño. Actualiza el catálogo y revisa el ingreso.');
+ if(!['in','ft'].includes(unit)||input.unidadTamano!==unit)throw new Error('La unidad de tamaño del activo no coincide con su criterio. Actualiza el catálogo y revisa el ingreso.');
+ const text=String(input.tamano??'').trim().replace(',','.');
+ const value=Number(text);
+ if(!/^\d*\.?\d+$/.test(text)||!['number','string'].includes(typeof input.tamano)||!Number.isFinite(value)||value<=0)throw new Error('Escribe un tamaño mayor que cero.');
+ return {tamano:value,unidadTamano:unit};
+}
 function warehouseAssetDirectory_(central,assets,book={},target=null,report=assetReportLookup_(central)){
  const people=new Map((central.personal||[]).filter(Boolean).map(person=>[person.id,person]));
  const lastByAsset=new Map();for(const row of book.warehouseMovements||[])if(row.assetId&&row.status!=='rejected')lastByAsset.set(row.assetId,row);
@@ -3331,7 +3346,7 @@ function warehouseAssetDirectory_(central,assets,book={},target=null,report=asse
    asset={...asset,areaInicial:initialCustodyArea_(asset),asignadaId:known?row.personId||'':'',nombreResponsable:known?row.personName||'':'',documentoResponsable:known?row.personDocument||receiver?.documento||'':'',areaAsignada:known?receiver?.area||'':''};
   }
   const person=asset.asignadaId&&people.get(asset.asignadaId);
-  return {id:asset.id,...(asset.isTestAsset===true?{isTestAsset:true}:{}),clase:asset.clase,numeroClase:asset.numeroClase||asset.numeroYT||'',serial:asset.serial||'',modelo:asset.modelo||'',
+  return {id:asset.id,...(asset.isTestAsset===true?{isTestAsset:true}:{}),clase:asset.clase,numeroClase:asset.numeroClase||asset.numeroYT||'',serial:asset.serial||'',modelo:asset.modelo||'',...warehouseAssetSizeFields_(asset),
    marcaActual:asset.marcaActual||asset.nuevaMarca||'',marcaInterna:asset.marcaInterna||'',marcaAnterior:asset.marcaAnterior||asset.marcaPrevia||'',fabricante:asset.fabricante||asset.marcaComercial||'',
    mina:asset.mina||asset.minaOrigen||'',minaOrigen:asset.minaOrigen||'',...warehouseCustodyFields_(asset,report),areaAsignada:asset.areaAsignada||person?.area||'',estado:asset.estado||'',
    nombreResponsable:asset.nombreResponsable||person?.nombre||'',documentoResponsable:asset.documentoResponsable||person?.documento||'',
@@ -3420,7 +3435,7 @@ function productionWarehouseApply_(data,central,request,user,actor,withShift,tar
   const input=request.newAsset;
   if(!/^[-a-zA-Z0-9]{16,100}$/.test(String(input.id||'')))throw new Error('Identificador del activo no válido.');
   if((central.assets||[]).some(row=>row.id===input.id))throw new Error('El activo ya existe. Selecciónalo como registrado.');
-  newAsset={id:input.id,clase:item.name,serial:String(input.serial||'').trim().slice(0,160),modelo:String(input.modelo||'').trim().slice(0,100),marcaComercial:String(input.marcaComercial||'').trim().slice(0,100),marcaAnterior:String(input.marcaAnterior||'').trim().slice(0,100),numeroClase:String(input.numeroClase||'').trim().slice(0,30),minaOrigen:String(input.minaOrigen||'Sandra K').trim().slice(0,100),longitud:String(input.longitud||'').trim().slice(0,40),estado:request.incomeType==='REPARACIÓN'?'En reparación':'Operativo/a',ubicacion:target.location,createdAt:originalStamp_(request.createdAt),syncedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),syncState:'synced'};
+  newAsset={id:input.id,clase:item.name,...warehouseNewAssetSize_(input,item),serial:String(input.serial||'').trim().slice(0,160),modelo:String(input.modelo||'').trim().slice(0,100),marcaComercial:String(input.marcaComercial||'').trim().slice(0,100),marcaAnterior:String(input.marcaAnterior||'').trim().slice(0,100),numeroClase:String(input.numeroClase||'').trim().slice(0,30),minaOrigen:String(input.minaOrigen||'Sandra K').trim().slice(0,100),longitud:String(input.longitud||'').trim().slice(0,40),estado:request.incomeType==='REPARACIÓN'?'En reparación':'Operativo/a',ubicacion:target.location,createdAt:originalStamp_(request.createdAt),syncedAt:new Date().toISOString(),updatedAt:new Date().toISOString(),syncState:'synced'};
   newAsset.mina=newAsset.minaOrigen;newAsset.criteriaId=item.id;newAsset.largo=newAsset.longitud;newAsset.fabricante=newAsset.marcaComercial;
   for(const [flag,field,label] of [['usesLength','largo','largo'],['usesModel','modelo','modelo'],['usesManufacturer','fabricante','fabricante']])if(truthy_(item[flag])&&!newAsset[field])throw new Error('Falta '+label+' del activo.');
   if(input.areaInicial)newAsset.areaInicial=input.areaInicial;
@@ -3668,8 +3683,9 @@ function productionWarehouseSync_(q,target=PROD_){
    writeFile_(id,central);
   }
   const chainMovements=Array.isArray(q.chainMovements)?q.chainMovements:[];
-  const withShift=Array.isArray(q.shiftMovements)||chainMovements.length>0;
-  const pending=[...(Array.isArray(q.shiftMovements)?q.shiftMovements:Array.isArray(q.pending)?q.pending:[]),...chainMovements];
+  const sized=new Set(Array.isArray(q.sizeMovements)?q.sizeMovements:[]);
+  const withShift=Array.isArray(q.shiftMovements)||chainMovements.length>0||sized.size>0;
+  const pending=[...(Array.isArray(q.shiftMovements)?q.shiftMovements:Array.isArray(q.pending)?q.pending:[]),...chainMovements,...sized];
   if(pending.length>1000||new Set(pending.map(row=>row.id)).size!==pending.length)throw new Error('Envía un máximo de 1000 movimientos con identificadores únicos.');
   const closed=new Set((central.closedTestAssets||[]).filter(entry=>entry.status==='closed').map(entry=>entry.id));
   const discarded=new Map();
@@ -3686,7 +3702,9 @@ function productionWarehouseSync_(q,target=PROD_){
     receipts.push({id:request.id,status:'rejected',closedTestAssetId:discarded.get(request.id),error:'Este activo de prueba ya fue cerrado.'});
     continue;
    }
-   try{const applied=productionWarehouseApply_(data,central,request,user,person,withShift||target!==PROD_||request.recordedBy!==undefined,target);changed=changed||!applied.duplicate;receipts.push({id:request.id,status:applied.duplicate?'already-applied':'accepted'});}
+   try{
+    if(sized.has(request)&&request.newAsset?.tamano==null)throw new Error('Falta el tamaño del activo.');
+    const applied=productionWarehouseApply_(data,central,request,user,person,withShift||target!==PROD_||request.recordedBy!==undefined,target);changed=changed||!applied.duplicate;receipts.push({id:request.id,status:applied.duplicate?'already-applied':'accepted'});}
    catch(error){receipts.push({id:request.id,status:'rejected',error:String(error.message||error)});}
   }
   let confirmationRows=[];
@@ -3710,7 +3728,7 @@ function productionWarehouseSync_(q,target=PROD_){
   const lastByAsset=new Map();let assetRevision=0;
   for(const row of data.warehouseMovements||[])if(row.assetId){assetRevision=row.revision||0;if(row.status!=='rejected')lastByAsset.set(row.assetId,row);}
   const allowRetired=isAssetMaster_(user);
-  const catalogRevision=(allowRetired?'asset-directory-master-v2|':'asset-directory-v2|')+(target!==PROD_?target.id+'-v1|':'warehouse-assets-v2|turno1|')+'custody-v2|chainsaw-consumption-v1|'+(central.updatedAt||'')+'|'+assetRevision;
+  const catalogRevision=(allowRetired?'asset-directory-master-v2|':'asset-directory-v2|')+(target!==PROD_?target.id+'-v1|':'warehouse-assets-v2|turno1|')+'custody-v2|chainsaw-consumption-v1|asset-size-v1|'+(central.updatedAt||'')+'|'+assetRevision;
   const catalogChanged=q.catalogRevision!==catalogRevision;
   const fixedCounts=new Map(),assets=catalogChanged?[]:null;
   const report=catalogChanged?assetReportLookup_(central):null;
@@ -3720,10 +3738,10 @@ function productionWarehouseSync_(q,target=PROD_){
    const inWarehouse=productionWarehouseHoldsAsset_(row,lastByAsset.get(row.id),target,allowRetired),canIssue=productionWarehouseCanIssue_(row,row.estado,allowRetired);
    const key=cargoNorm_(row.clase);
    if(inWarehouse&&canIssue&&row.isTestAsset!==true&&!productionWarehouseRetired_(row))fixedCounts.set(key,(fixedCounts.get(key)||0)+1);
-   if(catalogChanged)assets.push({id:row.id,...(row.isTestAsset===true?{isTestAsset:true}:{}),clase:row.clase,mina:row.mina||row.minaOrigen||'',minaOrigen:row.minaOrigen||'',...warehouseCustodyFields_(row,report),marcaActual:row.marcaActual||row.nuevaMarca,marcaInterna:row.marcaInterna,marcaAnterior:row.marcaAnterior,numeroClase:row.numeroClase||row.numeroYT,serial:row.serial,estado:row.estado,updatedAt:row.updatedAt,inWarehouse,canIssue,requiresWarehouseIncome:row.requiresWarehouseIncome,warehouseIncomeRequiredAt:row.warehouseIncomeRequiredAt,warehouseIncomeReason:row.warehouseIncomeReason,warehouseRequiresPlazaReturn:row.warehouseRequiresPlazaReturn,repairStartedAt:row.repairStartedAt});
+   if(catalogChanged)assets.push({id:row.id,...(row.isTestAsset===true?{isTestAsset:true}:{}),clase:row.clase,mina:row.mina||row.minaOrigen||'',minaOrigen:row.minaOrigen||'',...warehouseCustodyFields_(row,report),marcaActual:row.marcaActual||row.nuevaMarca,marcaInterna:row.marcaInterna,marcaAnterior:row.marcaAnterior,numeroClase:row.numeroClase||row.numeroYT,serial:row.serial,...warehouseAssetSizeFields_(row),estado:row.estado,updatedAt:row.updatedAt,inWarehouse,canIssue,requiresWarehouseIncome:row.requiresWarehouseIncome,warehouseIncomeRequiredAt:row.warehouseIncomeRequiredAt,warehouseIncomeReason:row.warehouseIncomeReason,warehouseRequiresPlazaReturn:row.warehouseRequiresPlazaReturn,repairStartedAt:row.repairStartedAt});
   }
   const balances=criteria.map(item=>({itemId:item.id,quantity:item.isFixedAsset===true?(fixedCounts.get(cargoNorm_(item.name))||0):productionWarehouseBalance_(data,item,central,target)}));
-  return json_({ok:true,protocol:target.id+'-warehouse-v1',sessionPrincipal:user.principal===true,shiftKeeperV1:true,capabilities:{chainsawChainConsumptionV1:true,operationalHistoryV1:typeof historyQuery_==='function',assetDirectoryV1:true,assetAvailabilityV1:true,assetCustodyV1:true,...(target.id==='obras'?{warehouseDeliveryTimeV1:true}:{})},...(data.historyState?{historyState:data.historyState}:{}),...(data.historyState||warehouseCleanupRevision?{historyBaseRevision,pinnedRows,confirmationRows}:{}),...(warehouseCleanupRevision?{warehouseCleanupRevision}:{}),...(closedTestAssetIds.length?{closedTestAssetIds}:{}),reset,cursor:revision,rows,receipts,balances,settings:productionWarehouseSettings_(target),roles:productionRoles_(user),catalogRevision,...(catalogChanged?{catalog:{criteria,personal:(central.personal||[]).filter(row=>!row.deleted&&row.active!==false).map(row=>({id:row.id,nombre:row.nombre,documento:row.documento,empresa:row.empresa})),assets,assetDirectory:warehouseAssetDirectory_(central,allAssets,data,target,report)}}:{}),syncedAt:new Date().toISOString()});
+  return json_({ok:true,protocol:target.id+'-warehouse-v1',sessionPrincipal:user.principal===true,shiftKeeperV1:true,capabilities:{warehouseAssetSizeV1:true,chainsawChainConsumptionV1:true,operationalHistoryV1:typeof historyQuery_==='function',assetDirectoryV1:true,assetAvailabilityV1:true,assetCustodyV1:true,...(target.id==='obras'?{warehouseDeliveryTimeV1:true}:{})},...(data.historyState?{historyState:data.historyState}:{}),...(data.historyState||warehouseCleanupRevision?{historyBaseRevision,pinnedRows,confirmationRows}:{}),...(warehouseCleanupRevision?{warehouseCleanupRevision}:{}),...(closedTestAssetIds.length?{closedTestAssetIds}:{}),reset,cursor:revision,rows,receipts,balances,settings:productionWarehouseSettings_(target),roles:productionRoles_(user),catalogRevision,...(catalogChanged?{catalog:{criteria,personal:(central.personal||[]).filter(row=>!row.deleted&&row.active!==false).map(row=>({id:row.id,nombre:row.nombre,documento:row.documento,empresa:row.empresa})),assets,assetDirectory:warehouseAssetDirectory_(central,allAssets,data,target,report)}}:{}),syncedAt:new Date().toISOString()});
  }finally{lock.releaseLock()}
 }
 

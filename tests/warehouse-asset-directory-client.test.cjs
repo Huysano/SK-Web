@@ -180,7 +180,7 @@ test('server income reason takes precedence and recognized legacy states remain 
  assert.equal(c.assetIncomeReason({estado:'Operativo/a'}),'');
 });
 test('el alta en bodega solo incluye el área inicial elegida y exige un servidor que la conserve',()=>{
- const f=Object.fromEntries(['newSerial','newMine','newModel','newBrand','newMark','newNumber','newLength','newInitialArea'].map(key=>[key,{value:''}]));
+ const f=Object.fromEntries(['newSerial','newMine','newModel','newBrand','newMark','newNumber','newLength','newSize','newInitialArea'].map(key=>[key,{value:''}]));
  f.newMine.value='Providencia';f.newSerial.value='T-23';
  const ctx=vm.createContext({window:c.window,f,snapshot:{},crypto:{randomUUID:()=>'new'},flagged:()=>false});
  vm.runInContext(source.slice(source.indexOf(' function newWarehouseAsset('),source.indexOf(' function deliveryTime(')),ctx);
@@ -192,6 +192,32 @@ test('el alta en bodega solo incluye el área inicial elegida y exige un servido
  const created=prepare();
  assert.equal(created.areaInicial,'Selectivos');assert.equal(created.minaOrigen,'Providencia');
  f.newInitialArea.value='Área del funcionario';assert.throws(prepare,/área de asignación inicial válida/);
+});
+test('el alta guarda la medida individual en la unidad del criterio y limpia la medida al cambiar de elemento',()=>{
+ const input={value:'',dataset:{}},caption={},field={querySelector:()=>caption};
+ const ctx=vm.createContext({window:c.window,snapshot:{},find:()=>field,f:{newSize:input},flagged:value=>value===true});
+ vm.runInContext(source.slice(source.indexOf(' function updateNewSizeField('),source.indexOf(' function fieldsForAssetReceipt(')),ctx);
+ vm.runInContext(source.slice(source.indexOf(' function prepareWarehouseMovement('),source.indexOf(' function deliveryTime(')),ctx);
+ const grinder={...criterion,id:'p',name:'Pulidora 4 pulgadas'};
+ const scaled={...criterion,id:'t',usesSize:true,unidadTamano:'ft'};
+ function prepare(selected,measurement){
+  const row={kind:'income',quantity:1,fechaISO:c.today(),newAsset:{serial:'T-23',...measurement}};
+  return ctx.prepareWarehouseMovement(row,selected,c.today()).newAsset;
+ }
+ ctx.updateNewSizeField(grinder);
+ assert.equal(field.hidden,true);assert.equal(input.disabled,true);assert.equal(input.required,false);
+ assert.equal(prepare(grinder).tamano,undefined);
+ ctx.snapshot.capabilities={warehouseAssetSizeV1:true};
+ ctx.updateNewSizeField(grinder);
+ assert.equal(input.required,true);assert.equal(field.hidden,false);assert.equal(input.value,'');assert.match(caption.textContent,/PULGADAS/);
+ input.value='4,5';ctx.updateNewSizeField(grinder);assert.equal(input.value,'4,5');
+ for(const bad of [undefined,'0','-4','alto'])assert.throws(()=>prepare(grinder,{tamano:bad,unidadTamano:'in'}),/tamaño/);
+ assert.equal(prepare(grinder,{tamano:input.value,unidadTamano:'in'}).tamano,4.5);
+ assert.equal(prepare({...grinder,usesSize:false}).tamano,undefined);
+ ctx.updateNewSizeField(scaled);assert.equal(input.value,'');assert.match(caption.textContent,/PIES/);
+ assert.throws(()=>prepare(scaled,{tamano:6,unidadTamano:'in'}),/unidad/);
+ assert.equal(prepare(scaled,{tamano:6,unidadTamano:'ft'}).unidadTamano,'ft');
+ ctx.updateNewSizeField(null);assert.equal(field.hidden,true);assert.equal(input.disabled,true);assert.equal(input.required,false);
 });
 test('la recepción por reparación o desde otra mina se remite a Plaza sin habilitar el ingreso local',()=>{
  const f={itemId:{value:criterion.id},assetMode:{value:'registered'},assetId:{value:'repair'}},submit={},incomeRoute={},receivedStateField={dataset:{}};

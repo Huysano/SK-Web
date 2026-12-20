@@ -5,6 +5,52 @@
     return /^no aplica$/i.test(text) ? '' : text;
   };
   const isColumn = value => /^columnas?\b/i.test(displayValue(typeof value === 'string' ? value : value?.clase));
+  const isGrinder = value => /^pulidoras?\b/i.test(displayValue(typeof value === 'string' ? value : value?.clase));
+  function sizeUnit(value) {
+    const unit = displayValue(value).toLowerCase();
+    if (/^(?:"|″|”|''|pulg(?:adas?)?\.?|in(?:ch(?:es)?)?\.?)$/.test(unit)) return 'in';
+    if (/^(?:ft\.?|pies?|foot|feet|'|′)$/.test(unit)) return 'ft';
+    return '';
+  }
+  function sizeUnitFor(assetOrClass, criterion) {
+    if (isGrinder(assetOrClass) || isGrinder(criterion?.name || criterion?.CI_ELEMENTO)) return 'in';
+    const enabled = /^(true|1|sí|si|yes)$/i.test(displayValue(criterion?.usesSize ?? criterion?.CI_USA_TAMANO));
+    return enabled ? sizeUnit(criterion.unidadTamano ?? criterion.CI_UNIDAD_TAMANO) : '';
+  }
+  function sizeRequiredFor(assetOrClass, criterion) {
+    if (!sizeUnitFor(assetOrClass, criterion)) return false;
+    const flag = criterion?.usesSize ?? criterion?.CI_USA_TAMANO;
+    return flag == null || /^(true|1|sí|si|yes)$/i.test(displayValue(flag));
+  }
+  function positiveSize(value) {
+    const text = displayValue(value).replace(',', '.');
+    if (!/^\d*\.?\d+(?:e[+-]?\d+)?$/i.test(text)) return null;
+    const number = Number(text);
+    return Number.isFinite(number) && number > 0 ? number : null;
+  }
+  // Las fichas anteriores pueden traer la unidad junto al valor y diámetros como 4 1/2″.
+  function assetSize(asset) {
+    if (!asset) return null;
+    const savedUnit = [asset.unidadTamano, asset.unidadTamaño, asset.tamanoUnidad, asset.tamañoUnidad, asset.sizeUnit]
+      .map(sizeUnit).find(Boolean);
+    for (const key of ['tamano', 'tamaño', 'size', 'tamanoPulgadas', 'tamañoPulgadas', 'sizeInches']) {
+      const raw = displayValue(asset[key]);
+      if (!raw) continue;
+      const impliedUnit = /Pulgadas|Inches/.test(key) ? 'in' : savedUnit;
+      const numeric = positiveSize(raw);
+      if (impliedUnit && numeric !== null) return {value:numeric, unit:impliedUnit};
+      const match = raw.match(/^(\d*[.,]?\d+)(?:(?:\s*-\s*|\s+)(\d+)\s*\/\s*([1-9]\d*)|\s*([¼½¾]))?\s*(.*?)$/);
+      if (!match) continue;
+      const unit = match[5] ? sizeUnit(match[5]) : impliedUnit;
+      const fraction = match[4] ? ({'¼':.25, '½':.5, '¾':.75})[match[4]] : match[2] ? Number(match[2]) / Number(match[3]) : 0;
+      const value = Number(match[1].replace(',', '.')) + fraction;
+      if (unit && value > 0 && Number.isFinite(value)) return {value, unit};
+    }
+    return null;
+  }
+  function formatSize(measurement) {
+    return measurement ? String(measurement.value).replace('.', ',') + (measurement.unit === 'in' ? '″' : ' ft') : '';
+  }
   const firstValue = (...values) => values.map(displayValue).find(Boolean) || '';
   function classNumberValue(asset) {
     return isYtClass(asset.clase) ? displayValue(ytClassNumber(asset)) : firstValue(asset.numeroClase, asset.numeroYT, asset.orden);
@@ -270,5 +316,5 @@
     if (isColumn(asset)) return columnLabel(asset);
     return [asset.clase, asset.marcaActual || asset.marcaInterna, searchSerial(asset.serial), classNumberLabel(asset)].filter(Boolean).join(' · ');
   }
-  window.SKAssetRules = {assetCount,assetAvailabilityCount,directoryClassKey,updateDirectoryClasses,observations,inspectionLocation,custody,custodyAreas,custodyAreaName,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, selectedAssetLabel, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
+  window.SKAssetRules = {isGrinder, sizeUnitFor, sizeRequiredFor, positiveSize, assetSize, formatSize, assetCount,assetAvailabilityCount,directoryClassKey,updateDirectoryClasses,observations,inspectionLocation,custody,custodyAreas,custodyAreaName,isYtClass,ytClassNumber,withUnrecordedOption, normalizeAssetIdentification, ownerMine, isExternalAsset, displayLocation, mineIdentifierConflict, assignmentAreas, marksCanCollide, serialKey, searchSerial, duplicateSerial, duplicateNewMark, identityMark, serialStatusLabel, hasSerialException, requiresSerial, serialDescription, hasIdentity, duplicateIdentity, classNumber, classNumberValue, classNumberLabel, automaticNumberEligible, label, selectedAssetLabel, equipmentHeading, isColumn, columnIdentity, columnLabel, movementLabel};
 })();

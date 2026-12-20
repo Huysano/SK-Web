@@ -1889,6 +1889,9 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
   function assetConsultationRows(snapshot=data){
     const clean=value=>String(value??'').trim(),meaningful=value=>/^no aplica$/i.test(clean(value))?'':clean(value);
     const people=new Map((snapshot.personal||[]).map(person=>[String(person.id),person]));
+    const activeCriteria=(snapshot.inventoryCriteria||[]).filter(item=>isFixedItem(item)&&!item.deleted&&item.active!==false);
+    const criteriaById=new Map(activeCriteria.map(item=>[item.id,item]));
+    const criteriaByName=new Map(activeCriteria.map(item=>[norm(itemName(item)),item]));
     const directory={...snapshot},states=new Map();
     const priority={'':0,'PENDIENTE DE SINCRONIZACIÓN':1,'SIN CONFIRMAR':2,'REQUIERE REVISIÓN':3};
     for(const name of ['novelties','blendingIncomes','blendingDeliveries']){
@@ -1913,7 +1916,12 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       const external=window.SKAssetRules.isExternalAsset(asset),custody=window.SKAssetRules.custody(asset,projection.events);
       // Las proyecciones antiguas pueden reemplazar el área del alta por la del receptor.
       const initial=original.areaAsignadaRevision ? window.SKAssetRules.custody(original).initial : custody.initial;
+      const size=window.SKAssetRules.assetSize(asset);
+      const criterion=criteriaById.get(asset.criteriaId)||criteriaByName.get(norm(asset.clase));
+      const expectedUnit=window.SKAssetRules.sizeUnitFor(asset,criterion);
+      const sizePending=!!expectedUnit&&size?.unit!==expectedUnit;
       const values={
+        size:window.SKAssetRules.formatSize(size),sizePending,
         label:clean(asset.clase)||'Sin clase',
         number:window.SKAssetRules.classNumberValue(asset),
         mark:(equipment?[asset.marcaActual,asset.marcaInterna,asset.nuevaMarca]:
@@ -1927,7 +1935,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
         responsibleName,responsibleDocument,status,
         repairStartedAt:clean(asset.repairStartedAt)
       };
-      const visibleText=assetConsultationColumns.filter(([key])=>key!=='number').map(([key])=>values[key]).join(' ');
+      const visibleText=assetConsultationColumns.filter(([key])=>key!=='number').map(([key])=>values[key]).concat(values.size,sizePending?'Revisar tamaño':'').join(' ');
       const searchable=[visibleText,status,external?'externo externa externos externas transitorio':''].join(' ');
       const searchIndex=window.SKAssetSearch.indexText(asset,searchable,{ignoreClassNumber:true});
       return {original,asset,values,external,visibleText,searchIndex};
@@ -1960,6 +1968,8 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       if(key==='owner'&&external)content='<span class="assetExternalMine">'+content+'</span>';
       if(key==='label'){
         if(mode==='query')content='<button type="button" class="plazaAssetHighlight" aria-pressed="'+(highlightedQueryAsset===asset.id)+'">'+content+'</button>';
+        if(values.size)content+='<small>'+query.html('Tamaño '+values.size)+'</small>';
+        if(values.sizePending)content+=' <span class="skSizeReminder">Revisar tamaño</span>';
         if(asset.isTestAsset===true)content+=' <small>Prueba</small>';
         if(extra)content+='<small>'+query.html(extra)+'</small>';
       }
@@ -2022,6 +2032,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
   function exportAssetConsultation(){
     const {rows}=filteredAssetConsultation(true);if(!rows.length)return;
     const columns=assetConsultationColumns.flatMap(([key,title])=>{
+      if(key==='label')return [[key,title.toLocaleUpperCase('es')],['size','TAMAÑO']];
       if(key==='responsible')return [['responsibleName','RESPONSABLE REGISTRADO'],['responsibleDocument','DOCUMENTO'],
         ['repairStartedAt','INICIO DE REPARACIÓN'],['repairDays','DÍAS EN REPARACIÓN'],['status','SINCRONIZACIÓN']];
       return [[key,title.toLocaleUpperCase('es')]];
@@ -2029,7 +2040,11 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     const cell=value=>'<Cell><Data ss:Type="String">'+xmlEsc(value)+'</Data></Cell>';
     const widths=columns.map(([key])=>'<Column ss:Width="'+(key==='number'?44:key==='observations'||key==='location'?250:145)+'"/>').join('');
     const table='<Row ss:StyleID="Header">'+columns.map(([,label])=>cell(label)).join('')+'</Row>'+
-      rows.map(row=>'<Row>'+columns.map(([key])=>cell(key==='repairDays'?assetRepairDays(row.asset):row.values[key])).join('')+'</Row>').join('');
+      rows.map(row=>{
+        const values={...row.values,repairDays:assetRepairDays(row.asset)};
+        if(values.sizePending)values.size=[values.size,'Revisar tamaño'].filter(Boolean).join(' · ');
+        return '<Row>'+columns.map(([key])=>cell(values[key])).join('')+'</Row>';
+      }).join('');
     const xml='<?xml version="1.0" encoding="UTF-8"?><?mso-application progid="Excel.Sheet"?>'+
       '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">'+
       '<Styles><Style ss:ID="Default"><Alignment ss:Vertical="Top" ss:WrapText="1"/><Font ss:FontName="Calibri" ss:Size="11"/></Style>'+

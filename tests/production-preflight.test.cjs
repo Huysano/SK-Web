@@ -31,7 +31,7 @@ function mechanics(){
  return {c:context,form,submit:()=>form.onsubmit({preventDefault(){}}),read:()=>saved,commits:()=>commits,seed(value){saved=value;context.state=clone(value)}};
 }
 function warehousePreparation(){
- const context=vm.createContext({window:{},flagged:value=>value===true||['true','si','sí','1','yes'].includes(String(value||'').trim().toLowerCase())});
+ const context=vm.createContext({window:{},snapshot:{},flagged:value=>value===true||['true','si','sí','1','yes'].includes(String(value||'').trim().toLowerCase())});
  vm.runInContext(fs.readFileSync('asset-record-rules.js','utf8'),context);
  vm.runInContext(warehouse.slice(warehouse.indexOf(' function prepareWarehouseMovement('),warehouse.indexOf(' form.onsubmit=')),context);
  return context.prepareWarehouseMovement;

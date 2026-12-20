@@ -69,7 +69,7 @@ function setAssetMode(editing){
   }
  }
  if(form?.elements.estadoVisor&&!form.elements.estadoVisor.disabled)form.elements.estadoVisor.disabled=editing;
- if(form){const criterion=criteriaByClass.get(norm(form.elements.clase?.value));updateArrivalDate(form,editing);updateSerialFields(form,criterion,readOnly);window.SKAssetAccessories?.configure(form,criterion,readOnly);}
+ if(form){const criterion=classCriterion(form.elements.clase?.value);updateArrivalDate(form,editing);updateSerialFields(form,criterion,readOnly);window.SKAssetAccessories?.configure(form,criterion,readOnly);}
  window.SKAssetMarking?.refreshRequestButton?.().catch(console.error);
 }
 function updateSerialFields(form,criterion,readOnly){
@@ -80,13 +80,26 @@ function updateSerialFields(form,criterion,readOnly){
  if(hint){if(column)hint.hidden=true;hint.textContent=serial.required?'El serial es obligatorio. Si desconoces el serial, selecciona «No registra».':'Esta clase no requiere serial.';}
 }
 function classOptions(){return[...document.querySelectorAll('#assetClassOptions option')].map(o=>txt(o.value)).filter(Boolean)}
-function validClass(value){return classOptions().includes(value)}
+function originalForClass(value){
+ const asset=displayedAsset;
+ return asset&&asset.id===document.querySelector('#assetForm')?.elements.id.value&&norm(value)===norm(asset.clase)?asset:null;
+}
+function classCriterion(value,original=originalForClass(value)){
+ if(original?.criteriaId){
+  const linked=[...criteriaByClass.values()].find(item=>item.id===original.criteriaId);
+  if(linked)return linked;
+ }
+ const current=criteriaByClass.get(norm(value));
+ // Las pulidoras antiguas pueden conservar una clase que ya no aparece en el catálogo.
+ return current||(original&&window.SKAssetRules.isGrinder(original)?{name:original.clase}:undefined);
+}
+function validClass(value){return classOptions().includes(value)||!!(originalForClass(value)&&classCriterion(value))}
 async function activeClassCriteria(){
  return (await all('inventoryCriteria')).map(normalizedCriterion)
   .filter(item=>!item.deleted&&item.active!==false&&item.isFixedAsset&&item.name)
   .sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'}));
 }
-async function refreshClassOptions(){if(typeof db==='undefined'||!db||typeof all!=='function')return;const version=++classRefreshVersion,rows=await activeClassCriteria();if(version!==classRefreshVersion)return;criteriaByClass=new Map(rows.map(item=>[norm(item.name),item]));const list=document.querySelector('#assetClassOptions');if(list)list.replaceChildren(...rows.map(item=>{const option=document.createElement('option');option.value=item.name;return option}));if(criteriaByClass.has(norm(document.querySelector('#assetClass')?.value)))updateAssetFields();document.querySelector('#assetClass')?._refreshClassSearch?.()}
+async function refreshClassOptions(){if(typeof db==='undefined'||!db||typeof all!=='function')return;const version=++classRefreshVersion,rows=await activeClassCriteria();if(version!==classRefreshVersion)return;criteriaByClass=new Map(rows.map(item=>[norm(item.name),item]));const list=document.querySelector('#assetClassOptions');if(list)list.replaceChildren(...rows.map(item=>{const option=document.createElement('option');option.value=item.name;return option}));if(document.querySelector('#assetClass')?.value)updateAssetFields();document.querySelector('#assetClass')?._refreshClassSearch?.()}
 function initClassPicker(){
  const input=document.querySelector('#assetClass');if(!input||document.querySelector('#assetClassSuggestions'))return;
  input.removeAttribute('list');input.setAttribute('aria-controls','assetClassSuggestions');
@@ -205,11 +218,50 @@ function updateMarkFieldVisibility(form,criterion,editing){
  const manual=equipment||(!automatic&&!editing&&!!criterion?.requiresInternalMark);
  criterionField(form,'marcaInterna',manual,manual&&!editing&&!!criterion?.requiresInternalMark);
 }
+function updateSizeField(form,criterion,restore=false){
+ const input=form.elements.tamano;
+ if(!input)return;
+ const rules=window.SKAssetRules,clase=form.elements.clase.value,unit=rules.sizeUnitFor(clase,criterion);
+ const changed=input.dataset.sizeClass!==norm(clase)||input.dataset.sizeUnit!==unit;
+ criterionField(form,'tamano',!!unit,rules.sizeRequiredFor(clase,criterion));
+ form.querySelector('#assetSizeLabel').textContent=unit==='in'?'TAMAÑO (PULGADAS)':'TAMAÑO (PIES)';
+ if(restore||changed){
+  const saved=rules.assetSize(originalForClass(clase));
+  input.value=unit&&saved?.unit===unit?String(saved.value):'';
+  input.dataset.sizeUnit=unit;
+  input.dataset.sizeClass=norm(clase);
+ }
+}
+function readAssetSize(form,record,criterion,prior){
+ const rules=window.SKAssetRules,unit=rules.sizeUnitFor(record.clase,criterion),input=form.elements.tamano;
+ delete record.tamano;
+ if(!unit)return;
+ const value=rules.positiveSize(input.value);
+ if(value===null){
+  if(rules.sizeRequiredFor(record.clase,criterion)||input.value||input.validity?.badInput){
+   input.focus();
+   throw new Error('Ingresa un tamaño mayor que cero en '+(unit==='in'?'pulgadas':'pies')+'.');
+  }
+  // Borrar solo una medida que sí estaba visible al editar, incluyendo sus alias históricos.
+  if(rules.assetSize(prior)?.unit===unit&&norm(prior.clase)===norm(record.clase)){
+   for(const key of ['tamano','tamaño','size','tamanoPulgadas','tamañoPulgadas','sizeInches']){
+    if(prior[key]!=null)record[key]='';
+   }
+   record.unidadTamano='';
+  }
+  return;
+ }
+ if(input.dataset.sizeUnit!==unit||input.dataset.sizeClass!==norm(record.clase)){
+  throw new Error('La clase o la unidad cambió. Revisa el tamaño antes de guardar.');
+ }
+ record.tamano=value;
+ record.unidadTamano=unit;
+}
 function updateAssetFields(){
  const f=document.querySelector('#assetForm');if(!f)return;
  f.elements.disponibleEntrega.value=window.SKAssetHistory.operationStatus({estado:f.elements.estado.value});
  fillAssignedArea();
- const type=norm(f.elements.clase?.value),criterion=criteriaByClass.get(type),isColumn=window.SKAssetRules.isColumn(type),isYT=window.SKAssetRules.isYtClass(type),isSelfRescuer=type==='autorrescatador';
+ const type=norm(f.elements.clase?.value),criterion=classCriterion(type),isColumn=window.SKAssetRules.isColumn(type),isYT=window.SKAssetRules.isYtClass(type),isSelfRescuer=type==='autorrescatador';
  const number=f.elements.numeroYT,editing=!!f.elements.id.value;
  const automaticNumber=window.SKAssetRules.automaticNumberEligible(type)&&!(editing&&isYT);
  number.closest('label').classList.toggle('criterion-disabled-field',!editing&&automaticNumber);
@@ -219,6 +271,7 @@ function updateAssetFields(){
  number.placeholder=automaticNumber?'Se asigna automáticamente al guardar':'';
  if(number.disabled)number.value='';
  f.classList.toggle('asset-is-column',isColumn);f.classList.toggle('asset-is-yt',isYT);f.classList.toggle('asset-is-yt-column',isYT||isColumn);f.classList.toggle('asset-is-autorrescatador',isSelfRescuer);const romanNumber=f.elements.marcaAnterior;if(romanNumber){romanNumber.closest('label').classList.toggle('criterion-disabled-field',!isYT&&!isColumn);romanNumber.disabled=!isYT&&!isColumn;romanNumber.required=false;}updateModelControl(f,type);updateManufacturerControl(f,type);updateClassOnlyOptions(type);criterionField(f,'serial',true,false);f.elements.serial.closest('label').classList.toggle('criterion-disabled-field',isColumn);criterionField(f,'largo',isColumn||!!criterion?.usesLength,!!criterion?.usesLength);criterionField(f,'modelo',true,isColumn||isYT||!!criterion?.usesModel);criterionField(f,'fabricante',(!isColumn&&!isYT)||!!criterion?.usesManufacturer,!!criterion?.usesManufacturer);
+ updateSizeField(f,criterion);
  updateMarkFieldVisibility(f,criterion,editing);
  if(f.elements.estadoVisor){f.elements.estadoVisor.required=isSelfRescuer;if(!isSelfRescuer)f.elements.estadoVisor.value=''}if(f.elements.estado)f.elements.estado.required=isSelfRescuer;setAssetMode(!!f.elements.id.value)}
 const numberOf=a=>txt(window.SKAssetFields?.numero(a)||a.numeroClase||a.numeroYT||a.orden);function cleanLabel(a){
@@ -313,6 +366,7 @@ async function hydrateEdit(){
  fillAssignedArea(custody.initial);restoreAssetValue(f.elements.mina,custody.owner||a.mina);
  window.SKAssetPeople.restore(a,projection.assigned,data.personal);
  window.SKAssetAccessories?.load(f,a);updateAssetFields();
+ if(f.elements.tamano)updateSizeField(f,classCriterion(a.clase),true);
  for(const name of ['modelo','fabricante','ubicacion','estado'])restoreAssetValue(f.elements[name],a[name]);
  syncModelChoices(f);
  f.elements.disponibleEntrega.value=window.SKAssetHistory.operationStatus(a);
@@ -339,7 +393,7 @@ async function saveAsset(e){
  if(!window.SKAdminAuth?.canManageAssets?.())return;
  assetSaving=true;let createdAsset=null,renumbered=null;const f=e.currentTarget,button=document.querySelector('#assetSaveBtn');if(button)button.disabled=true;
  try{
-  const x=fd(f),rows=await all('assets'),editing=!!x.id,type=norm(x.clase),criterion=criteriaByClass.get(type),automatic=!editing&&window.SKAssetMarking?.eligible(x.clase);
+  const x=fd(f),rows=await all('assets'),editing=!!x.id,type=norm(x.clase),criterion=classCriterion(type),automatic=!editing&&window.SKAssetMarking?.eligible(x.clase);
   if(!editing&&f.querySelector?.('#assetIsTest')?.checked){
    if(!canManageTestAssets())return alert('Sincroniza con la cuenta del administrador maestro para registrar el activo de prueba.');
    x.isTestAsset=true;
@@ -363,6 +417,8 @@ async function saveAsset(e){
    if(saved.owner)x.mina=saved.owner;
    if(saved.initial)x.areaInicial=saved.initial;
   }
+  readAssetSize(f,x,criterion,prior);
+  if(criterion.id&&(!editing||norm(prior?.clase)!==type))x.criteriaId=criterion.id;
   if(!x.areaInicial)delete x.areaInicial;
   if(editing&&yt){
    x.numeroYT=txt(x.numeroYT);

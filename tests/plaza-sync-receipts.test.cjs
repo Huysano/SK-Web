@@ -27,6 +27,35 @@ test('proteccion: reintentar el mismo ingreso no duplica filas ni existencias',(
  const b=backend(),r=row('first');b.sync({blendingIncomes:[r]});b.sync({blendingIncomes:[r]});
  assert.equal(b.cloud().blendingIncomes.length,1);assert.equal(b.cloud().inventoryStock[0].quantity,102);
 });
+test('un criterio con tamaño y la medida de cada pulidora sobreviven al alta en Plaza y a la actualización en Admin',()=>{
+ const b=backend(),at='2026-10-14T07:00:00.000Z';
+ const adminSync=data=>b.ctx.adminSyncAuthorized_(data,'',{role:'owner',username:'admin'});
+ const criterios=[
+  {id:'pulidora',name:'Pulidora',isFixedAsset:true,usesSize:true,unidadTamano:'in'},
+  {id:'barreno',name:'Barreno',unit:'Unidad',usesSize:true,tamano:5,unidadTamano:'ft'}
+ ];
+ adminSync({inventoryCriteria:criterios.map(item=>({...item,updatedAt:at,syncState:'pending'}))});
+ const catalogo=b.sync({}).data.inventoryCriteria;
+ for(const item of criterios){
+  const actual=catalogo.find(entry=>entry.id===item.id);
+  assert.equal(actual.usesSize,true);
+  assert.equal(actual.unidadTamano,item.unidadTamano);
+  assert.equal(actual.tamano,item.tamano);
+ }
+ const asset={id:'pulidora-01',clase:'Pulidora',criteriaId:'pulidora',serial:'SER-01',numeroClase:'1',
+  tamano:4,unidadTamano:'in',createdAt:at,updatedAt:at,syncState:'pending'};
+ const alta={assets:[asset],blendingIncomes:[row('ingreso',{itemId:'pulidora',assetId:asset.id,quantity:1})]};
+ assert.equal(b.sync(alta).acknowledgements.assets[0].status,'accepted');
+ const actual=adminSync({}).data.assets.find(a=>a.id===asset.id);
+ assert.equal(actual.tamano,4);
+ assert.equal(actual.unidadTamano,'in');
+ adminSync({assets:[{...actual,tamano:7,updatedAt:new Date(Date.parse(actual.updatedAt)+1000).toISOString(),syncState:'pending'}]});
+ assert.equal(b.sync(alta).acknowledgements.assets[0].status,'already-applied');
+ const fichas=b.sync({}).data.assets;
+ assert.equal(fichas.length,1);
+ assert.equal(fichas[0].tamano,7);
+ assert.equal(fichas[0].unidadTamano,'in');
+});
 test('Plaza conserva Proveedor - Vendedor al sincronizar y reintentar un ingreso externo',()=>{
  const b=backend(),income=row('external-income',{broughtById:'',broughtByDocument:'',broughtByName:'Proveedor - Vendedor'});
  b.sync({blendingIncomes:[income]});b.sync({blendingIncomes:[income]});

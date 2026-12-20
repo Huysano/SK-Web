@@ -7,22 +7,24 @@ async function harness(){
  const typeButtons=Array.from(sourceText.matchAll(/data-spare-filter="([^"]+)"/g),m=>({dataset:{spareFilter:m[1]},attributes:{},setAttribute(k,v){this.attributes[k]=v},closest(){return this}}));
  const nodes=new Map();
  const node=s=>{if(!nodes.has(s))nodes.set(s,{dataset:{},handlers:{},value:'',innerHTML:'',textContent:'',querySelectorAll:()=>[],addEventListener(t,fn){this.handlers[t]=fn}});return nodes.get(s)};
- for(const key of ['allowAccessories','id','name','secondaryName','tertiaryName','referenceUrl','unit','containerUnit','spareEquipment','spareItemNumber','spareItemName','spareApplication','sparePartCode','isYtSpare','isFixedAsset','usesSerial','usesLength','usesModel','usesManufacturer','requiresInternalMark','isEpp','allowAssignment','allowLoan','allowTransfer','allowRemission','fractionable']){
-  const label={hidden:false};elements[key]={value:'',checked:false,dataset:{},options:[{value:'Unidad'}],closest:()=>label,focus(){}};
+ for(const key of ['allowAccessories','id','name','secondaryName','tertiaryName','referenceUrl','unit','containerUnit','spareEquipment','spareItemNumber','spareItemName','spareApplication','sparePartCode','isYtSpare','isFixedAsset','usesSerial','usesLength','usesSize','unidadTamano','tamano','usesModel','usesManufacturer','requiresInternalMark','isEpp','allowAssignment','allowLoan','allowTransfer','allowRemission','fractionable']){
+  const label={hidden:false};elements[key]={name:key,value:'',checked:false,matches:()=>false,dataset:{},options:[{value:'Unidad'}],closest:()=>label,focus(){}};
  }
- const form={elements,dataset:{},addEventListener(){},reportValidity(){},scrollIntoView(){},closest:()=>form,querySelectorAll:()=>[],querySelector:()=>null,reset(){for(const field of Object.values(elements)){field.value='';field.checked=false;}}};
+ const formListeners={};
+ const form={elements,dataset:{},addEventListener(type,handler){(formListeners[type]||=[]).push(handler)},reportValidity(){},scrollIntoView(){},closest:()=>form,querySelectorAll:()=>[],querySelector:()=>null,reset(){for(const field of Object.values(elements)){field.value='';field.checked=false;}}};
  elements.unit.value='Unidad';
  elements.isYtSpare.checked=true;elements.spareEquipment.value='YT 29';elements.spareItemNumber.value='27';elements.spareItemName.value='Pieza de prueba';
  const window={addEventListener(){},dispatchEvent:e=>events.push(e.type)};
  const ctx=vm.createContext({window,indexedDB:new IDBFactory(),crypto:webcrypto,document:{querySelector:s=>s==='#inventoryItemForm'?form:s==='#inventoryItemSave'?button:s==='#inventoryItemStatus'?status:node(s),querySelectorAll:s=>s==='[data-spare-filter]'?typeButtons:[]},setTimeout(){},Event:class{constructor(type){this.type=type}},console:{error(){}}});
  vm.runInContext(fs.readFileSync('app.js','utf8').split('const PARTS=')[0],ctx);await ctx.openDB();
+ vm.runInContext(fs.readFileSync('asset-record-rules.js','utf8'),ctx);
  vm.runInContext(fs.readFileSync('asset-search.js','utf8'),ctx);
  vm.runInContext(fs.readFileSync('spare-groups.js','utf8'),ctx);
  const source=fs.readFileSync('inventory-admin.js','utf8').replace('window.SKInventoryAdmin={mount', 'window.SKInventoryAdmin={save,edit,syncSpareFields,bind,mount');
  ctx.URL=URL;vm.runInContext(fs.readFileSync('inventory-reference.js','utf8'),ctx);
  vm.runInContext(source,ctx);window.SKInventoryAdmin.bind();
  const rows=async()=>{const out=[];for(const table of ['inventoryCriteria','inventoryStock','incomes'])for(const row of await ctx.all(table))out.push({table,row});return out};
- return {api:window.SKInventoryAdmin,form,status,button,events,ctx,typeButtons,node,selectType:async type=>{const target=typeButtons.find(b=>b.dataset.spareFilter===type);assert.ok(target);node('#spareCatalogFilter').handlers.click({target});await window.SKInventoryAdmin.render()},db:vm.runInContext('db',ctx),rows,save:()=>window.SKInventoryAdmin.save({currentTarget:form,preventDefault(){}})};
+ return {api:window.SKInventoryAdmin,form,status,button,events,ctx,typeButtons,node,change:key=>{for(const handler of formListeners.change)handler({target:elements[key],currentTarget:form})},selectType:async type=>{const target=typeButtons.find(b=>b.dataset.spareFilter===type);assert.ok(target);node('#spareCatalogFilter').handlers.click({target});await window.SKInventoryAdmin.render()},db:vm.runInContext('db',ctx),rows,save:()=>window.SKInventoryAdmin.save({currentTarget:form,preventDefault(){}})};
 }
 test('guarda solo el criterio de repuesto offline; limpia el formulario al confirmar la transacción',async()=>{
  const h=await harness();await h.save();
@@ -635,4 +637,56 @@ test('una bodega sin descarga no se confunde con un cero y las demás conservan 
  const {items:[item],warnings}=await h.api.stockMatrixForQuery();
  assert.deepEqual({...item.quantities},{plaza:12,production:0,desmin:0,obras:null,selectivos:0});
  assert.equal(item.total,null);assert.match(warnings.join(' '),/Sostenimiento/);
+});
+
+test('un barreno conserva su tamaño en pies al guardar y volver a editar el criterio',async()=>{
+ const h=await harness(),fields=h.form.elements;
+ await h.api.openKind('common');
+ fields.name.value='Barreno de prueba';fields.unit.value='Unidad';
+ fields.usesSize.checked=true;h.change('usesSize');
+ assert.equal(fields.unidadTamano.disabled,false);
+ fields.unidadTamano.value='ft';h.change('unidadTamano');
+ fields.tamano.value='5.5';await h.save();
+ const [row]=await h.ctx.all('inventoryCriteria');
+ assert.equal(row.unit,'Unidad');assert.equal(row.unidadTamano,'ft');assert.equal(row.tamano,5.5);
+ assert.equal(row.usesSize,true);assert.equal(row.syncState,'pending');
+ await h.api.edit(row.id);assert.equal(fields.usesSize.checked,true);
+ assert.equal(fields.unidadTamano.value,'ft');assert.equal(Number(fields.tamano.value),5.5);
+ fields.unidadTamano.value='in';h.change('unidadTamano');
+ fields.tamano.value='7';await h.save();
+ const [updated]=await h.ctx.all('inventoryCriteria');
+ assert.equal(updated.id,row.id);assert.equal(updated.tamano,7);assert.equal(updated.unidadTamano,'in');
+});
+
+test('configurar pulgadas en una pulidora antigua conserva su ficha pendiente de medición',async()=>{
+ const h=await harness(),fields=h.form.elements;
+ const criterion={id:'criterio-p4',name:'Pulidora 4″',isFixedAsset:true,unit:'Unidad',usesSerial:true};
+ const asset={id:'pulidora-1',clase:'Pulidora',criteriaId:criterion.id,serial:'P-024'};
+ await h.ctx.put('inventoryCriteria',criterion);await h.ctx.put('assets',asset);
+ await h.api.edit(criterion.id);
+ assert.equal(fields.usesSize.checked,true);assert.equal(fields.unidadTamano.value,'in');
+ assert.equal(fields.tamano.disabled,true);
+ await h.save();
+ const [updated]=await h.ctx.all('inventoryCriteria');
+ assert.equal(updated.id,criterion.id);assert.equal(updated.usesSize,true);
+ assert.equal(updated.unidadTamano,'in');assert.ok(!updated.tamano);
+ assert.deepEqual(await h.ctx.all('assets'),[asset]);
+});
+
+test('un criterio con Tamaño exige unidad y una medida positiva para un elemento común',async()=>{
+ const h=await harness(),fields=h.form.elements;
+ await h.api.openKind('common');
+ fields.name.value='Barreno de ensayo';fields.unit.value='Unidad';
+ fields.usesSize.checked=true;h.change('usesSize');
+ for(const [unit,measurement] of [['','4'],['mm','4'],['ft',''],['ft','0'],['ft','-3'],['ft','cinco']]){
+  fields.unidadTamano.value=unit;fields.tamano.value=measurement;
+  await h.save();assert.deepEqual(await h.ctx.all('inventoryCriteria'),[],unit+' '+measurement);
+ }
+ fields.unidadTamano.value='ft';fields.tamano.value='4,5';await h.save();
+ const [row]=await h.ctx.all('inventoryCriteria');
+ assert.equal(row.tamano,4.5);assert.equal(row.unidadTamano,'ft');
+ await h.api.edit(row.id);
+ fields.usesSize.checked=false;h.change('usesSize');await h.save();
+ const [updated]=await h.ctx.all('inventoryCriteria');
+ assert.equal(updated.usesSize,false);assert.ok(!updated.unidadTamano);assert.ok(!updated.tamano);
 });

@@ -42,6 +42,17 @@ test('Obras conserva el pendiente si el servidor no confirma explícitamente la 
  await store.reconcile('a',{...response([request]),protocol:'obras-warehouse-v1'},[request]);
  assert.equal((await store.read('a')).pending.length,0);
 });
+test('el tamaño y la unidad deben volver confirmados antes de quitar un alta de la cola',async()=>{
+ const {store}=runtime(),request={...op('alta'),newAsset:{id:'pulidora',tamano:4.5,unidadTamano:'in'}};
+ await store.queue('a',request);
+ for(const newAsset of [undefined,{tamano:7,unidadTamano:'in'},{tamano:4.5,unidadTamano:'ft'}]){
+  const result=response([request]);result.rows[0].newAsset=newAsset;
+  await assert.rejects(store.reconcile('a',result,[request]),/no confirmó el tamaño/);
+  assert.equal((await store.read('a')).pending[0].newAsset.tamano,4.5);
+ }
+ await store.reconcile('a',response([request]),[request]);
+ assert.equal((await store.read('a')).pending.length,0);
+});
 test('a response cannot delete work added while its request was running',async()=>{
  const {store}=runtime(),one=op('one'),two=op('two');await store.queue('a',one);await store.queue('a',two);
  await store.reconcile('a',response([one]),[one]);const state=await store.read('a');assert.equal(state.pending.length,1);assert.equal(state.pending[0].id,'two');assert.equal(state.records.length,1);

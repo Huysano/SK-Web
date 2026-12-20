@@ -48,7 +48,7 @@
    <small id="${id}Info" hidden></small>
   </div>`;
  }
- panel.innerHTML='<div class="warehouseHeading"><h2>BODEGA DE PRODUCCIÓN</h2><button type="button" id="warehouseInfoToggle" aria-label="Información de la bodega" aria-expanded="false" aria-controls="warehouseNote">i</button></div><p id="warehouseNote" class="warehouseHint" hidden></p><div class="warehouseActions" role="group" aria-label="Tareas de bodega"></div><p id="warehouseStatus" role="status" aria-live="polite"></p><div id="warehousePending"></div><div id="warehouseReturnPicker" hidden><label>BUSCAR PRÉSTAMO<input id="warehouseReturnSearch" type="search" placeholder="Elemento, marca, serial, nombre o documento" autocomplete="off"></label><div id="warehouseReturnList"></div></div><form id="warehouseForm" hidden>'+personField('keeper','BODEGUERO/A DE TURNO')+'<strong data-return-summary class="wide" hidden></strong><label class="wide" id="warehouseItemField"><span data-item-caption>SELECCIONE ELEMENTO A ENTREGAR</span><select name="itemId" required></select></label><label data-asset-mode class="wide" hidden>ACTIVO<select name="assetMode"><option value="registered">Registrado</option><option value="new">Registrar activo nuevo</option></select></label><div data-new-asset class="wide" hidden><label>SERIAL<input name="newSerial" maxlength="160"></label><label>MODELO<input name="newModel" maxlength="100"></label><label>MARCA COMERCIAL<input name="newBrand" maxlength="100"></label><label hidden>No. DE MARCA ACTUAL<input name="newMark" maxlength="100" disabled></label><label>NÚMERO DE CLASE (YT / COLUMNA)<input name="newNumber" maxlength="30"></label><label>MINA PROPIETARIA<input name="newMine" value="Sandra K" maxlength="100"></label><label>ASIGNADA A<select name="newInitialArea"></select></label><label>LONGITUD<input name="newLength" maxlength="40" placeholder="Cuando aplique"></label></div><label data-asset class="wide" hidden>ACTIVO REGISTRADO<select name="assetId"></select></label><label data-chain-equipment class="wide" hidden>MOTOSIERRA QUE RECIBE LA CADENA<select name="equipmentAssetId" disabled></select></label><label data-source-loan class="wide" hidden>PRÉSTAMO DE PLAZA A DEVOLVER<select name="sourceLoanId"></select></label><label>FECHA<input name="fechaISO" type="text" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" required></label><label>CANTIDAD<input name="quantity" type="number" min="0.001" step="any" required></label>'+personField('person','QUIÉN RECIBE')+'<label data-destination class="wide">DÓNDE ESTARÁ EL ELEMENTO<input name="destination" maxlength="160" placeholder="Área, nivel o lugar"></label><label data-income class="wide" hidden>MOTIVO DEL INGRESO<select name="incomeType"><option value="ENTRADA">Entrada externa</option><option value="REPARACIÓN">Reparación</option></select></label><label class="wide">OBSERVACIONES<textarea name="notes" rows="2" maxlength="1000"></textarea></label><button class="wide" type="submit">GUARDAR</button><button type="button" class="wide" data-cancel-return hidden>CANCELAR</button></form><div id="warehouseFilters"><input type="search" id="warehouseSearch" placeholder="Buscar en la consulta"><select id="warehouseLoanFilter" aria-label="Estado de préstamos" hidden><option value="pending">PENDIENTES</option><option value="returned">DEVUELTOS</option><option value="all">TODOS</option></select></div><div id="warehouseExports"><button type="button" data-excel>EXPORTAR EXCEL</button><button type="button" data-pdf>EXPORTAR PDF</button></div><div class="tableWrap"><table id="warehouseTable"><thead></thead><tbody></tbody></table></div>';
+ panel.innerHTML='<div class="warehouseHeading"><h2>BODEGA DE PRODUCCIÓN</h2><button type="button" id="warehouseInfoToggle" aria-label="Información de la bodega" aria-expanded="false" aria-controls="warehouseNote">i</button></div><p id="warehouseNote" class="warehouseHint" hidden></p><div class="warehouseActions" role="group" aria-label="Tareas de bodega"></div><p id="warehouseStatus" role="status" aria-live="polite"></p><div id="warehousePending"></div><div id="warehouseReturnPicker" hidden><label>BUSCAR PRÉSTAMO<input id="warehouseReturnSearch" type="search" placeholder="Elemento, marca, serial, nombre o documento" autocomplete="off"></label><div id="warehouseReturnList"></div></div><form id="warehouseForm" hidden>'+personField('keeper','BODEGUERO/A DE TURNO')+'<strong data-return-summary class="wide" hidden></strong><label class="wide" id="warehouseItemField"><span data-item-caption>SELECCIONE ELEMENTO A ENTREGAR</span><select name="itemId" required></select></label><label data-asset-mode class="wide" hidden>ACTIVO<select name="assetMode"><option value="registered">Registrado</option><option value="new">Registrar activo nuevo</option></select></label><div data-new-asset class="wide" hidden><label>SERIAL<input name="newSerial" maxlength="160"></label><label>MODELO<input name="newModel" maxlength="100"></label><label>MARCA COMERCIAL<input name="newBrand" maxlength="100"></label><label hidden>No. DE MARCA ACTUAL<input name="newMark" maxlength="100" disabled></label><label>NÚMERO DE CLASE (YT / COLUMNA)<input name="newNumber" maxlength="30"></label><label>MINA PROPIETARIA<input name="newMine" value="Sandra K" maxlength="100"></label><label>ASIGNADA A<select name="newInitialArea"></select></label><label>LONGITUD<input name="newLength" maxlength="40" placeholder="Cuando aplique"></label><label data-new-size hidden><span>TAMAÑO</span><input name="newSize" type="text" inputmode="decimal" maxlength="40" disabled></label></div><label data-asset class="wide" hidden>ACTIVO REGISTRADO<select name="assetId"></select></label><label data-chain-equipment class="wide" hidden>MOTOSIERRA QUE RECIBE LA CADENA<select name="equipmentAssetId" disabled></select></label><label data-source-loan class="wide" hidden>PRÉSTAMO DE PLAZA A DEVOLVER<select name="sourceLoanId"></select></label><label>FECHA<input name="fechaISO" type="text" placeholder="DD/MM/AAAA" inputmode="numeric" maxlength="10" required></label><label>CANTIDAD<input name="quantity" type="number" min="0.001" step="any" required></label>'+personField('person','QUIÉN RECIBE')+'<label data-destination class="wide">DÓNDE ESTARÁ EL ELEMENTO<input name="destination" maxlength="160" placeholder="Área, nivel o lugar"></label><label data-income class="wide" hidden>MOTIVO DEL INGRESO<select name="incomeType"><option value="ENTRADA">Entrada externa</option><option value="REPARACIÓN">Reparación</option></select></label><label class="wide">OBSERVACIONES<textarea name="notes" rows="2" maxlength="1000"></textarea></label><button class="wide" type="submit">GUARDAR</button><button type="button" class="wide" data-cancel-return hidden>CANCELAR</button></form><div id="warehouseFilters"><input type="search" id="warehouseSearch" placeholder="Buscar en la consulta"><select id="warehouseLoanFilter" aria-label="Estado de préstamos" hidden><option value="pending">PENDIENTES</option><option value="returned">DEVUELTOS</option><option value="all">TODOS</option></select></div><div id="warehouseExports"><button type="button" data-excel>EXPORTAR EXCEL</button><button type="button" data-pdf>EXPORTAR PDF</button></div><div class="tableWrap"><table id="warehouseTable"><thead></thead><tbody></tbody></table></div>';
  if(satellite){
   panel.querySelector('h2').textContent=headingText;
   panel.querySelector('[name=newNumber]').parentNode.firstChild.textContent='NÚMERO DE CLASE (SI APLICA)';
@@ -412,6 +412,7 @@
   const markItemId=showMarkNumber?f.itemId.value:'';
   if(!showMarkNumber||f.newMark.dataset.itemId!==markItemId)f.newMark.value='';
   f.newMark.dataset.itemId=markItemId;
+  updateNewSizeField(creating ? selected : null);
   const wholeUnits=fixed||selected?.isYtSpare||selected&&!selected.fractionable;
   f.assetId.required=Boolean(fixed&&!creating);f.quantity.min=wholeUnits?'1':'0.000001';f.quantity.step=wholeUnits?'1':'any';f.quantity.readOnly=Boolean(fixed);if(fixed)f.quantity.value='1';
   const selectedAssets=eligibleAssets();
@@ -421,6 +422,17 @@
   const sourceLoans=records().filter(row=>row.kind==='transfer_in'&&row.sourceLoan&&row.itemId===selected?.id&&!records().some(out=>out.sourceLoanId===row.sourceDeliveryId)&&!pending().some(out=>!out.syncRejected&&out.sourceLoanId===row.sourceDeliveryId));
   selectOptions(f.sourceLoanId,sourceLoans.map(row=>[row.sourceDeliveryId,`${displayDate(row.fechaISO)} · ${row.assetLabel||row.itemName} · ${row.quantity}`]),'Traslado normal / no corresponde a un préstamo');
   fieldsForAssetReceipt();
+ }
+ function updateNewSizeField(criterion){
+  const unit=snapshot.capabilities?.warehouseAssetSizeV1===true?window.SKAssetRules.sizeUnitFor(criterion?.name,criterion):'';
+  const field=find('[data-new-size]'),input=f.newSize;
+  if(input.dataset.itemId!==(criterion?.id||'')||input.dataset.unit!==unit)input.value='';
+  input.dataset.itemId=criterion?.id||'';
+  input.dataset.unit=unit;
+  field.hidden=!unit;
+  input.disabled=!unit;
+  input.required=Boolean(unit)&&window.SKAssetRules.sizeRequiredFor(criterion?.name,criterion);
+  if(unit)field.querySelector('span').textContent=unit==='in'?'TAMAÑO (PULGADAS)':'TAMAÑO (PIES)';
  }
  function fieldsForAssetReceipt(){
   assetPicker.refresh();
@@ -623,7 +635,7 @@
    if(returning){
     chainEquipment(null);
     for(const selector of ['[data-asset-mode]','[data-new-asset]','[data-asset]','[data-source-loan]'])find(selector).hidden=true;
-    f.assetId.required=false;renderReturns();
+    updateNewSizeField(null);f.assetId.required=false;renderReturns();
    }else{itemCaption();choices();}
   }
   fieldsForAssetReceipt();
@@ -1105,11 +1117,16 @@
      const local=await store.read(active.user.document),waiting=(local.pending||[]).filter(row=>!row.syncRejected).slice(0,1000);
      // Respeta el orden de captura cuando quedan pendientes de una versión anterior.
      // Una versión anterior del servidor ignora chainMovements y deja el consumo en la cola.
-     const batchField=row=>row?.equipmentAssetId?'chainMovements':row?.recordedBy?'shiftMovements':'pending';
+     const batchField=row=>{
+      if(row?.newAsset?.tamano!=null)return 'sizeMovements';
+      if(row?.equipmentAssetId)return 'chainMovements';
+      return row?.recordedBy?'shiftMovements':'pending';
+     };
      const field=batchField(waiting[0]),boundary=waiting.findIndex(row=>batchField(row)!==field);
      const sent=(boundary<0?waiting:waiting.slice(0,boundary)).map(store.clean);
      const reviewTestAssetIds=[...new Set((local.pending||[]).filter(row=>row.syncRejected).map(row=>row.assetId||row.newAsset?.id).filter(Boolean))];
      const result=await api(scope+'WarehouseSync',{token:active.token,protocol:scope+'-warehouse-v1',[field]:sent,cursor:local.cursor||0,catalogRevision:local.catalogRevision||'',historyEpoch:local.historyState?.epoch,operationalHistoryV1:true,warehouseCleanupV1:true,...(reviewTestAssetIds.length?{reviewTestAssetIds}:{})});
+     if(field==='sizeMovements'&&!result.capabilities?.warehouseAssetSizeV1)throw new Error('La central aún no confirma el tamaño del activo. El ingreso sigue guardado en este equipo.');
      if(field==='chainMovements'&&!result.capabilities?.chainsawChainConsumptionV1)throw new Error('El servicio aún no confirma consumos de cadena. El registro sigue pendiente en este equipo.');
      if(field!=='pending'&&!result.shiftKeeperV1)throw new Error('Actualiza Code.gs y publica la nueva versión para sincronizar el bodeguero de turno. Los registros siguen guardados en este equipo.');
      await store.reconcile(active.user.document,result,sent);
@@ -1137,6 +1154,10 @@
  function newWarehouseAsset(){
   const asset={id:crypto.randomUUID(),serial:f.newSerial.value,modelo:f.newModel.value,marcaComercial:f.newBrand.value,
    marcaAnterior:f.newMark.disabled?'':f.newMark.value,numeroClase:f.newNumber.value,minaOrigen:f.newMine.value,longitud:f.newLength.value};
+  if(!f.newSize.disabled&&f.newSize.value.trim()){
+   asset.tamano=f.newSize.value.trim();
+   asset.unidadTamano=f.newSize.dataset.unit;
+  }
   if(f.newInitialArea.value)asset.areaInicial=f.newInitialArea.value;
   return asset;
  }
@@ -1168,6 +1189,13 @@
    }
    for(const [flag,field,label] of [['usesLength','longitud','el largo'],['usesModel','modelo','el modelo'],['usesManufacturer','marcaComercial','el fabricante']])
     if(flagged(criterion[flag])&&!asset[field])throw new Error('Completa '+label+' del activo.');
+   const sizeRequired=snapshot.capabilities?.warehouseAssetSizeV1===true&&window.SKAssetRules.sizeRequiredFor(criterion.name,criterion);
+   if(sizeRequired||asset.tamano!=null){
+    const size=window.SKAssetRules.positiveSize(asset.tamano);
+    const unit=window.SKAssetRules.sizeUnitFor(criterion.name,criterion);
+    if(!size||!unit||unit!==asset.unidadTamano)throw new Error('Ingresa un tamaño mayor que cero en la unidad del criterio.');
+    asset.tamano=size;
+   }
    if(!window.SKAssetRules.hasIdentity({...asset,clase:criterion.name},criterion))throw new Error('Ingresa el SERIAL real o «No registra».');
    if(!window.SKAssetRules.automaticNumberEligible(criterion.name)&&!asset.numeroClase)throw new Error('Falta el número de clase del activo.');
    prepared.newAsset=asset;

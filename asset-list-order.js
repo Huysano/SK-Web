@@ -30,15 +30,8 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
  return partes.length<2?partes[0]:partes.slice(0,-1).join(', ')+' y '+partes.at(-1);
 }
 function sizeReminder(asset){
- if(!/^pulidoras?\b/.test(norm(asset?.clase)))return '';
- // El nombre de clase, el modelo y el largo no confirman el tamaño del disco.
- const inch=/^(?:"|″|”|''|pulg(?:adas?)?\.?|in(?:ch(?:es)?)?\.?)$/;
- const inchUnit=[asset.unidadTamano,asset.unidadTamaño,asset.tamanoUnidad,asset.tamañoUnidad,asset.sizeUnit].some(unit=>inch.test(norm(unit)));
- const measured=['tamano','tamaño','size','tamanoPulgadas','tamañoPulgadas','sizeInches'].some(key=>{
-  const match=norm(asset[key]).match(/^(\d+(?:[.,]\d+)?(?:(?:\s*-\s*|\s+)\d+\/[1-9]\d*|\s*[¼½¾])?)\s*(.*)$/);
-  return match&&/[1-9]/.test(match[1])&&(match[2]?inch.test(match[2]):inchUnit||/Pulgadas|Inches/.test(key));
- });
- return measured?'':'<span class="skSizeReminder" title="Falta confirmar el tamaño del disco en pulgadas">Revisar tamaño</span>';
+ if(!window.SKAssetRules.isGrinder(asset))return '';
+ return window.SKAssetRules.assetSize(asset)?.unit==='in'?'':'<span class="skSizeReminder" title="Falta confirmar el tamaño del disco en pulgadas">Revisar tamaño</span>';
 }
 const isSK=a=>!window.SKAssetRules.isExternalAsset(a);
 const mineName=value=>{
