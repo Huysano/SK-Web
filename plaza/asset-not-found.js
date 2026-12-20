@@ -280,7 +280,7 @@ function mount(){
  const found=duplicate(data.assets||[],candidate);
  if(found)return alert(`Este activo ya está registrado: ${assetLabel(found)}.`);
  const times=window.SKPlaza.movementTimes(form),assetId=uuid(),incomeId=uuid();
- const asset={id:assetId,...candidate,criteriaId:item.id,fechaIngreso:initialArrivalDate(times.createdAt),...times,syncState:'pending',registeredFrom:'plaza-delivery',registeredBy:user?.documento||''};
+ const asset={id:assetId,...candidate,criteriaId:item.id,...times,fechaIngreso:initialArrivalDate(times.recordedAt),initialRegistration:window.SKAssetHistory.registroInicial(times.recordedAt,user,'plaza'),syncState:'pending',registeredFrom:'plaza-delivery',registeredBy:user?.documento||''};
  receiveAtPlaza(asset,context);
  const income={id:incomeId,syncEventId:incomeId,itemId:item.id,itemName:itemName(item),assetId,assetLabel:assetLabel(asset),quantity:1,notes:'Alta de activo fijo desde el menú Entregas',operatorId:user?.id||'',operatorDocument:user?.documento||'',operatorName:user?.nombre||'',...context,minaActual:asset.minaActual,areaActual:asset.areaActual,...times,syncState:'pending'};
  Object.assign(asset,window.SKAssetMarking.prepare(asset));
@@ -466,9 +466,9 @@ function mountIncome(){
   const issue=newAssetIssue(item,asset);
   if(issue)throw new Error(issue.message);
  };
- const commit=(draft,timestamp,person,snapshot,recordedAt=timestamp,shift)=>{
+ const commit=(draft,timestamp,person,snapshot,recordedAt=new Date().toISOString(),shift)=>{
   const data=snapshot||window.SKPlaza?.getData?.(),user=window.SKPlaza?.getUser?.();if(!data)return null;
-  let asset;if(draft.assetCandidate){checkDraft(draft,data,data.assets||[]);if(duplicate(data.assets||[],draft.assetCandidate))throw new Error('El activo ya fue registrado. Selecciónalo en «Buscar activo».');asset={id:uuid(),...draft.assetCandidate,...initialArrivalDetails(timestamp,person,shift),criteriaId:draft.itemId,fechaIngreso:initialArrivalDate(timestamp),createdAt:timestamp,recordedAt,updatedAt:recordedAt,syncState:'pending',registeredFrom:'plaza-income',registeredBy:user?.documento||''};Object.assign(asset,window.SKAssetMarking.prepare(asset));(data.assets||(data.assets=[])).push(asset)}else asset=(data.assets||[]).find(row=>row.id===draft.assetId);
+  let asset;if(draft.assetCandidate){checkDraft(draft,data,data.assets||[]);if(duplicate(data.assets||[],draft.assetCandidate))throw new Error('El activo ya fue registrado. Selecciónalo en «Buscar activo».');asset={id:uuid(),...draft.assetCandidate,...initialArrivalDetails(timestamp,person,shift),criteriaId:draft.itemId,fechaIngreso:initialArrivalDate(recordedAt),initialRegistration:window.SKAssetHistory.registroInicial(recordedAt,user,'plaza'),createdAt:timestamp,recordedAt,updatedAt:recordedAt,syncState:'pending',registeredFrom:'plaza-income',registeredBy:user?.documento||''};Object.assign(asset,window.SKAssetMarking.prepare(asset));(data.assets||(data.assets=[])).push(asset)}else asset=(data.assets||[]).find(row=>row.id===draft.assetId);
   if(recovering(asset)){
    const received=window.SKAssetHistory.recover(asset,{createdAt:timestamp,receivedState:draft.receivedState,
     broughtByName:person?.nombre,broughtByDocument:person?.documento,...shift});

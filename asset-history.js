@@ -129,6 +129,59 @@ function createAssetHistory(){
   return [...entries.values()].sort((a,b)=>b.epoch-a.epoch||b.order-a.order);
  }
  // La nota de la ficha es independiente de las observaciones de cada movimiento.
+ // Esta huella se crea una sola vez en el dispositivo que da de alta el activo.
+ function registroInicial(at,user,source){
+  const by=source==='plaza'?text(user?.nombre)||text(user?.documento):text(user?.name)||text(user?.username);
+  return {at,by,source};
+ }
+ const selloInicial=value=>typeof value==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}.*(?:Z|[+-]\d{2}:?\d{2})$/i.test(value)&&millis(value)?value:'';
+ function registroDeActivo(asset,events=[]){
+  if(!asset?.id||asset.deleted)return null;
+  const original=asset.initialRegistration||{};
+  const guardado=selloInicial(original.at)||selloInicial(asset.recordedAt);
+  const creado=selloInicial(asset.createdAt);
+  const marcaPlaza=original.source==='plaza'||/^plaza-(income|delivery)$/.test(asset.registeredFrom);
+  const marcaAdmin=original.source==='admin'||(!marcaPlaza&&!!asset.registrationFingerprint);
+  // Una recepción posterior del mismo equipo no es el alta.
+  const ingreso=!marcaAdmin&&events.find(e=>e.assetId===asset.id&&e.kind==='income'&&!e.raw.reversalOf&&
+   norm(e.raw.movementType)!=='reversion'&&(
+    guardado&&selloInicial(e.raw.recordedAt)?millis(e.raw.recordedAt)===millis(guardado):
+    creado&&millis(e.raw.createdAt)===millis(creado)
+   ));
+  const plaza=marcaPlaza||!!ingreso;
+  const at=guardado||selloInicial(ingreso?.raw.recordedAt)||(!plaza?creado:'');
+  const doc=text(asset.registeredBy),operador=ingreso?.raw;
+  const autorIngreso=operador&&(!doc||doc===text(operador.operatorDocument))?text(operador.operatorName):'';
+  const by=text(original.by)||autorIngreso||text(asset.registeredByName)||doc||text(operador?.operatorDocument);
+  if(!at&&!by&&!marcaPlaza&&!marcaAdmin)return null;
+  const title=plaza?'Ingresa':'Registro',origin=plaza?'Plaza Blending':marcaAdmin?'SK Web':'';
+  const key='registro:'+asset.id;
+  const when=localTime(at);
+  const existente=ingreso||events.find(e=>e.assetId===asset.id&&e.kind==='novelty'&&!e.reversed&&
+   norm(e.title)===norm(title)&&when.date&&e.date===when.date&&e.time===when.time);
+  return {key,assetId:asset.id,kind:'registration',source:'assets',title,origin,at,epoch:millis(at),...when,
+   by:by||text(existente?.raw.registeredByName)||text(existente?.raw.registeredBy),
+   linkedKey:existente?.key,order:0,location:existente?.location||'',state:existente?.state||'',
+   responsible:existente?.responsible,warehouse:existente?.warehouse,raw:existente?.raw||{id:key},
+   reversed:!!existente?.reversed,pending:!!existente?.pending||(!asset.syncedAt&&asset.syncState==='pending'&&asset.updatedAt===asset.createdAt)};
+ }
+ // Solo en las vistas. El cálculo de estado, la custodia y los movimientos usan la línea de tiempo original.
+ function conRegistro(assets,events){
+  const porActivo=new Map(),reemplazos=new Set(),altas=new Map();
+  for(const e of events){
+   if(e.kind==='registration')continue;
+   if(!porActivo.has(e.assetId))porActivo.set(e.assetId,[]);
+   porActivo.get(e.assetId).push(e);
+  }
+  for(const asset of assets){
+   const alta=registroDeActivo(asset,porActivo.get(asset?.id));
+   if(!alta)continue;
+   if(alta.linkedKey)reemplazos.add(alta.linkedKey);
+   altas.set(alta.assetId,alta);
+  }
+  return events.filter(e=>e.kind!=='registration'&&!reemplazos.has(e.key)).concat([...altas.values()])
+   .sort((a,b)=>b.epoch-a.epoch||b.order-a.order);
+ }
  function currentReport(asset,events=[]){
   const date=text(asset.fechaNovedad),time=text(asset.horaNovedad).slice(0,5);
   const valid=e=>!e.reversed&&!e.raw.deleted&&!e.raw.historyOnly&&validMovement(e.raw)&&
@@ -417,7 +470,7 @@ function createAssetHistory(){
    return copy;
   });
  }
- return {currentObservation,reportFields,reportIndex,warehouseArea,isPlazaLocation,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
+ return {registroInicial,registroDeActivo,conRegistro,currentObservation,reportFields,reportIndex,warehouseArea,isPlazaLocation,lossProfiles,isRetired:retired,isRetiredState,isRetirementNotice,isLossNotice,isLost,lossFields,recover,preserveLastNovelty,timeline,project,batchProjector,comparePendingNovelties,applyDatedNovelty,snapshot,restoreNovelty,localTime,available,availableInWarehouse,damaged,operationStatus,latestIncomeNote,inventoryLocation,assignmentArea,assignmentLocation};
 }
 
 if(typeof module==='object'&&module.exports)module.exports=createAssetHistory();

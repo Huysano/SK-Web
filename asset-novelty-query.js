@@ -17,7 +17,7 @@
   const cells=[
    [date,entry.time], [title],
    [entry.title,...flags,entry.state&&'Estado: '+entry.state].filter(Boolean),
-   [window.SKAssetRules.custody({...row,ubicacion:entry.location}).location], personLines(entry.responsible), personLines(entry.warehouse), window.SKAssetHistoryUI.registeredByLines(entry)
+   [entry.kind==='registration'?entry.location:window.SKAssetRules.custody({...row,ubicacion:entry.location}).location], personLines(entry.responsible), personLines(entry.warehouse), window.SKAssetHistoryUI.registeredByLines(entry)
   ];
   const text=[...cells.flat(),notes,entry.date,asset?.numeroClase,asset?.numeroYT,asset?.modelo,asset?.fabricante,
    asset?.marcaActual,asset?.marcaInterna,asset?.marcaAnterior,asset?.marcaPrevia,asset?.nuevaMarca,window.SKAssetRules.searchSerial(asset?.serial)].filter(Boolean).join(' ');
@@ -48,7 +48,7 @@
    const [assets,data]=await Promise.all([all('assets'),window.SKAssetHistoryUI.read()]);
    if(version!==revision)return;
    const byId=new Map(assets.map(asset=>[asset.id,asset]));
-   rows=window.SKAssetHistory.timeline(data).map(entry=>historyRow(entry,byId.get(entry.assetId)));
+   rows=window.SKAssetHistory.conRegistro(assets,window.SKAssetHistory.timeline(data)).map(entry=>historyRow(entry,byId.get(entry.assetId)));
    draw();
   }catch(error){
    if(version!==revision)return;

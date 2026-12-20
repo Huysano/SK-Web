@@ -20,14 +20,11 @@ const criterionAliases=item=>[item?.secondaryName||item?.nombreSecundario||item?
 const criterionBoolean=value=>value===true||['true','si','sí','1','yes'].includes(norm(value));
 function normalizedCriterion(item){return{...item,name:criterionName(item),allowAccessories:criterionBoolean(item.allowAccessories),isFixedAsset:criterionBoolean(item.isFixedAsset??item.esActivoFijo??item.fixedAsset??item.CI_ES_A_FIJO),usesSerial:criterionBoolean(item.usesSerial??item.CI_USA_SERIAL),usesLength:criterionBoolean(item.usesLength??item.CI_USA_LARGO),usesModel:criterionBoolean(item.usesModel??item.CI_USA_MODELO),usesManufacturer:/^motosierras?$/i.test(criterionName(item))||criterionBoolean(item.usesManufacturer??item.CI_USA_FABRICANTE),requiresInternalMark:criterionBoolean(item.requiresInternalMark??item.CI_REQUIERE_MARCA_INTERNA)}}
 function installClassNumberHelp(){const input=document.querySelector('#assetForm [name="numeroYT"]'),label=input?.closest('label');if(!input||!label||label.querySelector('.assetFieldInfo'))return;label.classList.add('assetClassNumberField');const button=document.createElement('button');button.type='button';button.className='assetFieldInfo';button.setAttribute('aria-label','¿Qué es el número de clase?');button.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();alert(CLASS_NUMBER_HELP)});label.insertBefore(button,input);}
-function updateArrivalDate(form,readOnly){
- const date=form.elements.fechaIngreso,choice=form.querySelector?.('#assetArrivalUnrecorded');
- if(!date||!choice)return;
- if(choice.checked&&date.value){
-  date.value='';
-  date.dispatchEvent(new Event('change',{bubbles:true}));
- }
- date.disabled=readOnly||choice.checked;
+function updateArrivalDate(form,editing){
+ const output=form.querySelector('#assetArrivalDate');
+ if(!output)return;
+ const value=editing&&displayedAsset?.id===form.elements.id.value?txt(displayedAsset.fechaIngreso):'';
+ output.textContent=editing?(window.SKDateCalendar?.displayDate(value)||value||'No registra'):'Automática al guardar';
 }
 let displayedAsset=null,displayedAssetRevision='';
 function canManageTestAssets(){
@@ -74,7 +71,7 @@ function setAssetMode(editing){
   }
  }
  if(form?.elements.estadoVisor&&!form.elements.estadoVisor.disabled)form.elements.estadoVisor.disabled=editing;
- if(form){const criterion=criteriaByClass.get(norm(form.elements.clase?.value));updateArrivalDate(form,readOnly);updateSerialFields(form,criterion,readOnly);updatePreviousMarkFields(form,readOnly);window.SKAssetAccessories?.configure(form,criterion,readOnly);}
+ if(form){const criterion=criteriaByClass.get(norm(form.elements.clase?.value));updateArrivalDate(form,editing);updateSerialFields(form,criterion,readOnly);updatePreviousMarkFields(form,readOnly);window.SKAssetAccessories?.configure(form,criterion,readOnly);}
  window.SKAssetMarking?.refreshRequestButton?.().catch(console.error);
 }
 function updatePreviousMarkFields(form,readOnly=false){
@@ -295,12 +292,13 @@ function bindEditorNavigation(form){
  });
 }
 function openNewAsset(prefillYT=false,className=''){const f=document.querySelector('#assetForm');if(!f||!window.SKAdminAuth?.canView?.('assets'))return;f.reset();window.SKAssetOwnership?.showEditor?.(null);setAssetMode(false);refreshClassOptions().catch(console.error);if(navigator.onLine&&window.skSyncApi?.configured?.())window.skSyncApi.sync({silent:true,forceFull:true});f.elements.ubicacion.value='Bodega de Superficie';f.elements.estado.value='Operativo/a';if(className)f.elements.clase.value=className;else if(prefillYT)f.elements.clase.value='YT';updateAssetFields();document.querySelectorAll('.view').forEach(v=>v.classList.toggle('active',v.id==='assets'));document.querySelectorAll('#nav [data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view==='assets'));setAssetMode(false);setTimeout(()=>f.scrollIntoView({behavior:'smooth',block:'start'}),0)}
-function showLatestSummary(asset){
+function showLatestSummary(asset,latest){
  const panel=document.querySelector('#assetLatestSummary');if(!panel)return;
  panel.hidden=!asset;
  if(!asset)return;
- const fields=[['Fecha',[asset.fechaNovedad?.split('-').reverse().join('/'),asset.horaNovedad].filter(Boolean).join(' · ')],
-  ['Novedad',asset.descripcionNovedad],['Responsable',asset.nombreResponsable],['Bodeguero/a',asset.nombreBodeguero],
+ const initial=latest?.registration?latest:null;
+ const fields=[['Fecha',[(initial?initial.date:asset.fechaNovedad)?.split('-').reverse().join('/'),initial?initial.time:asset.horaNovedad].filter(Boolean).join(' · ')],
+  ['Novedad',initial?.title||asset.descripcionNovedad],['Registrado por',initial?(initial.by||'Sin autor registrado'):''],['Responsable',asset.nombreResponsable],['Bodeguero/a',asset.nombreBodeguero],
   ['Estado',asset.estado],['Ubicación',window.SKAssetRules.custody(asset).location],['Disponible para operación',window.SKAssetHistory.operationStatus(asset)]];
  const details=panel.querySelector('dl');details.replaceChildren();
  for(const [label,value] of fields){
@@ -318,8 +316,6 @@ async function hydrateEdit(){
  const projection=(window.SKAssetHistoryUI.project||window.SKAssetHistory.project)(stored,data),a=projection.asset;
  displayedAsset=a;displayedAssetRevision=stored.updatedAt||'';
  f.dataset.autoMarkPolicy=a.markingPolicy||'';
- const arrivalUnrecorded=f.querySelector?.('#assetArrivalUnrecorded');
- if(arrivalUnrecorded)arrivalUnrecorded.checked=!txt(a.fechaIngreso);
  const choice=f.elements.assetLegacyUnmarked;if(choice)choice.checked=a.legacyUnmarked===true;
  if(f.elements.nuevaMarca)f.elements.nuevaMarca.value=a.nuevaMarca||'';
  const c=window.SKAssetFields?.canonical(a);if(c){f.elements.numeroYT.value=c.numeroClase||'';f.elements.marcaInterna.value=c.marcaActual||'';f.elements.marcaAnterior.value=c.numeroMarcaActual||''}
@@ -335,7 +331,7 @@ async function hydrateEdit(){
  for(const name of ['modelo','fabricante','ubicacion','estado'])restoreAssetValue(f.elements[name],a[name]);
  syncModelChoices(f);
  f.elements.disponibleEntrega.value=window.SKAssetHistory.operationStatus(a);
- setAssetMode(true);showLatestSummary(a);
+ setAssetMode(true);showLatestSummary(a,window.SKAssetHistoryUI.latestNovelty(projection));
  window.SKAssetHistoryUI.show('asset',a,projection.events,actas);
  return a;
 }
@@ -369,7 +365,6 @@ async function saveAsset(e){
    return alert('Selecciona una CLASE activa o escríbela exactamente como aparece en Criterios de inventario.');
   }
   delete x._assetModelo;
-  if(f.querySelector?.('#assetArrivalUnrecorded')?.checked)x.fechaIngreso='';
   if((type==='yt'||window.SKAssetRules.isColumn(type))&&!['28','29'].includes(txt(x.modelo))){f.querySelector('.assetModelChoices input')?.focus();return alert('Selecciona el MODELO: 28 o 29.');}
   if(!editing){x.estado=f.elements.estado?.value||'';x.ubicacion='Bodega de Superficie';x.disponibleEntrega=window.SKAssetHistory.operationStatus(x);}
   x.serialStatus='';
@@ -431,6 +426,8 @@ async function saveAsset(e){
   const dup=duplicateAsset(rows,x,editing);
   if(dup)return alert(`ESTE ACTIVO YA ESTÁ REGISTRADO\n\nYa existe un activo con ${dup.field}: ${dup.value}.\n\nRegistro existente: ${cleanLabel(dup.found)}.\n\nRevisa nuevamente el buscador de activos.`);
   f.inert=true;
+  delete x.initialRegistration;
+  delete x.fechaIngreso; // Las ediciones conservan exactamente el valor anterior, incluso si falta.
   if(editing){
    const old=prior;if(!old)return alert('No se encontró el activo.');
    const savedAt=now();
@@ -440,6 +437,8 @@ async function saveAsset(e){
    alert('Activo actualizado.');
   }else{
    delete x.id;const record=window.SKAssetMarking.prepare({...x,...mark(),ubicacion:x.ubicacion||'Bodega de Superficie'});
+   record.fechaIngreso=window.SKAssetHistory.localTime(record.createdAt).date;
+   record.initialRegistration=window.SKAssetHistory.registroInicial(record.createdAt,window.SKAdminAuth.user?.(),'admin');
    Object.assign(record,{minaActual:'Sandra K',areaActual:'Plaza Blending'});
    await put('assets',record);
    if(!(await all('assets')).find(a=>a.id===record.id))return alert('No fue posible confirmar el registro local del activo. Intenta nuevamente.');
@@ -508,6 +507,6 @@ function openFromPlaza(){const p=new URLSearchParams(location.search);if(p.get('
 for(const event of ['skadmin-permissions','skweb-test-asset-capability','online','offline']){
  window.addEventListener(event,()=>setAssetMode(!!document.querySelector('#assetForm')?.elements.id.value));
 }
-window.addEventListener('load',()=>{const arrival=document.querySelector('#assetArrivalUnrecorded');arrival?.addEventListener('change',()=>updateArrivalDate(arrival.form,false));document.querySelector('#assetClassOptions')?.replaceChildren();if(!document.querySelector('#criterionAssetFieldStyle')){const style=document.createElement('style');style.id='criterionAssetFieldStyle';style.textContent='.assetDetailedForm label.criterion-disabled-field{display:none!important}.assetDetailedForm .assetPreviousMarkCheck{display:flex;flex-direction:row;align-items:center;gap:8px}';document.head.append(style)}document.querySelector('#assetDeleteBtn')?.addEventListener('click',deleteAsset);installClassNumberHelp();document.querySelector('#assetSerialInfo')?.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const hint=document.querySelector('#assetIdentityHint');if(hint){hint.hidden=!hint.hidden;event.currentTarget.setAttribute('aria-expanded',String(!hint.hidden))}});installAssetList();initClassPicker();const quick=document.querySelector('#quickYT'),form=document.querySelector('#assetForm');form?.elements.assetLegacyUnmarked?.addEventListener('change',updateAssetFields);updateAssetFields();setTimeout(refreshClassOptions,350);bindEditorNavigation(form);quick?.addEventListener('click',()=>setTimeout(()=>openNewAsset(true),0));['clase','hasPreviousMark','mina','estado','descripcionNovedad','observaciones'].forEach(n=>{form?.elements?.[n]?.addEventListener('input',updateAssetFields);form?.elements?.[n]?.addEventListener('change',updateAssetFields)});form?.elements?.nuevaMarca?.addEventListener('input',()=>{if(form.elements.nuevaMarca.dataset.autoSuggested==='1')delete form.elements.nuevaMarca.dataset.autoSuggested});form?.addEventListener('focusin',event=>{if(event.target===form.elements.fabricante)recentBrands(form).catch(console.error)});form?.addEventListener('submit',saveAsset,true);form?.addEventListener('reset',resetAssetEditor);window.addEventListener('skweb-db-ready',()=>{refreshClassOptions()});window.addEventListener('skweb-synced',()=>{refreshClassOptions();if(!form?.dataset.historyEditRevision)hydrateEdit().catch(console.error)});form?.addEventListener('input',()=>{form.dataset.historyEditRevision=String(Number(form.dataset.historyEditRevision||0)+1)});form?.addEventListener('change',event=>{if(event.target===form.elements.clase&&!event.isTrusted)return;form.dataset.historyEditRevision=String(Number(form.dataset.historyEditRevision||0)+1)});window.addEventListener('skweb-inventory-refresh',refreshClassOptions);window.addEventListener('skweb-options-applied',()=>fillAssignedArea());setTimeout(async()=>{installAssetList();if(typeof db!=='undefined'&&db&&typeof all==='function')renderAssetList(await all('assets'))},1200);openFromPlaza()});})();
+window.addEventListener('load',()=>{document.querySelector('#assetClassOptions')?.replaceChildren();if(!document.querySelector('#criterionAssetFieldStyle')){const style=document.createElement('style');style.id='criterionAssetFieldStyle';style.textContent='.assetDetailedForm label.criterion-disabled-field{display:none!important}.assetDetailedForm .assetPreviousMarkCheck{display:flex;flex-direction:row;align-items:center;gap:8px}';document.head.append(style)}document.querySelector('#assetDeleteBtn')?.addEventListener('click',deleteAsset);installClassNumberHelp();document.querySelector('#assetSerialInfo')?.addEventListener('click',event=>{event.preventDefault();event.stopPropagation();const hint=document.querySelector('#assetIdentityHint');if(hint){hint.hidden=!hint.hidden;event.currentTarget.setAttribute('aria-expanded',String(!hint.hidden))}});installAssetList();initClassPicker();const quick=document.querySelector('#quickYT'),form=document.querySelector('#assetForm');form?.elements.assetLegacyUnmarked?.addEventListener('change',updateAssetFields);updateAssetFields();setTimeout(refreshClassOptions,350);bindEditorNavigation(form);quick?.addEventListener('click',()=>setTimeout(()=>openNewAsset(true),0));['clase','hasPreviousMark','mina','estado','descripcionNovedad','observaciones'].forEach(n=>{form?.elements?.[n]?.addEventListener('input',updateAssetFields);form?.elements?.[n]?.addEventListener('change',updateAssetFields)});form?.elements?.nuevaMarca?.addEventListener('input',()=>{if(form.elements.nuevaMarca.dataset.autoSuggested==='1')delete form.elements.nuevaMarca.dataset.autoSuggested});form?.addEventListener('focusin',event=>{if(event.target===form.elements.fabricante)recentBrands(form).catch(console.error)});form?.addEventListener('submit',saveAsset,true);form?.addEventListener('reset',resetAssetEditor);window.addEventListener('skweb-db-ready',()=>{refreshClassOptions()});window.addEventListener('skweb-synced',()=>{refreshClassOptions();if(!form?.dataset.historyEditRevision)hydrateEdit().catch(console.error)});form?.addEventListener('input',()=>{form.dataset.historyEditRevision=String(Number(form.dataset.historyEditRevision||0)+1)});form?.addEventListener('change',event=>{if(event.target===form.elements.clase&&!event.isTrusted)return;form.dataset.historyEditRevision=String(Number(form.dataset.historyEditRevision||0)+1)});window.addEventListener('skweb-inventory-refresh',refreshClassOptions);window.addEventListener('skweb-options-applied',()=>fillAssignedArea());setTimeout(async()=>{installAssetList();if(typeof db!=='undefined'&&db&&typeof all==='function')renderAssetList(await all('assets'))},1200);openFromPlaza()});})();
 
 

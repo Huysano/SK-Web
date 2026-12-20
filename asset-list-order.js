@@ -1,7 +1,45 @@
-// Los activos de otras minas se muestran al final del listado de su consulta.
+ 
 (()=>{
 const clean=v=>(v??'').toString().trim();
 const norm=v=>clean(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// fechaIngreso es una fecha de calendario. El instante de referencia se recibe en milisegundos.
+function tiempoDesdeIngreso(fechaIngreso,ahora){
+ const sinDato='Sin registro',valor=String(fechaIngreso??'').trim();
+ const local=valor.match(/^(\d{2})\/(\d{2})\/(\d{4})$/);
+ const iso=local?[local[3],local[2],local[1]].join('-'):valor.replace(/T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})?$/,'');
+ if(!/^\d{4}-\d{2}-\d{2}$/.test(iso)||iso.startsWith('0000-'))return sinDato;
+ const inicio=new Date(iso+'T00:00:00Z'),instante=new Date(ahora);
+ if(!Number.isFinite(inicio.getTime())||inicio.toISOString().slice(0,10)!==iso||!Number.isFinite(instante.getTime()))return sinDato;
+ const calendario=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit'});
+ const hoy=Object.fromEntries(calendario.formatToParts(instante).map(({type,value})=>[type,Number(value)]));
+ const fin=Date.UTC(hoy.year,hoy.month-1,hoy.day);
+ if(inicio.getTime()>fin)return 'Fecha futura. Revisa el ingreso.';
+ if(inicio.getTime()===fin)return 'Hoy';
+ // Los aniversarios de fin de mes se ajustan al último día del mes de destino.
+ function aniversario(meses){
+  const fecha=new Date(inicio.getTime());
+  fecha.setUTCMonth(inicio.getUTCMonth()+meses+1,0);
+  fecha.setUTCDate(Math.min(inicio.getUTCDate(),fecha.getUTCDate()));
+  return fecha.getTime();
+ }
+ let meses=(hoy.year-inicio.getUTCFullYear())*12+hoy.month-1-inicio.getUTCMonth();
+ if(aniversario(meses)>fin)meses--;
+ const dias=(fin-aniversario(meses))/86400000;
+ const unidades=[[Math.floor(meses/12),'año','años'],[meses%12,'mes','meses'],[dias,'día','días']];
+ const partes=unidades.filter(([n])=>n>0).map(([n,uno,varios])=>n+' '+(n===1?uno:varios));
+ return partes.length<2?partes[0]:partes.slice(0,-1).join(', ')+' y '+partes.at(-1);
+}
+function sizeReminder(asset){
+ if(!/^pulidoras?\b/.test(norm(asset?.clase)))return '';
+ // El nombre de clase, el modelo y el largo no confirman el tamaño del disco.
+ const inch=/^(?:"|″|”|''|pulg(?:adas?)?\.?|in(?:ch(?:es)?)?\.?)$/;
+ const inchUnit=[asset.unidadTamano,asset.unidadTamaño,asset.tamanoUnidad,asset.tamañoUnidad,asset.sizeUnit].some(unit=>inch.test(norm(unit)));
+ const measured=['tamano','tamaño','size','tamanoPulgadas','tamañoPulgadas','sizeInches'].some(key=>{
+  const match=norm(asset[key]).match(/^(\d+(?:[.,]\d+)?(?:(?:\s*-\s*|\s+)\d+\/[1-9]\d*|\s*[¼½¾])?)\s*(.*)$/);
+  return match&&/[1-9]/.test(match[1])&&(match[2]?inch.test(match[2]):inchUnit||/Pulgadas|Inches/.test(key));
+ });
+ return measured?'':'<span class="skSizeReminder" title="Falta confirmar el tamaño del disco en pulgadas">Revisar tamaño</span>';
+}
 const isSK=a=>!window.SKAssetRules.isExternalAsset(a);
 const mineName=value=>{
  const key=norm(value).replace(/^mina\s+/,'').replace(/[.\s-]/g,'');
@@ -28,7 +66,7 @@ const label=a=>{
   : summary;
 };
 const compare=(a,b)=>{const pa=isSK(a)?0:1,pb=isSK(b)?0:1;if(pa!==pb)return pa-pb;const cls=group(a).localeCompare(group(b),'es',{numeric:true,sensitivity:'base'});if(cls)return cls;const na=num(a),nb=num(b);if(!!na!==!!nb)return na?-1:1;return na.localeCompare(nb,'es',{numeric:true,sensitivity:'base'})||label(a).localeCompare(label(b),'es',{numeric:true,sensitivity:'base'})};
-const arrivalDate=asset=>window.SKDateCalendar?.displayDate(asset.fechaIngreso)||'Sin registro';
+const arrivalDate=asset=>window.SKDateCalendar?.displayDate(asset.fechaIngreso)||'No registra';
 function matchingEntries(rows,query){
  const entries=query.rows(rows.filter(a=>!a.deleted),asset=>{
   const values=pickerValues(asset);
@@ -139,7 +177,7 @@ function listFields(asset,query){
  const detail=query.extra(asset,searchablePickerText(values));
  const cells=Object.entries(assetColumns).map(([key,title])=>{
   const value=values[key]&&norm(values[key])!=='no aplica'?values[key]:'—';
-  const shown=key==='number'?window.SKAssetSearch.escape(value):query.html(value);
+  const shown=key==='number'?window.SKAssetSearch.escape(value):query.html(value)+(key==='label'?sizeReminder(asset):'');
   const caption=key==='mark'&&!column&&!/^yt(?:\b|\d)/.test(norm(asset.clase))&&!asset.nuevaMarca?'Marca anterior':title;
   const away=key==='location'&&isAwayFromOrigin(asset);
   const valueClass=key==='mine'&&!isSK(asset)?'assetListValue assetExternalMine':
@@ -246,5 +284,5 @@ function setupPicker(){
 async function rerender(){if(typeof all!=='function')return;render(await all('assets'))}
 window.addEventListener('load',setupPicker);
 window.addEventListener('skweb-assets-normalized',rerender);
-window.SKAssetOwnership={isSK,isAwayFromOrigin,compare,search,results,label,render,rerender,revealRow,revealNumberChange,showPicker,showEditor,bindClassFilter,fillPickerClasses,renderPickerRows,pickerColumns:assetColumns,assetColumns,pickerValues,searchablePickerText};
+window.SKAssetOwnership={isSK,isAwayFromOrigin,compare,search,results,label,render,rerender,revealRow,revealNumberChange,showPicker,showEditor,bindClassFilter,fillPickerClasses,renderPickerRows,pickerColumns:assetColumns,assetColumns,pickerValues,searchablePickerText,sizeReminder,tiempoDesdeIngreso};
 })();

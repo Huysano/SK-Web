@@ -39,12 +39,20 @@
    date:date||linked?.date||'',time:linked?knownTime(linked):time,title:title||linked?.title||'Novedad'
   }:null;
   const recent=events.find(entry=>valid(entry)&&!entry.raw.historyOnly);
-  if(stored&&(!recent||stored.date+' '+stored.time>=recent.date+' '+recent.time))return stored;
   const latest=recent||events.find(valid);
+  const initial=window.SKAssetHistory.registroDeActivo(asset,events);
+  const creation=window.SKAssetHistory.localTime(asset.createdAt);
+  const sameStamp=!date||[creation,initial].some(t=>t?.date===date&&(!time||t.time===time));
+  const auto=initial&&(!latest||latest.key===initial.linkedKey)&&sameStamp&&
+   (!stored||(!asset.currentNoveltyId||asset.currentNoveltyId===initial.raw.id)&&
+    /^(?:Llegada a mina|Ingreso a bodega|Registro|Ingresa)$/i.test(stored.title));
+  if(auto&&!initial.reversed)return {date:initial.date,time:initial.time,title:initial.title,by:initial.by,registration:true};
+  if(stored&&(!recent||stored.date+' '+stored.time>=recent.date+' '+recent.time))return stored;
   return latest?{date:latest.date,time:knownTime(latest),title:latest.title}:null;
  }
  function historyButton(host,asset){window.SKHistoryClient?.attach?.(host,{warehouse:'plaza',series:['novelties','blendingIncomes','blendingDeliveries'],assetId:asset.id,title:'Historial del activo'});}
  function registeredByLines(entry,documentPrefix=''){
+  if(entry.kind==='registration')return [entry.by||'Sin autor registrado'];
   if(entry.kind==='novelty'){
    const account=String(entry.raw.registeredBy??'').trim();
    const name=String(entry.raw.registeredByName??'').trim();
@@ -62,6 +70,22 @@
    '<button type="button" class="dangerBtn" data-novelty-action="delete" data-novelty-id="'+escape(entry.raw.id)+'">Eliminar novedad</button></div>';
  }
  function eventHTML(entry,asset,acta,editable=false){
+  if(entry.kind==='registration'){
+   const row=entry.raw;
+   const fecha=entry.date?entry.date.split('-').reverse().join('/')+' · '+entry.time+' (Colombia)':'Fecha y hora de registro desconocidas';
+   const origen=[entry.origin,entry.pending&&'Pendiente de sincronización'].filter(Boolean);
+   const movimiento=entry.linkedKey&&row.createdAt&&entry.at&&Date.parse(row.createdAt)!==entry.epoch?window.SKAssetHistory.localTime(row.createdAt):null;
+   const linea=(titulo,valor)=>valor?'<small>'+escape(titulo)+': <strong>'+escape(valor)+'</strong></small>':'';
+   return '<article class="assetHistoryEntry assetRegistration"><b>'+escape(entry.title)+'</b>'+
+    '<small>'+escape([fecha,...origen].join(' · '))+'</small>'+
+    (asset?'<small>'+escape(label(asset))+'</small>':'')+
+    linea('Registrado por',registeredByLines(entry)[0])+
+    (movimiento?.date?linea('Fecha del movimiento',movimiento.date.split('-').reverse().join('/')+' · '+movimiento.time):'')+
+    (entry.responsible?linea('Trae',identity(entry.responsible)):'')+
+    (entry.warehouse?linea('Recibe en bodega',identity(entry.warehouse)):'')+
+    linea('Estado',entry.state)+linea('Ubicación',entry.location)+linea('Observaciones',row.notes||row.observaciones)+
+    (entry.reversed?'<small>Movimiento revertido</small>':'')+'</article>';
+  }
   const responsibleLabel={transfer:'Recibe',mineExit:'Quién transporta',assignment:'Recibe',loan:'Recibe en préstamo',income:'Trae',return:'Devuelve',novelty:'Responsable'}[entry.kind];
   const warehouseLabel=['assignment','loan','mineExit','transfer'].includes(entry.kind)?'Entrega (bodeguero/a)':entry.kind==='novelty'?'Bodeguero/a':'Recibe en bodega';
   const mineDestination=entry.kind==='mineExit'?'<small>Mina de destino: <strong>'+escape(entry.raw.destinationMine)+'</strong></small>':'';
@@ -81,14 +105,28 @@
  function show(target,asset,events,actas=[]){
   const box=typeof target==='string'?panel(target):target;if(!box)return;if(!asset){box.hidden=true;box.replaceChildren();return;}
   box.hidden=false;
+  const original=events;
+  events=window.SKAssetHistory.conRegistro([asset],original);
+  const summary=!original.length&&latestNovelty({asset,events:original});
+  const stored=summary&&!summary.registration?'<article class="assetHistoryEntry"><b>'+escape(summary.title)+'</b><small>'+
+   escape([summary.date?.split('-').reverse().join('/'),summary.time].filter(Boolean).join(' · '))+'</small></article>':'';
   if(target==='asset'){
-   const latest=events.find(entry=>!entry.reversed&&!entry.raw.historyOnly)||events[0];
+   const initial=events.find(e=>e.kind==='registration');
+   const current=original.find(entry=>!entry.reversed&&!entry.raw.historyOnly)||original[0];
+   const latest=stored?null:!current||initial?.linkedKey===current.key?initial:current;
    const notice=window.SKAssetHistory.isLost(asset)
     ?'<p role="status" style="padding:10px 12px;border-left:4px solid #b43e22;background:#fff1e7;color:#802910;border-radius:5px"><strong>Entrega bloqueada por extravío.</strong> Si recuperan el activo, regístralo en Plaza Blending → Ingresos → Activo registrado.</p>':'';
    box.setAttribute('aria-label','Última novedad del activo');
-   box.innerHTML='<h3>Última novedad del activo</h3>'+notice+(latest
+   box.innerHTML='<h3>Última novedad del activo</h3>'+notice+(stored||(latest
     ?eventHTML(latest,null,actas.find(row=>row.id===latest.raw.actaId))
-    :'<p class="hint">Este activo aún no tiene novedades registradas.</p>');
+    :'<p class="hint">Este activo aún no tiene novedades registradas.</p>'));
+   if(initial&&initial!==latest)box.insertAdjacentHTML('beforeend','<h3>Alta del activo</h3>'+eventHTML(initial));
+   historyButton(box,asset);return;
+  }
+  if(stored){
+   box.innerHTML='<h3>Última novedad del activo</h3>'+stored+
+    events.map(entry=>'<h3>Alta del activo</h3>'+eventHTML(entry)).join('')+
+    (window.SKHistoryClient?.state?.()&&!navigator.onLine?'<p class="hint">El historial completo está disponible con conexión.</p>':'');
    historyButton(box,asset);return;
   }
   const actaMap=new Map(actas.map(row=>[row.id,row]));
@@ -147,8 +185,9 @@
    const row=data.novelties.find(item=>item.id===receipt.dataset.noveltyId);
    if(row)window.SKNoveltyForm?.renderSaveStatus?.(receipt,row,assetMap.get(row.assetId));
   }
-  const events=window.SKAssetHistory.timeline(data);
-  pickerReport=window.SKAssetHistory.reportIndex(events);
+  const movements=window.SKAssetHistory.timeline(data);
+  pickerReport=window.SKAssetHistory.reportIndex(movements);
+  const events=window.SKAssetHistory.conRegistro(assets,movements);
   const selectedId=document.querySelector('#novAsset')?.value||'';
   const heading=document.querySelector('#novRecentTitle');
   if(expandedAsset!==selectedId)expandedAsset='';

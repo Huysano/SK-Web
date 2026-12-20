@@ -248,12 +248,14 @@
   const singleMark=!!text(a.nuevaMarca)&&text(a.nuevaMarca).toLowerCase()!=='no aplica'&&!/^(yt(?:\b|\d)|columnas?\b)/i.test(text(a.clase));
   const previousMark=[a.marcaPrevia,canonical.marcaActual].find(value=>text(value)&&text(value).toLowerCase()!=='no aplica'&&text(value).toLowerCase()!==text(a.nuevaMarca).toLowerCase());
   const lost=window.SKAssetHistory.isLost(a),retired=window.SKAssetHistory.isRetired(a);
+  const age=window.SKAssetOwnership.tiempoDesdeIngreso(a.fechaIngreso,Date.now()),unknown=age==='Sin registro';
+  const ageLabel=unknown?'<span role="img" aria-label="Fecha de ingreso no registrada" title="Fecha de ingreso no registrada">∞</span>':esc(age);
   const latest=projection.noveltySummary===undefined?{date:a.fechaNovedad,time:a.horaNovedad,title:a.descripcionNovedad}:projection.noveltySummary;
   const stateText=retired&&!window.SKAssetHistory.isRetiredState(a.estado)?'Dado de baja':clean(a.estado)||'Sin registrar';
   const state=lost&&!retired?lockIcon+esc(window.SKAssetOwnership.pickerValues(a).state):'Estado · '+esc(stateText);
   host.innerHTML=`<article class="assetQueryCard${retired?' isRetired':lost?' isLost':''}" aria-labelledby="assetQueryTitle">
    <button type="button" data-back-to-assets>Volver a la lista</button>
-   <h3 id="assetQueryTitle" tabindex="-1"><span>${esc(window.SKAssetOwnership.label(a))}</span>${a.isTestAsset===true?'<span>Activo de prueba</span>':''}<span class="assetQueryState${retired?' isRetired':''}">${state}</span></h3>
+   <h3 id="assetQueryTitle" tabindex="-1"><span>${esc(window.SKAssetOwnership.label(a))}</span>${a.isTestAsset===true?'<span>Activo de prueba</span>':''}<span class="assetQueryState${retired?' isRetired':''}">${state}</span>${window.SKAssetOwnership.sizeReminder(a)}</h3>
    ${group('Información principal',[
     field('Clase',identity.clase),field('Modelo',a.modelo||(identity.equipment?identity.label.slice(identity.clase.length+1):'')),
     column&&window.SKAssetOwnership.isSK(a)?'':field('Serial',a.serial||window.SKAssetRules?.serialStatusLabel(a)),
@@ -263,12 +265,15 @@
     column||text(a.largo)?field('Largo (ft)',a.largo):'',
     selfRescuer||text(a.estadoVisor)?field('Color del visor',a.estadoVisor):'',
     field('¿Marcada físicamente?',a.marcada),field('Mina propietaria',clean(a.mina)||a.minaOrigen),field('Asignada a',window.SKAssetRules.custody(a).initial||'Sin registro'),
-    field('Fecha de ingreso',date(a.fechaIngreso)||'Sin registro')
+    field('Fecha de ingreso',unknown?'No registra':window.SKDateCalendar?.displayDate(a.fechaIngreso)||date(text(a.fechaIngreso))),
+    '<div class="assetArrivalAge"><dt>Desde que llegó</dt><dd>'+ageLabel+
+     (retired&&!unknown?'<small>El cálculo llega hasta hoy. Para evaluar la baja, compara las fechas de ingreso y de baja.</small>':'')+'</dd></div>'
    ].join(''))}
    ${group('Última novedad / estado actual',[
     field('Ubicación',window.SKAssetRules.custody(a,projection.events).location,true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
     field('Fecha de novedad',date(latest?.date)),field('Hora de novedad',latest?.time),
     field('Descripción de la novedad',latest?.title,true),
+    latest?.registration?field('Registrado por',latest.by||'Sin autor registrado',true):'',
     field('Responsable',a.nombreResponsable),field('Documento responsable',a.documentoResponsable),
     field('Bodeguero/a',a.nombreBodeguero),field('Documento bodeguero/a',a.documentoBodeguero)
    ].join(''))}
@@ -301,7 +306,7 @@
   return result;
  }
 
- async function showHistory(host,{asset,events,noveltySummary}){
+ async function showHistory(host,{asset,events}){
   if(!host)return;
   const ids=events.map(entry=>entry.raw.actaId).filter(Boolean);
   let documents=[];
@@ -313,13 +318,7 @@
    if(!host.isConnected)return;
   }
   window.SKAssetHistoryUI.show(host,asset,events,documents);
-  if(!events.length&&noveltySummary){
-   const historyButton=host.querySelector('[data-sk-history]');
-   const stamp=[date(noveltySummary.date),noveltySummary.time].filter(Boolean).join(' · ');
-   host.innerHTML='<h3>Última novedad del activo</h3><article class="assetHistoryEntry"><b>'+esc(noveltySummary.title)+'</b><small>'+esc(stamp)+'</small></article>';
-   if(window.SKHistoryClient?.state?.()&&!navigator.onLine)host.insertAdjacentHTML('beforeend','<p class="hint">El historial completo está disponible con conexión.</p>');
-   if(historyButton)host.append(historyButton);
-  }
+
  }
 
  function retirementSource({asset,events}){
@@ -434,8 +433,9 @@
    const retired=window.SKAssetHistory.isRetired(asset);
    const lost=!retired&&window.SKAssetHistory.isLost(asset);
    const selected=asset.id===selectedId;
-   const title='Seleccionar '+[values.label,values.mark,values.serial,values.number,external&&'Mina externa',external&&values.mine,lost&&values.state].filter(Boolean).join(' · ');
-   const link='<button type="button" class="assetQueryLink" aria-pressed="'+selected+'" aria-label="'+esc(title)+'">'+(lost?lockIcon:'')+highlight(values.label||'Sin clase')+'</button>';
+   const reminder=window.SKAssetOwnership.sizeReminder(asset);
+   const title='Seleccionar '+[values.label,values.mark,values.serial,values.number,external&&'Mina externa',external&&values.mine,lost&&values.state,reminder&&'Revisar tamaño'].filter(Boolean).join(' · ');
+   const link='<button type="button" class="assetQueryLink" aria-pressed="'+selected+'" aria-label="'+esc(title)+'">'+(lost?lockIcon:'')+highlight(values.label||'Sin clase')+reminder+'</button>';
    const detail=query.extra(asset,window.SKAssetOwnership.searchablePickerText(values));
    const cells=shownColumns.map(col=>{
     if(col.key==='noveltyStamp')return '<td class="assetQueryNoveltyDate">'+highlight(values.noveltyStamp||'—')+'</td>';
