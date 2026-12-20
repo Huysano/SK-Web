@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="es">
+<head>
+ <meta charset="utf-8">
+ <meta name="viewport" content="width=device-width,initial-scale=1">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+ <title>Análisis de datos · Inventario SK</title>
+ <meta name="theme-color" content="#14364e">
+ <meta name="referrer" content="no-referrer">
+ <link rel="icon" href="../icons/sk-admin-dark-192.png">
+ <link rel="apple-touch-icon" href="../icons/sk-admin-dark-180.png">
+ <link rel="stylesheet" href="styles.css?v=f76de2c823">
+ <link rel="stylesheet" href="maquinas.css?v=d4155a7679">
+ <link rel="stylesheet" href="consulta.css?v=47c43cbc60">
+ <link rel="stylesheet" href="metricas.css?v=df82005e9a">
+ <link rel="stylesheet" href="movil.css?v=cece23df46">
+ <script src="../sync-config.js?v=9056f91c3b" defer></script>
+ <script src="datos.js?v=bff9922e80" defer></script>
+ <script src="sesion.js?v=9d1049c021" defer></script>
+ <script src="consulta.js?v=f54b08abf4" defer></script>
+ <script src="metricas.js?v=6ff557bf8f" defer></script>
+ <script src="maquinas.js?v=1beb2cee9f" defer></script>
+ <script src="resumen.js?v=bfa2ba0c8d" defer></script>
+ <script src="app.js?v=e16feb4fb8" defer></script>
+</head>
+<body>
+ <template id="icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5v12H3zM7 20v-8h10v8M7 16h10"/></svg></template>
+ <header class="entorno"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg><strong>BASE REAL</strong><span>Análisis de datos · Solo lectura</span></header>
+ <section id="acceso" aria-label="Ingreso a Análisis">
+  <form class="tarjeta" id="login" autocomplete="off">
+   <img src="../icons/sk-admin-dark-192.png" width="82" height="82" alt="SK DESMIN">
+   <div class="ceja">SK · DESMIN</div>
+   <h1>Análisis de datos</h1>
+   <p>Ingresa con tu acceso de consulta o con tu cuenta de administrador de SK Web.</p>
+   <label>Documento o usuario<input id="usuario" type="text" required maxlength="100" autocomplete="off" autocapitalize="none" autofocus></label>
+   <label>Contraseña<input id="clave" type="password" required maxlength="1024" autocomplete="off"></label>
+   <p id="error" role="alert" hidden></p>
+   <button class="principal" id="ingresar">Ingresar</button>
+
+  </form>
+ </section>
+ <div id="panel" hidden>
+  <aside>
+   <div class="marca"><img src="../icons/sk-admin-dark-192.png" width="56" height="56" alt=""><div><strong>SK · DESMIN</strong><small>ANÁLISIS DE DATOS</small></div></div>
+    <div id="paginas" aria-label="Vista de análisis">
+     <button id="verResumen" aria-pressed="true">Consultas</button>
+     <button id="verHistorico" aria-pressed="false">Histórico</button>
+     <button id="verEquipos" aria-pressed="false">YT y columnas</button>
+    </div>
+   <div class="ceja">BODEGAS</div>
+   <nav id="bodegas" aria-label="Elegir bodega"></nav>
+   <div class="usuario"><strong id="nombre"></strong><small id="rol"></small><button id="salir">Cerrar sesión</button></div>
+  </aside>
+  <main>
+   <div class="encabezado">
+    <div><div class="ceja">ANÁLISIS DE INVENTARIO</div><h1 id="titulo"></h1></div>
+     <div class="recarga"><span id="horaCorte"></span><button class="principal" id="recargar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.4-6.2L3 8m0-6v6h6"/></svg>Actualizar</button></div>
+    <button hidden id="exportar" disabled title="Guardar todas las páginas de la consulta en un archivo CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Exportar CSV</button>
+   </div>
+   <div id="avisoPanel" hidden><p id="aviso" role="status" hidden></p><button hidden id="reintento">Reintentar</button></div>
+   <section id="general">
+    <div class="acciones">
+     <div id="filtrosGeneral">
+      <label>Buscar por<select id="buscarPor"><option value="elemento">Elemento</option><option value="funcionario">Funcionario</option><option value="repuestos">Repuestos</option></select></label>
+      <label id="campoFamilia" hidden>Equipo<select id="familiaR"><option value="YT29">YT 29</option><option value="Columna29">Columna 29</option></select></label>
+      <label class="busqueda"><span id="tituloBuscar">Elemento</span><span class="campoBuscar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 6 6"/></svg><input type="search" id="elemento" placeholder="Busca por nombre o código" maxlength="180" autocomplete="off"></span></label>
+      <label id="periodoLabel">Período<select id="periodoR" title="Últimos meses hasta hoy. También puedes ajustar las fechas."><option value="1">Mes</option><option value="3" selected>Trimestre</option><option value="6">Semestre</option><option value="12">Año</option><option value="manual">Personalizado</option></select></label>
+      <label>Desde<input type="date" id="inicioR"></label><label>Hasta<input type="date" id="finR"></label>
+      <button class="enlace" id="limpiarR">Limpiar filtros</button>
+     </div>
+     <div id="filtrosEquipo" hidden>
+      <label>Buscar equipo<input id="equipoQ" type="search" placeholder="Marca, serial o clase"></label>
+      <label>Equipo<select id="tipoEquipo"><option value="">Todos</option><option value="YT">Todas las YT</option><option value="28">YT 28</option><option value="29">YT 29</option><option value="Columna">Columnas</option></select></label>
+      <label>Mina propietaria<select id="dueña"><option value="">Todas</option><option>Sandra K.</option><option>Providencia</option></select></label>
+     </div>
+    </div>
+    <p id="alertaR" role="status" hidden></p>
+    <p id="origenActivos" role="status" hidden></p>
+    <div id="vistaDatos" hidden>
+     <div id="panorama" hidden></div>
+     <div id="contextoR" hidden></div>
+     <div id="indicadores"></div>
+     <div id="agrupacion">
+      <div id="filaBodegas">
+       <span>Bodegas</span>
+       <div id="saldosR" role="group" aria-label="Bodegas a consultar" hidden></div>
+      </div>
+     </div>
+     <div id="consulta">
+      <section class="tarjeta inventario">
+       <div class="tira"><h2 id="catalogoTitulo">Elementos</h2><button id="verFichas" aria-haspopup="dialog" hidden>Fichas de activos</button><button class="enlace" id="todosR">Ver todos</button></div>
+       <div class="scrollR" id="elementosR"></div>
+      </section>
+      <section class="tarjeta receptores">
+       <div class="tira"><div><div class="ceja" id="nivelR">ENTREGAS</div><h2 id="descR"></h2></div><button class="enlace" id="volverR" hidden>Volver a personas</button></div>
+       <div class="buscarP"><div id="cruces" role="group" aria-label="Revisar entregas" hidden>
+        <button id="porEquipo" aria-pressed="false" hidden>Por equipo</button>
+        <button id="varias" aria-pressed="false" title="Mismo artículo en dos o más bodegas">Cruzar entregas</button>
+       </div><select id="ordenR" aria-label="Ordenar personas"></select></div>
+       <div class="scrollR" id="listaR"></div>
+       <div id="pieR"></div>
+      </section>
+     </div>
+     <div id="equipos" class="tarjeta" hidden><div class="tira"><h2 id="tituloEquipos">YT y columnas de todas las bodegas</h2><button id="quitarGrupo" class="enlace" hidden>Quitar filtro</button><small id="equipoTotal"></small></div><div class="scrollR" id="tablaEquipos"></div></div>
+     <p id="notaR" class="nota"></p>
+    </div>
+   </section>
+   <section id="historia" hidden>
+   <form id="filtros" class="tarjeta" autocomplete="off">
+    <label>Buscar<input type="search" id="buscar" placeholder="Elemento, bodega o persona" title="Busca por elemento, código, bodega o responsable" maxlength="200"></label>
+    <label>Tipo de registro<select id="tipo"></select></label>
+    <label>Desde<input type="date" id="desde"></label>
+    <label>Hasta<input type="date" id="hasta"></label>
+    <button id="consultar" class="principal">Consultar</button>
+    <div class="pie-filtros"><span>Las fechas incluyen el día completo en hora de Colombia.</span><button type="button" class="enlace" id="limpiar">Limpiar filtros</button></div>
+   </form>
+
+   <section class="tarjeta resultados" aria-label="Resultados">
+    <div class="resumen"><strong id="total">Movimientos</strong><span id="archivo"></span></div>
+    <p id="cobertura" class="cobertura" role="status" hidden></p>
+    <div class="vacio" id="vacio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11a9 9 0 1 1 2 7M3 5v6h6M12 7v5l3 2"/></svg><h2 id="mensaje"></h2><p id="explicacion"></p></div>
+    <div class="tabla" tabindex="0" id="tabla" hidden>
+     <table><thead><tr><th>Fecha y hora</th><th>Bodega</th><th>Registro</th><th>Elemento</th><th>Responsable</th><th>Cantidad</th><th>Estado</th><th>Detalle</th></tr></thead><tbody id="filas"></tbody></table>
+    </div>
+    <footer>
+     <label>Filas<select id="limite"><option>25</option><option selected>50</option><option>100</option><option>200</option></select></label>
+     <span id="rango"></span>
+     <div><button id="anterior" aria-label="Página anterior" disabled>‹</button><span id="pagina">Página 1</span><button id="siguiente" aria-label="Página siguiente" disabled>›</button></div>
+    </footer>
+   </section>
+   <p class="nota">«Inventario de bodega» muestra conteos físicos. El saldo actual y las entregas por persona están en Consultas.</p>
+   </section>
+  </main>
+ </div>
+ <dialog id="fichasR" aria-labelledby="tituloFichas">
+  <div class="detalle-cabecera">
+   <div><div class="ceja">BASE REAL · SOLO LECTURA</div><h2 id="tituloFichas">Fichas de activos</h2></div>
+   <button id="cerrarFichas">Volver al catálogo</button>
+  </div>
+  <p id="origenFichas" class="fuenteLocal" hidden></p>
+  <div class="filtrosFichas">
+   <label>Buscar activo<input type="search" id="buscarFicha" maxlength="180" placeholder="Marca, serial, clase o ubicación" autocomplete="off" autofocus></label>
+   <label>Clase<select id="claseFicha"></select></label>
+   <label>Ubicación o estado<select id="grupoFicha"></select></label>
+   <label>Datos<select id="datosFicha"><option value="">Todas las fichas</option><option value="faltan">Con datos faltantes</option><option value="vinculadas">Vinculadas con faltantes</option><option value="tamano">Revisar tamaño</option><option value="sinCriterio">Sin vínculo confirmado</option></select></label>
+  </div>
+  <div class="infoFichas">
+   <strong id="totalFichas" role="status"></strong>
+   <button class="enlace" id="todaClase">Ver toda la clase</button>
+   <button class="enlace" id="todasFichas">Ver todos los activos</button>
+  </div>
+  <div id="tablaFichas" class="scrollR" tabindex="0" aria-label="Listado de activos"></div>
+  <p id="notaFichas" class="nota"></p>
+ </dialog>
+ <dialog id="activoDetalle" aria-labelledby="nombreActivo">
+  <div class="detalle-cabecera">
+   <div><div class="ceja">BASE REAL · FICHA DE ACTIVO · SOLO LECTURA</div><h2 id="nombreActivo"></h2></div>
+   <button id="volverFichas" autofocus>Volver a la lista</button>
+  </div>
+  <p class="fuenteLocal" id="origenActivo" hidden></p>
+  <div id="faltantesActivo"></div>
+  <dl id="identidadActivo"></dl>
+  <div id="movimientosActivo" hidden><button class="principal" id="consumosActivo">Ver consumos de Producción</button></div>
+ </dialog>
+ <dialog id="detalle" aria-labelledby="registro">
+  <div class="detalle-cabecera"><div><div class="ceja">BASE REAL · SOLO LECTURA</div><h2 id="registro"></h2></div><button id="volver">Cerrar</button></div>
+  <dl id="campos"></dl>
+ </dialog>
+</body>
+</html>

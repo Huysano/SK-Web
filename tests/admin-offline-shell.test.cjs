@@ -66,3 +66,9 @@ test('una actualización incompleta del ingreso conserva el worker activo',async
   assert.equal(app.installed,false);
  }
 });
+test('el worker de Web Admin deja la consulta de Análisis fuera de su caché',async()=>{
+ const app=fixture();await app.install();
+ for(const path of ['analisis/','analisis/index.html','analisis/consulta.js?v=1']){
+  assert.equal(await app.load(path),undefined);
+ }
+});

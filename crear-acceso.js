@@ -4,6 +4,7 @@
  const token=new URLSearchParams(location.hash.slice(1)).get('invite')||params.get('invite')||'';
  window.addEventListener('hashchange',()=>location.reload());
  const destinations=new Map([
+  ['analisis',{name:'Análisis de datos',href:'./analisis/'}],
   ['admin',{name:'SK Web Admin',href:'./'}],
   ['plaza',{name:'Plaza Blending',href:'plaza/'}],
   ['labor',{name:'Labor',href:'frentes/'}],
@@ -26,7 +27,7 @@
    const info=await call('accessInvitationInfo'),app=destinations.get(info.scope);
    if(!app||(params.has('app')&&params.get('app')!==info.scope))throw new Error('El enlace no corresponde a esta aplicación.');
    scope=info.scope;
-   intro.textContent='Acceso a '+app.name+'. Escribe tu documento y crea una contraseña que solo tú conozcas.';
+   intro.textContent=(scope==='analisis'?'Acceso de solo lectura a ':'Acceso a ')+app.name+'. Escribe tu documento y crea una contraseña que solo tú conozcas.';
    form.hidden=false;
   }catch(error){
    intro.textContent=error instanceof TypeError?'No se pudo comprobar la invitación. Revisa la conexión y vuelve a abrir el enlace.':error.message;

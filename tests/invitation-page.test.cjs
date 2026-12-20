@@ -42,6 +42,16 @@ test('un enlace incompleto, caducado o para otra app mantiene visible la explica
   assert.match(s.intro.textContent,message);
  }
 });
+test('la invitación de Análisis confirma solo lectura y dirige a su web tras la activación',async()=>{
+ const s=await openInvite('?app=analisis#invite=sintetica',()=>({ok:true,scope:'analisis'}));
+ assert.equal(s.form.hidden,false);assert.match(s.intro.textContent,/solo lectura a Análisis de datos/);
+ assert.equal(s.status.link,undefined);
+ await s.form.submit({preventDefault(){}});
+ assert.equal(s.calls.at(-1).expectedScope,'analisis');
+ assert.equal(s.status.link.href,'./analisis/');
+ const wrong=await openInvite('?app=analisis#invite=sintetica',()=>({ok:true,scope:'admin'}));
+ assert.equal(wrong.form.hidden,true);assert.equal(wrong.status.link,undefined);
+});
 test('el enlace antiguo de Producción llega al alta incluso al abrirse en una pestaña de la app',()=>{
  const segment=production.slice(production.indexOf('function redirectLegacyInvitation('),production.indexOf('const workerRegistration='));
  const location=new URL('produccion/',home),access={},listeners={};

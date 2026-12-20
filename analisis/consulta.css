@@ -1,0 +1,143 @@
+:root{--nav:207px;--alto:34px}
+aside{padding:16px 12px 12px}
+aside .marca{margin:0 2px 18px}
+aside #paginas{display:grid;align-items:center;gap:2px;padding:0 0 15px;border:0;border-bottom:1px solid #ffffff29;margin:0 0 16px;background:none;border-radius:0}
+aside #paginas button{height:34px;min-height:32px;color:#d8e8f1;font-weight:600;background:none;border:0;padding-inline:12px}
+aside #paginas button:hover{background:#ffffff15}
+aside #paginas [aria-pressed=true]{background:#d9eee9;color:#134f4a}
+aside #bodegas button{height:39px;min-height:37px}
+.usuario{padding-top:16px}
+.usuario strong{padding-top:12px}
+.usuario small{margin-bottom:6px}
+#panel main{padding:14px 20px 10px}
+#panel main:has(#general:not([hidden]) #consulta:not([hidden])){display:flex;flex-direction:column;height:calc(100vh - var(--alto));min-height:580px}
+#general,#vistaDatos{display:flex;flex-direction:column;min-height:0;flex:1}
+#panel .encabezado{margin:0 0 10px}
+.encabezado h1{font-size:25px;line-height:1.1}
+#general .acciones{margin:0 0 12px}
+#general #filtrosGeneral{display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+#filtrosGeneral label{gap:4px;flex-shrink:0}
+#filtrosGeneral .busqueda{max-width:none;flex:1 1 216px}
+.campoBuscar{position:relative;display:block}
+.campoBuscar svg{position:absolute;top:50%;transform:translateY(-50%);left:10px;color:#5d7888}
+#general #elemento{padding-left:34px;width:100%}
+#filtrosGeneral :is(select,input,button.enlace){height:36px;background-color:#fff}
+#filtrosGeneral #limpiarR{background:transparent;font-size:12px;padding:0 3px}
+#general :is(#buscarPor,#familiaR){width:126px}
+#general #periodoR{width:139px}
+#general #filtrosGeneral input[type=date]{width:140px;padding-inline:8px}
+#general :is(#origenActivos,#alertaR){margin:0 0 9px;font-size:12px}
+#general #consulta{flex:1 1 0;min-height:245px;grid-template-rows:minmax(0,1fr);gap:12px}
+#general #consulta :is(#elementosR,#listaR){flex:1 1 0;min-height:0;height:auto;max-height:none}
+#general #consulta .tira{padding:9px 14px;min-height:44px;gap:9px}
+#consulta .tira h2{font-size:16px}
+#consulta .buscarP{justify-content:space-between;gap:6px;flex-wrap:wrap;padding:6px 13px}
+#consulta #ordenR{margin-left:auto;max-width:151px;width:auto;height:30px}
+#general #cruces{flex-wrap:wrap;gap:5px}
+#general #cruces button{height:30px;padding:0 9px;font-size:12px}
+#general #notaR{font-size:12px;margin-top:7px;line-height:1.4}
+#general #indicadores{gap:10px;margin:0 0 11px}
+#indicadores:empty{display:none}
+#indicadores[data-detalle=elemento]{grid-template-columns:1fr 1fr 1fr 1fr 1fr}
+#indicadores[data-detalle=epp]{grid-template-columns:1fr 1fr 1fr .94fr 1.4fr}
+#general #indicadores[data-detalle=af]{grid-auto-flow:row;grid-template-columns:repeat(auto-fit,minmax(132px,1fr))}
+#indicadores .indicador{height:auto;min-height:110px;padding:12px 14px}
+#general .piezasSK{padding:11px 12px;background:#f3fbfc;color:#13465c;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;gap:3px;white-space:normal;text-align:left;line-height:1.2;height:100%;border-radius:10px}
+#general .piezasSK:hover:not(:disabled){border-color:#438da2}
+.piezasSK b{font-size:26px}
+.piezasSK small{font-weight:400;font-size:12px}
+#panorama{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:0 0 10px}
+.donaSK{padding:13px 15px;min-width:0;display:flex;flex-direction:column;gap:8px;color:#1d4359;container-type:inline-size}
+.donaCab{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.donaCab h2{font-weight:650;font-size:16px}
+.donaCab small,.aro small,.renglonSK small{font-size:11px;color:#546d80;font-weight:450}
+.donaContenido{display:flex;gap:clamp(6px,3cqw,16px);align-items:center;flex:1}
+.aro{position:relative;flex:0 0 auto;width:clamp(85px,34cqw,128px);aspect-ratio:1}
+.aro svg{width:100%;height:100%;stroke:none;display:block}
+.aro .sector{cursor:pointer}
+.aro .sector:hover{stroke-width:14px;filter:brightness(1.12)}
+.aro>div{display:grid;align-content:center;justify-items:center;position:absolute;inset:0;pointer-events:none}
+.aro b{font-size:clamp(17px,6.1cqw,25px);line-height:1.15;letter-spacing:-.5px;font-weight:680}
+.leyendaSK{flex:1;min-width:0}
+.renglonSK{display:grid;grid-template-columns:9px minmax(0,1fr) auto 36px;justify-content:stretch;align-items:center;text-align:left;gap:6px;border:0;padding:5px 3px;height:auto;width:100%;font-variant-numeric:tabular-nums;font-weight:490;color:#284c61;white-space:normal}
+.renglonSK i{width:9px;height:9px;border-radius:50%;background:#9b9da8}
+.renglonSK.epp i{background:#c46527}
+.renglonSK.fijo i{background:#155681}
+.renglonSK.comun i{background:#159282}
+.renglonSK.con i{background:#138271}
+.renglonSK.sin i{background:#c0d4df}
+.renglonSK strong{font-weight:670}
+.renglonSK small{text-align:right}
+.renglonSK:disabled{opacity:1}
+.sinCorte{font-size:13px;margin:auto 0;line-height:1.4;max-width:44em;min-height:64px;display:flex;align-items:center}
+#contextoR{display:flex;gap:7px;align-items:center;color:#39576b;margin-bottom:9px;font-size:12px}
+#contextoR b{white-space:nowrap;margin-right:4px}
+#contextoR span{margin-left:auto;line-height:1.4}
+.movAF{font-size:12px;background:#e2edf3;color:#154866;height:27px;border-color:#d4e2ec}
+.movAF:disabled{opacity:.85}
+#consulta[data-modo=funcionario] #elementosR tr :is(td,th):first-child{width:66%}
+#consulta[data-modo=funcionario] #elementosR tr :is(td,th):last-child{width:34%;text-align:right;white-space:normal}
+.sinMov,.conMov{font-size:12px;font-weight:600;color:#566c7d}
+.conMov{color:#097762}
+.detalleSK{width:min(960px,92vw);padding:20px}
+.detalleSK .scrollR{height:auto;max-height:60vh;overflow:auto}
+.detalleSK .subDetalle{font-size:13px;margin:8px 0 18px}
+.detalleSK table{min-width:0}
+.detalleSK td,.detalleSK th{padding:10px;white-space:normal;overflow-wrap:anywhere}
+.detalleSK .filaBtn{border:0;color:#147978;text-align:left;padding:0;height:auto}
+@container (max-width:305px){
+ .donaCab small{display:none}
+ .renglonSK{font-size:12px;gap:4px;grid-template-columns:8px minmax(0,1fr) auto 32px}
+ .aro small{font-size:10px}
+}
+@container (max-width:251px){
+ .aro{width:78px}
+ .renglonSK{grid-template-columns:8px minmax(0,1fr) auto}
+ .renglonSK small{display:none}
+ .aro b{font-size:16px}
+}
+@media(max-width:1230px){
+ :root{--nav:184px}
+ #panel main{padding:11px 14px 9px}
+ #panorama,#general #indicadores,#general #consulta{gap:8px}
+ .donaSK{padding:10px}
+ #general #filtrosGeneral{gap:7px}
+ #general :is(#buscarPor,#familiaR){width:115px;padding-left:7px}
+ #general #periodoR{width:126px;padding-left:7px}
+ #general #filtrosGeneral input[type=date]{width:131px;padding-inline:6px}
+ #general #indicadores .indicador{padding:9px 10px}
+ #general #indicadores[data-detalle=epp]{grid-template-columns:1fr 1fr 1fr 145px 222px}
+ #general #indicadores[data-detalle=af]{grid-template-columns:repeat(auto-fit,minmax(123px,1fr))}
+}
+@media(max-width:1060px){
+ :root{--nav:170px}
+ aside{padding-inline:8px}
+ .marca img{width:42px;height:42px}
+ .marca strong{font-size:14px}
+ #general #indicadores[data-detalle=epp]{grid-template-columns:1fr 1fr 148px 225px}
+ #general #indicadores[data-detalle=epp] .stock.articulo{display:none}
+ #general #indicadores[data-detalle=elemento]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ #general #indicadores[data-detalle=elemento] .stock.articulo{display:none}
+ #general #filtrosGeneral label.busqueda{flex-basis:170px}
+ #general #filtrosGeneral #limpiarR{font-size:11px}
+ #general #consulta{min-height:229px}
+ #general #consulta .tira{min-height:40px;padding:7px 10px}
+ #general #consulta tr :is(td,th){padding:7px}
+ #contextoR{font-size:11px}
+}
+@media(max-height:730px){
+ aside{padding-top:10px}
+ aside .marca{margin-bottom:9px}
+ aside #paginas{padding-bottom:8px;margin-bottom:9px}
+ aside #bodegas button{height:35px;min-height:35px}
+ .usuario{padding-top:10px}
+ .usuario button{height:31px}
+ .donaSK{padding-block:8px;gap:4px}
+ .aro{max-width:100px}
+}
+
+@media(min-width:941px) and (max-width:1120px){
+ #general #filtrosGeneral:has(#buscarPor option[value=funcionario]:checked) label.busqueda{flex-basis:248px}
+ #general #filtrosGeneral:has(#buscarPor option[value=funcionario]:checked) #limpiarR{flex-grow:0}
+ #general #filtrosGeneral:has(#buscarPor option[value=repuestos]:checked) label.busqueda{flex-basis:263px}
+}

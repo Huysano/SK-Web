@@ -1,0 +1,319 @@
+@media (max-width:940px){
+ :root{--nav:0px;--alto:32px;--margen:clamp(10px,3vw,20px);--toque:44px;scrollbar-gutter:auto;-webkit-text-size-adjust:100%}
+ body{padding-bottom:env(safe-area-inset-bottom);overflow-wrap:anywhere}
+ body:has(dialog[open]){overflow:hidden}
+ .entorno{gap:6px;font-size:12px;white-space:nowrap}
+ .entorno span{padding-left:9px;margin-left:3px}
+ #acceso{min-height:calc(100svh - var(--alto));padding:var(--margen)}
+ #login{padding:24px clamp(18px,5vw,32px)}
+ #login :is(input,button),#general .acciones :is(#filtrosEquipo,#filtrosGeneral) :is(input,select),#historia :is(input,select),#fichasR .filtrosFichas :is(input,select),#consulta #ordenR{
+  width:100%;min-width:0;max-width:100%;height:var(--toque);font-size:16px;padding-inline:9px
+ }
+ #login button{margin-top:20px}
+ #panel main,#panel main:has(#general:not([hidden]) #consulta:not([hidden])){margin:0;display:block;height:auto;min-height:0;padding:14px var(--margen) 24px}
+ #general,#vistaDatos{display:block}
+ #panel .encabezado{flex-wrap:wrap;gap:6px 12px;margin-bottom:12px}
+ .encabezado .ceja{font-size:10px;letter-spacing:1.1px}
+ .encabezado h1{font-size:23px;letter-spacing:-.5px}
+ #panel .recarga{gap:8px;flex-direction:row;align-items:center}
+ #horaCorte{font-size:12px}
+ #recargar,#exportar,#reintento{min-height:42px;gap:6px;font-size:13px;padding-inline:12px}
+ #avisoPanel{flex-wrap:wrap}
+
+ /* La navegación pasa de la barra lateral al encabezado. */
+ aside{position:static;width:auto;display:grid;grid-template-columns:auto minmax(0,1fr);gap:8px 12px;padding:8px var(--margen) 10px}
+ aside .marca{margin:0}
+ aside .marca img{width:38px;height:38px}
+ aside>.ceja{display:none}
+ aside .usuario{grid-row:1;grid-column:2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 10px;margin:0;padding:0;text-align:right}
+ .usuario :is(strong,small){border:0;margin:0;padding:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+ .usuario strong{font-size:12px;align-self:end}
+ .usuario small{font-size:11px;align-self:start}
+ .usuario button{grid-column:2;grid-row:1/3;min-height:41px;padding-inline:10px;border:1px solid #ffffff40;justify-content:center}
+ aside :is(#paginas,#bodegas){grid-column:1/-1;gap:4px;margin:0;padding:0}
+ aside #paginas{grid-template-columns:repeat(3,minmax(0,1fr));background:#071f306b;padding:3px;border:0;border-radius:9px}
+ aside #bodegas{grid-template-columns:repeat(6,minmax(0,1fr))}
+ aside #paginas button,aside #bodegas button{justify-content:center;height:auto;min-height:41px;padding:4px;line-height:1.2;font-size:13px;gap:5px}
+ aside #bodegas button{font-size:12px;padding-inline:2px}
+ aside #bodegas button span{text-align:center}
+ aside #bodegas [data-bodega=all]{margin-bottom:0}
+ aside #paginas button[aria-pressed=true]{background:#d9eee9;color:#134f4a}
+ aside #bodegas button[aria-current=page]{box-shadow:inset 0 -3px 0 #e5ba68}
+ aside #bodegas svg{width:15px;height:15px}
+ aside button:focus-visible{outline-color:#fff;outline-offset:-2px}
+
+ /* Controles de búsqueda y fechas. */
+ #general .acciones{display:block}
+ #general #filtrosGeneral,#filtrosEquipo,#filtros{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px 12px;align-items:end}
+ #general #filtrosGeneral label,#filtrosEquipo label,#filtros label{min-width:0;max-width:none;gap:4px}
+ #filtrosGeneral .busqueda{grid-column:2/-1}
+ #filtrosGeneral:has(#campoFamilia:not([hidden])) .busqueda{grid-column:3/-1}
+ #general #filtrosGeneral #elemento{padding-left:34px}
+ #general #filtrosGeneral input[type=date],#historia #filtros input[type=date]{width:100%;text-align:left;padding-inline:7px;line-height:1.25}
+ input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+ #general #filtrosGeneral #limpiarR,#historia #limpiar{height:var(--toque);font-size:13px;padding-inline:7px}
+ #filtrosEquipo label:first-child,#filtros label:nth-child(-n+2){grid-column:span 2}
+ #historia #filtros{padding:12px}
+ #filtros .pie-filtros{grid-column:auto;justify-content:center}
+ #filtros .pie-filtros span{display:none}
+ #consultar{width:100%;height:var(--toque)}
+
+ /* Resumen y estadísticas de la selección. */
+ #panorama,#general #indicadores,#consulta,#consulta .receptores{scroll-margin-top:calc(var(--alto) + 10px)}
+ #general:has(#elemento:not(:placeholder-shown)) #vistaDatos:has(#panorama:not([hidden])){display:flex;flex-direction:column;gap:10px}
+ #general:has(#elemento:not(:placeholder-shown)) #vistaDatos:has(#panorama:not([hidden])) #consulta{order:-1;flex:none}
+ #panorama .donaSK{gap:8px;padding:12px}
+ .renglonSK{min-height:36px;line-height:1.25}
+ .donaCab h2{line-height:1.2}
+ #contextoR{flex-wrap:wrap;gap:6px;font-size:12px;margin:10px 0 12px}
+ #contextoR .movAF{min-height:40px;height:auto;padding:5px 10px}
+ #contextoR span{flex:1 1 260px}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento]){grid-template-columns:repeat(6,minmax(0,1fr))}
+ #general #indicadores[data-detalle] .stock.articulo{display:flex}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento])>*{grid-column:span 2}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento]) .ingresosSK{grid-row:1;grid-column:5/7}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento]) :is(.consumoMes,.destacados,.devolucionesSK){grid-column:span 3;min-height:132px}
+ #general #indicadores[data-detalle=af]{grid-template-columns:repeat(auto-fit,minmax(155px,1fr))}
+ #general #indicadores .indicador,#general #indicadores .piezasSK{padding:11px 13px;white-space:normal;gap:4px}
+ #general #indicadores .indicador>span:not(.tituloDato),#general #indicadores .indicador>small{white-space:normal;font-size:12px;line-height:1.3;min-height:0}
+ #general #indicadores .indicador>span:not(.tituloDato),#general #indicadores .tituloDato{font-size:13px}
+ #general #indicadores .indicador>b{font-size:25px;line-height:1.16}
+ #general #indicadores .consumoMes,#general #indicadores .destacados{grid-template-rows:19px minmax(0,1fr)}
+ #indicadores .puestoTop span,.puestoTop strong{font-size:13px}
+ .puestoTop{gap:8px}
+ .tituloDato em,.columnaMes em{font-size:11px}
+ .metricaSK .met-grupo{font-size:12px;line-height:18px}
+ .metricaSK .met-grupo strong{font-size:13px}
+ #filaBodegas>span{width:auto}
+ #saldosR .sedeSaldo{height:46px;line-height:1.1;white-space:normal;padding:2px 4px;gap:3px}
+
+ /* Las listas tienen desplazamiento independiente para datos extensos. */
+ #general #consulta{min-height:0;align-items:start;grid-template-rows:auto;grid-template-columns:minmax(0,1fr) minmax(0,1.12fr)}
+ #general #consulta :is(#elementosR,#listaR),#general #tablaEquipos{flex:none;height:auto;min-height:0;max-height:clamp(265px,51svh,620px)}
+ #general #consulta .tira,#general #equipos .tira{gap:6px 10px;flex-wrap:wrap;padding:9px 12px;min-height:49px}
+ #general .tira .enlace,#general #verFichas,#general #cruces button{font-size:12px;min-height:38px;height:auto}
+ #consulta #ordenR{margin-left:auto;width:auto;max-width:100%;padding-inline:7px}
+ #consulta .buscarP{padding:4px 10px 9px}
+ #general #consulta tr :is(td,th){padding:9px 7px}
+ #general #consulta tr td{height:45px;font-size:13px}
+ #general #consulta tr th{font-size:12px;line-height:1.25}
+ #general #consulta .ordenTabla{min-height:24px}
+ #general #consulta tr :is(td,th):first-child{padding-left:11px}
+ #general #consulta:not([data-modo=funcionario]) #elementosR tr :is(td,th):nth-child(3){width:26%}
+ #general #listaR[data-vista=lista] table:not(:has(th:nth-child(4))) th:last-child{width:94px}
+ #general #consulta tr :is(td,th):last-child{padding-right:11px}
+ #general #elementosR .carpeta button{font-size:13px;min-height:30px}
+ #general #elementosR .accesosFicha{margin-left:0;gap:4px}
+ #general #elementosR .accesosFicha button{min-height:32px;font-size:12px}
+ #general #listaR .estadosBodega td:first-child,#general #listaR .estadosBodega th:first-child{position:sticky;left:0;background:#f4f8fa}
+ #general #listaR .estadosBodega th:first-child{z-index:2}
+ #general #pieR{font-size:12px;line-height:1.45;padding:9px 12px}
+ #general #notaR,.nota{font-size:13px;line-height:1.45;margin-top:11px}
+ #equipos{overflow:hidden}
+ #historia .resumen,#historia footer{flex-wrap:wrap;gap:8px;padding:12px}
+ #historia .tabla{max-height:clamp(250px,55svh,630px)}
+ #historia #limite{width:auto}
+ #historia footer button,#historia #filas button{min-height:40px;min-width:44px}
+ #historia footer div{margin-left:auto}
+
+ /* Diálogos y fichas. */
+ dialog[open],dialog#activoDetalle,dialog#fichasR{max-width:calc(100% - 16px);max-height:94dvh;overscroll-behavior:contain}
+ dialog[open] .detalle-cabecera,#fichasR .detalle-cabecera,#activoDetalle .detalle-cabecera{position:sticky;top:0;z-index:3;gap:10px;padding:12px 14px}
+ dialog .detalle-cabecera>div{min-width:0}
+ dialog .detalle-cabecera .ceja{font-size:10px;letter-spacing:.7px;line-height:1.2}
+ dialog .detalle-cabecera h2,#fichasR h2{font-size:17px;line-height:1.25}
+ dialog .detalle-cabecera button,#fichasR .detalle-cabecera button{max-width:44%;white-space:normal;min-height:42px;height:auto;flex-shrink:0;padding:6px 10px}
+ dialog .met-tabla table,dialog.detalleSK table,.listaMeses table{table-layout:auto}
+ dialog .met-tabla tr :is(th,td),dialog.detalleSK tr :is(th,td){padding:10px 7px}
+ dialog.detalleSK{padding:0}
+ dialog.detalleSK .subDetalle,dialog.met-detalle p{padding:10px 14px;margin:0}
+ dialog.detalleSK .scrollR{max-height:63dvh}
+ dialog.detalleSK .filaBtn{white-space:normal}
+ #fichasR[open]{display:block;overflow:auto}
+ #fichasR .filtrosFichas{grid-template-columns:repeat(2,minmax(0,1fr));padding:10px 12px 0;gap:8px}
+ #fichasR .infoFichas{flex-wrap:wrap;gap:5px 14px;padding:10px 12px}
+ #fichasR .infoFichas .enlace{min-height:38px}
+ #tablaFichas{max-height:58dvh;min-height:0;overscroll-behavior:auto}
+ #notaFichas{padding:9px 12px}
+ #activoDetalle dl,#detalle dl{padding:5px 12px 12px;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}
+ #activoDetalle #faltantesActivo{margin:12px}
+ #activoDetalle :is(dt,dd),#detalle :is(dt,dd){padding:8px 6px;font-size:13px}
+ .mq-parte summary,.mq-linea{min-height:44px}
+ .detalleMeses :is(.leyendaMeses,.notaMeses,footer){padding:10px 12px}
+ .detalleMeses footer button{min-height:38px}
+}
+
+@media (max-width:795px){
+ aside #bodegas{grid-template-columns:repeat(3,minmax(0,1fr))}
+ aside #bodegas button{min-height:37px}
+ #panorama .donaSK{padding:10px}
+ #panorama .donaContenido{flex-direction:column}
+ .donaContenido .aro{width:92px}
+ .donaContenido .leyendaSK{width:100%}
+ #panorama .renglonSK{grid-template-columns:8px minmax(0,1fr) auto 32px}
+ #panorama .renglonSK small{display:block}
+ #general #consulta{grid-template-columns:minmax(0,1fr)}
+ #general #consulta :is(#elementosR,#listaR){max-height:clamp(212px,41svh,456px)}
+ #general #consulta #elementosR tr :is(td,th):nth-child(n+2){text-align:right}
+ #filaBodegas{display:block}
+ #filaBodegas>span{display:block;margin-bottom:5px}
+ #saldosR{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+ #saldosR .sedeSaldo .nombreSede{display:inline}
+ #saldosR .sedeSaldo .cortoSede{display:none}
+ #saldosR .sedeSaldo{font-size:12px;min-height:48px;height:auto}
+ #contextoR span{flex-basis:100%}
+}
+
+@media (max-width:670px){
+ .marca div{display:none}
+ aside .marca img{width:42px;height:42px}
+ aside .usuario{text-align:left}
+ aside .usuario strong{font-size:13px}
+ #panel .recarga{display:contents}
+ #panel .encabezado{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+ #panel .encabezado .ceja{display:none}
+ #horaCorte{grid-column:1;grid-row:2;font-size:11.5px}
+ #recargar,#exportar{grid-column:2;grid-row:1/3}
+ #general #filtrosGeneral,#filtrosEquipo,#historia #filtros{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
+ #general #filtrosGeneral label.busqueda,#general #filtrosGeneral:has(#campoFamilia:not([hidden])) label.busqueda{grid-column:1/-1;grid-row:2}
+ #general #filtrosGeneral #periodoLabel{grid-column:2;grid-row:1}
+ #general #filtrosGeneral #limpiarR{grid-column:2;grid-row:2;justify-self:end;align-self:start;position:relative;margin-top:-9px;min-height:32px;height:auto;font-size:12px;padding:0 3px}
+ #tituloBuscar{padding-right:102px}
+ #general #filtrosGeneral:has(#campoFamilia:not([hidden])) #periodoLabel{grid-column:1;grid-row:3}
+ #general #filtrosGeneral:has(#campoFamilia:not([hidden])) #limpiarR{grid-row:3;align-self:end;justify-self:stretch;min-height:44px}
+ #general #filtrosGeneral:has(#campoFamilia:not([hidden])) #tituloBuscar{padding-right:0}
+ #historia #filtros .pie-filtros{grid-column:2}
+ #panorama{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #panorama .donaSK:last-child{grid-column:1/-1}
+ #panorama .donaSK:last-child .donaContenido{flex-direction:row;gap:14px}
+ #panorama .donaCab h2{font-size:16px}
+ #panorama .donaSK:last-child .renglonSK{font-size:13px;min-height:40px}
+ #panorama .renglonSK{gap:5px;font-size:12px}
+ #panorama .renglonSK+.renglonSK{border-top:1px solid #edf2f6;border-radius:0}
+ #general #indicadores,#general #indicadores:is([data-detalle=epp],[data-detalle=elemento],[data-detalle=af]){grid-template-columns:repeat(2,minmax(0,1fr))}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento]){grid-auto-flow:dense}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento])>*,#general #indicadores:is([data-detalle=epp],[data-detalle=elemento]) :is(.ingresosSK,.consumoMes){grid-row:auto;grid-column:span 1}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento]) :is(.destacados,.devolucionesSK),#general #indicadores[data-detalle=af] :last-child:nth-child(odd):is(.metricaSK,.piezasSK){grid-column:1/-1}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento]) .consumoMes{min-height:112px}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento]) .destacados{min-height:140px}
+ #general #indicadores[data-detalle=elemento] .destacados:has(.puestoTop:only-child){min-height:80px}
+ #general #indicadores[data-detalle=elemento] .destacados:has(.puestoTop:nth-child(2):last-child){min-height:110px}
+ #general #indicadores[data-detalle=elemento] .listaTop{grid-template-rows:none;grid-auto-rows:1fr}
+ #general #indicadores .consumoMes .columnaMes em{font-size:clamp(9px,2.5vw,11px)}
+ #general #indicadores .indicador{min-height:102px}
+ #general #indicadores[data-detalle=epp] .devolucionesSK .met-cuerpo{grid-template-columns:84px minmax(0,1fr);gap:20px}
+ #indicadores .metricaSK .met-grupo{font-size:13px;line-height:19px}
+ #general #indicadores .indicador>span:not(.tituloDato),#general #indicadores .indicador>small{font-size:12px}
+ #general #indicadores .indicador>b{font-size:23px}
+ #general #indicadores button.indicador:not(.articulo):not(.consumoMes){padding-right:21px}
+ #general #indicadores button.indicador::after{right:8px}
+ #general #listaR:not([data-vista=activos]) table:has(th:nth-child(5)){min-width:485px}
+ #general #listaR[data-vista=detalle] table{min-width:394px}
+ #general #listaR[data-vista=detalle] table tr :is(th,td):first-child{width:96px}
+ #general #listaR[data-vista=detalle] table tr :is(th,td):last-child{width:77px}
+ #general #listaR[data-vista=detalle] table tr :is(th,td):nth-child(3){width:26%}
+ #historia footer div{width:100%;justify-content:space-between}
+ #historia .resumen span{overflow-wrap:anywhere}
+ #fichasR .filtrosFichas{grid-template-columns:minmax(0,1fr) minmax(0,1.34fr)}
+ #fichasR .filtrosFichas label:first-child,#fichasR .filtrosFichas label:last-child{grid-column:1/-1}
+ dialog#fichasR .detalle-cabecera,dialog#activoDetalle .detalle-cabecera{padding:10px 12px}
+ dialog[open] .detalle-cabecera .ceja{letter-spacing:.5px;font-size:9px}
+ .met-detalle .met-tabla table{min-width:385px}
+ .met-tabla tr :is(th,td):first-child{padding-left:10px}
+ .met-tabla tr :is(th,td):last-child{padding-right:10px}
+ .met-detalle .met-aviso{flex-wrap:wrap}
+ .detalleSK .scrollR table{min-width:470px}
+ .detalleSK .scrollR .filaBtn{display:block;min-height:39px}
+ .detalleMeses .valorMensual progress{max-width:42px}
+ .detalleMeses .listaMeses td:first-child{white-space:normal}
+ .detalleMeses .listaMeses tr :is(th,td){padding-inline:7px}
+ .detalleMeses footer{flex-wrap:wrap}
+ .mq-linea,.mq-parte summary{padding:10px 12px;font-size:13px}
+}
+
+@media (max-width:400px){
+ .entorno{font-size:11px}
+ .entorno strong{letter-spacing:.5px}
+ aside #bodegas svg{display:none}
+ aside #paginas button{font-size:12px}
+ aside #bodegas button{font-size:11.5px}
+ #panorama .donaContenido{gap:3px}
+ .donaContenido .aro{width:80px}
+ #panorama .renglonSK{grid-template-columns:7px minmax(0,1fr) auto;min-height:34px}
+ #panorama .renglonSK small{display:none}
+ #panorama .donaSK:last-child .renglonSK{font-size:12px}
+ #general #indicadores:is([data-detalle=epp],[data-detalle=elemento]) .consumoMes{padding:9px}
+ #general #indicadores .consumoMes .tituloDato em{font-size:0}
+ #general #indicadores .consumoMes .tituloDato em::before{content:"›";font-size:16px}
+ #general #indicadores .consumoMes .columnaMes em{letter-spacing:-.3px}
+ #general #indicadores .tituloDato{font-size:12px}
+ #contextoR b{width:100%}
+ #contextoR .movAF{flex:1}
+ #saldosR .sedeSaldo .nombreSede{display:none}
+ #saldosR .sedeSaldo .cortoSede{display:inline}
+ #general #consulta #elementosR tr :is(td,th):last-child{width:26%;padding-right:6px}
+ #general #consulta[data-modo=funcionario] #elementosR tr :is(td,th):last-child{width:34%}
+ #general #consulta tr :is(td,th){padding:7px 5px}
+ #general #consulta:not([data-modo=funcionario]) #elementosR tr :is(td,th):nth-child(3){width:82px}
+ #general #consulta #elementosR tr :is(td,th):nth-child(2):not(:last-child){width:58px}
+ #general #consulta tr th{font-size:11px}
+ #general #listaR:is([data-maquinas=lista],[data-vista=lista]) table:has(th:nth-child(4)){min-width:351px}
+ #general #listaR:is([data-maquinas=lista],[data-vista=lista]) table:has(th:nth-child(4)) th:last-child{width:92px}
+ #general #listaR:not([data-vista=activos]) table:has(th:nth-child(5)){min-width:460px}
+}
+@media (max-width:940px) and (max-height:570px){
+ dialog.met-detalle[open],dialog.detalleMeses[open]{display:block;overflow:auto}
+ .met-detalle .met-tabla,.detalleMeses .listaMeses{max-height:58dvh}
+}
+
+/* Cada fila extensa conserva sus ocho campos y su acceso al detalle. */
+@media (max-width:940px){
+ #historia #tabla table,#general #tablaEquipos table,#fichasR #tablaFichas table{display:block;min-width:0;table-layout:auto}
+ :is(#tabla,#tablaFichas,#tablaEquipos) thead{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+ :is(#tabla,#tablaFichas,#tablaEquipos) tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:var(--linea);border-top:1px solid var(--linea)}
+ :is(#tabla,#tablaFichas,#tablaEquipos) tbody tr{display:grid;gap:8px 10px;padding:12px 14px;background:white;font-size:13px;align-content:start}
+ :is(#tabla,#tablaFichas,#tablaEquipos) tbody tr:hover{background:#f3faf9}
+ #historia #tabla table td,#general #tablaEquipos table td,#fichasR #tablaFichas table td{display:block;width:auto;min-width:0;max-width:none;height:auto;padding:0;white-space:normal;line-height:1.3;overflow-wrap:anywhere;text-align:left;border:0}
+ :is(#tabla,#tablaFichas,#tablaEquipos) tbody td::before{display:block;font-size:11px;line-height:1.3;font-weight:550;color:#5c7585;margin-bottom:3px}
+ #tabla tbody tr{grid-template-columns:1fr 1.1fr minmax(66px,.76fr);grid-template-areas:"fecha bodega detalle" "registro elemento elemento" "cantidad persona estado"}
+ #tabla td:nth-child(1){grid-area:fecha}
+ #tabla td:nth-child(2){grid-area:bodega}
+ #tabla td:nth-child(3){grid-area:registro}
+ #tabla td:nth-child(4){grid-area:elemento;font-size:15px;font-weight:650}
+ #tabla td:nth-child(5){grid-area:persona}
+ #tabla td:nth-child(6){grid-area:cantidad;font-weight:600}
+ #tabla td:nth-child(7){grid-area:estado}
+ #tabla td:nth-child(8){grid-area:detalle;justify-self:end}
+ #tabla td:nth-child(3)::before{content:"Registro"}
+ #tabla td:nth-child(4)::before{content:"Elemento"}
+ #tabla td:nth-child(5)::before{content:"Responsable"}
+ #tabla td:nth-child(6)::before{content:"Cantidad"}
+ #tabla td:nth-child(7)::before{content:"Estado"}
+ #tabla .origen{white-space:normal}
+ #historia #filas button{font-size:13px;color:#0b635d;background:#e6f3f0;border-color:#c3dfda;padding-inline:16px}
+ :is(#tablaEquipos,#tablaFichas) tbody tr{grid-template-columns:1fr 1fr 1fr;grid-template-areas:"clase clase num" "marca serial mina" "lugar estado datos"}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(1){grid-area:num;justify-self:end;font-variant-numeric:tabular-nums}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(1)::before{content:"# ";display:inline}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(2){grid-area:clase;font-weight:650;font-size:16px;color:#155573}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(3){grid-area:marca}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(4){grid-area:serial}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(5){grid-area:mina}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(6){grid-area:lugar}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(7){grid-area:estado}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(8){grid-area:datos}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(3)::before{content:"Marca"}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(4)::before{content:"Serial"}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(5)::before{content:"Propietaria"}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(6)::before{content:"Ubicación"}
+ :is(#tablaEquipos,#tablaFichas) td:nth-child(7)::before{content:"Estado"}
+ #tablaEquipos td:nth-child(8)::before{content:"Consumos"}
+ #tablaFichas td:nth-child(8)::before{content:"Datos requeridos"}
+ #fichasR #tablaFichas td:nth-child(2) button::after{content:" ›";color:#157269}
+ #general #tablaEquipos td .filaBtn{font-weight:650}
+}
+@media (max-width:734px){
+ :is(#tabla,#tablaFichas,#tablaEquipos) tbody{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:409px){
+ #tabla tbody tr{grid-template-columns:1fr 1fr;grid-template-areas:"fecha bodega" "registro elemento" "cantidad persona" "estado detalle"}
+}

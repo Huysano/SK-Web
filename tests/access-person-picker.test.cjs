@@ -11,7 +11,7 @@ const seed=[
  {id:'deleted',nombre:'Borrado',documento:'222',deleted:true},
  {id:'inactive',nombre:'Inactivo',documento:'333',active:false}
 ];
-function app(scope='plaza',{owner=true,failAccess=false,adminRoles=['assistant','admin'],productionUsers=()=>({users:[]}),createInvite,renewForSync,waitForLoginRenewal}={}){
+function app(scope='plaza',{owner=true,failAccess=false,adminRoles=['assistant','admin'],productionUsers=()=>({users:[]}),createInvite,renewForSync,waitForLoginRenewal,analisisUsers=()=>({scope:'analisis',users:[]}),analisisDisable=()=>({ok:true}),confirm=()=>false}={}){
  let click,dialog,copied;const nodes={},requests=[];
  const document={readyState:'loading',activeElement:null,querySelector:()=>null,getElementById:()=>null,
   addEventListener(type,handler){if(type==='click')click=handler},createElement:make,createTextNode:textContent=>({textContent}),body:{append(node){dialog=node}}};
@@ -40,12 +40,14 @@ function app(scope='plaza',{owner=true,failAccess=false,adminRoles=['assistant',
   if(action==='adminUsersList'){if(failAccess)throw Error('Offline');return {users:[],adminRoles}}
   if(['desminUsers','obrasUsers','selectivosUsers','laborUsers'].includes(action))return {users:[],scope:action.replace('Users','')};
   if(action==='productionUsers')return productionUsers();
+  if(action==='analisisUsers')return analisisUsers();
+  if(action==='analisisDisable')return analisisDisable(data);
   if(action==='plazaChangeActiveRole')return {personId:data.personId,plazaRole:data.role,updatedAt:'2026-11-24'};
   if(action==='accessInvitationCreate')return createInvite?createInvite(data):{token:'test-token',plazaRole:data.plazaRole,productionRole:data.productionRole,adminRole:data.adminRole};
   throw Error('Unexpected request: '+action);
  }}};
  vm.runInNewContext(source,{document,window,console,all:async()=>structuredClone(seed),put:async()=>{},URL,location:{href:'https://example.test/SK-Web/'},queueMicrotask,
-  Option:class{constructor(text,value){this.textContent=text;this.value=value}},navigator:{clipboard:{writeText:async value=>{copied=value}}},confirm:()=>false});
+  Option:class{constructor(text,value){this.textContent=text;this.value=value}},navigator:{clipboard:{writeText:async value=>{copied=value}}},confirm});
  const trigger={id:scope==='plaza'?'':scope+'UsersBtn'};
  const open=async()=>{click({target:{closest:()=>trigger},preventDefault(){},stopImmediatePropagation(){}});await tick()};
  const search=async value=>{const input=nodes['#accessPersonSearch'];input.focus();input.value=value;input.oninput();await tick()};
@@ -218,7 +220,7 @@ test('DESMIN ofrece solo roles de bodega y usa sus propias invitaciones',async()
 });
 
 test('las invitaciones copiadas abren Crear acceso para la app y conservan el código completo',async()=>{
- for(const scope of ['production','plaza','admin','desmin','obras','selectivos','labor']){
+ for(const scope of ['production','plaza','admin','desmin','obras','selectivos','labor','analisis']){
   const token='test+/= token';
   const s=app(scope,{createInvite:data=>({...data,token})});
   await s.open();await s.search('ana');s.choose();await s.generate();
@@ -226,5 +228,73 @@ test('las invitaciones copiadas abren Crear acceso para la app y conservan el c�
   assert.equal(url.pathname,'/SK-Web/crear-acceso.html');
   assert.equal(url.searchParams.get('app'),scope);
   assert.equal(new URLSearchParams(url.hash.slice(1)).get('invite'),token);
+ }
+});
+
+test('Análisis invita por documento con solo lectura y permite renovar o cancelar el enlace',async()=>{
+ let version=0;
+ const s=app('analisis',{createInvite:data=>({...data,token:'prueba',revision:'r'+(++version)}),confirm:()=>true});
+ await s.open();
+ assert.equal(s.requests[0].action,'analisisUsers');
+ assert.equal(s.nodes.h2.textContent,'Accesos a Análisis de datos');
+ await s.search('333');assert.equal(s.results().length,0);
+ await s.search('456');s.choose();
+ assert.equal(s.nodes['[data-manage]'].children.some(n=>n.children.some(control=>control.tag==='select')),false);
+ await s.generate();
+ assert.deepEqual({...s.requests.at(-1).data},{scope:'analisis',personId:'jose1',analisisRole:'reader',document:'456'});
+ assert.equal(s.nodes['[data-active]'].childElementCount,0);
+ assert.equal(s.nodes['[data-invitations]'].hidden,false);
+ const card=()=>s.nodes['[data-pending]'].children[0];
+ assert.match(card().children[1].textContent,/Solo lectura/);
+ await s.search('456');assert.equal(s.results().length,0);
+ card().children[2].children[0].onclick();await tick();
+ assert.equal(s.nodes['[data-pending]'].childElementCount,1);
+ card().children[2].children[2].onclick();await tick();
+ assert.equal(s.requests.at(-1).action,'analisisDisable');
+ assert.deepEqual({...s.requests.at(-1).data},{personId:'jose1',document:'456',pending:true,revision:'r2'});
+ assert.equal(s.nodes['[data-invitations]'].hidden,true);
+ assert.equal(s.nodes['[data-copy]'].childElementCount,0);
+ assert.equal(s.requests.some(r=>r.action==='changeAppActiveRole'||r.action==='adminUserDisable'),false);
+});
+test('Análisis diferencia cuentas activas y pendientes, conserva el documento central y confirma la revocación',async()=>{
+ const users=[{personId:'ana',document:'124',role:'reader',revision:'r1'},{personId:'jose2',document:'789',role:'reader',pending:true}];
+ let stale=true;
+ const s=app('analisis',{analisisUsers:()=>({scope:'analisis',users}),confirm:()=>true,analisisDisable:()=>{if(stale)throw Error('La cuenta cambió');return {ok:true}}});
+ await s.open();
+ const active=s.nodes['[data-active]'];
+ assert.equal(active.childElementCount,1);assert.equal(s.nodes['[data-pending]'].childElementCount,1);
+ assert.match(active.children[0].children[0].textContent,/124/);
+ const revoke=active.children[0].children[2].children[2];
+ revoke.onclick();await tick();
+ assert.equal(active.childElementCount,1);assert.match(s.nodes['[role=status]'].textContent,/cambió/);
+ stale=false;revoke.onclick();await tick();
+ assert.equal(active.childElementCount,0);assert.equal(s.nodes['[data-pending]'].childElementCount,1);
+ assert.deepEqual({...s.requests.at(-1).data},{personId:'ana',document:'124',pending:false,revision:'r1'});
+});
+test('Análisis bloquea auxiliares, respuestas antiguas y enlaces que no coinciden con el documento o el rol',async()=>{
+ const blocked=app('analisis',{owner:false});await blocked.open();
+ assert.equal(blocked.dialog(),undefined);assert.equal(blocked.requests.length,0);
+ for(const badList of [{users:[]},{scope:'labor',users:[]},{scope:'analisis',users:[{role:'admin'}]}]){
+  const s=app('analisis',{analisisUsers:()=>badList});
+  await s.open();await s.search('123');assert.equal(s.results().length,0);
+  assert.match(s.nodes['[role=status]'].textContent,/no confirmó/);
+ }
+ for(const badInvite of [{scope:'admin'},{analisisRole:'admin'},{document:'999'}]){
+  const s=app('analisis',{createInvite:data=>({...data,...badInvite,token:'prueba'})});
+  await s.open();await s.search('123');s.choose();await s.generate();
+  assert.match(s.nodes['[role=status]'].textContent,/no confirmó/);
+  assert.equal(s.nodes['[data-copy]'].childElementCount,0);
+ }
+});
+test('el menú de consultas enlaza Análisis solo a administradores y abre otra pestaña sin credenciales',()=>{
+ const source=fs.readFileSync('admin-home-navigation.js','utf8');
+ for(const allowed of [false,true]){
+  let html;
+  vm.runInNewContext(source.slice(source.indexOf('function openQueryMenu('),source.indexOf('function updateAssetShortcuts('))+';openQueryMenu();',{
+   window:{SKAdminAuth:{isAdmin:()=>allowed}},menu:(_,title,hint,buttons)=>{html=buttons}
+  });
+  assert.match(html,/CONSULTAR EXISTENCIAS/);
+  if(allowed)assert.match(html,/href="\.\/analisis\/" target="_blank" rel="noopener noreferrer"/);
+  else assert.doesNotMatch(html,/analisis\//);
  }
 });

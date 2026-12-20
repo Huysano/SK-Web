@@ -1,0 +1,29 @@
+#general #listaR[data-maquinas="lista"] tr :is(th,td):nth-child(2){width:21%}
+#general #listaR[data-maquinas="lista"] tr :is(th,td):nth-child(3){width:18%}
+#general #listaR[data-maquinas="lista"] tr :is(th,td):nth-child(4){width:24%}
+#general #listaR[data-maquinas="lista"] th{font-size:11px}
+#general #listaR[data-maquinas="detalle"]{height:clamp(199px,calc(100vh - 462px),950px)}
+.mq-dialogo{width:min(720px,92vw);max-height:86vh}
+.mq-dialogo .detalle-cabecera{z-index:2;gap:16px;padding:16px 19px}
+.mq-dialogo .detalle-cabecera small{display:block;margin-top:5px;color:var(--gris)}
+.mq-contenido{font-size:13px}
+.mq-resumen{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:3px 8px;padding:9px 15px;background:#f1f6f9;color:#38566b;font-size:12px;border-block:1px solid var(--linea)}
+.mq-resumen span{font-weight:600}
+.mq-resumen small{font-size:11px}
+.mq-parte{font-size:13px;border-bottom:1px solid #dce5eb}
+.mq-parte summary,.mq-linea{display:grid;gap:10px;align-items:center;padding:10px 16px;font-variant-numeric:tabular-nums}
+.mq-parte summary{cursor:pointer;grid-template-columns:10px minmax(0,1fr) auto;list-style:none;font-weight:600;color:#123c52}
+.mq-parte summary::-webkit-details-marker{display:none}
+.mq-parte summary::before{content:'›';font-size:19px;line-height:1;color:#116552}
+.mq-parte[open] summary::before{transform:rotate(90deg)}
+.mq-parte summary:hover,.mq-parte[open] summary{background:#eff9f6}
+.mq-parte summary:focus-visible{outline-offset:-3px}
+.mq-parte summary b,.mq-linea b{color:#0c6759;text-align:right;font-weight:650}
+.mq-linea{font-size:12px;grid-template-columns:76px minmax(0,1fr) auto;border-top:1px solid #edf1f4}
+.mq-parte span,.mq-parte b{overflow-wrap:anywhere}
+.mq-parte small{font-size:11px;color:#597082;display:block;font-weight:400;margin-top:3px}
+@media(max-width:1170px){
+ #general #listaR[data-maquinas="detalle"]{height:max(189px,calc(100vh - 436px))}
+ #general #listaR[data-maquinas="lista"] th{font-size:10px}
+ .mq-linea,.mq-parte summary,.mq-resumen{padding:9px 10px;gap:7px;font-size:12px}
+}

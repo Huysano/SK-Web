@@ -9,7 +9,7 @@
  const format=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  const stamp=value=>format.format(value).replace(',',' ·');
  const grantDate=new Intl.DateTimeFormat('es-CO',{timeZone:'America/Bogota',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
- const actions={invite:'Enlace generado',activate:'Acceso activado',enable:'Acceso directo',role:'Cambio de rol',reset:'Credenciales actualizadas'};
+ const actions={invite:'Enlace generado',activate:'Acceso activado',enable:'Acceso directo',role:'Cambio de rol',reset:'Credenciales actualizadas',disable:'Acceso retirado'};
  const roles=(scope,values)=>values.map(value=>{
   const role=value.replace(/^plaza_/,'');
   return role==='owner'?'Administrador maestro':apps[scope]?.roles[role]||role;
@@ -29,7 +29,8 @@
    const role=roles(row.scope,row.roles);
    label(item,'skSubject',row.name+(grants?' · '+row.document:''));
    if(grants){
-    label(item,'skState',row.unconfirmed?'Sin confirmar':actions[row.kind]);
+    const action=row.kind==='disable'&&row.pending?'Invitación cancelada':actions[row.kind];
+    label(item,'skState',row.unconfirmed?'Sin confirmar':action);
     const previous=row.previous?.length&&row.kind==='role'?roles(row.scope,row.previous)+' → ':'';
     label(item,'skDetail',app+' · '+previous+role);
     const author=row.actor.name+(row.actor.username!==row.actor.name?' ('+row.actor.username+')':'');

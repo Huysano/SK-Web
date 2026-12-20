@@ -5,6 +5,7 @@
 | Aplicación | Acceso directo |
 | --- | --- |
 | SK Admin | [Abrir SK Admin](https://controlesmineras.github.io/SK-Web/) |
+| Análisis de datos | [Abrir Análisis de datos](https://controlesmineras.github.io/SK-Web/analisis/) |
 | Plaza Blending | [Abrir Plaza Blending](https://controlesmineras.github.io/SK-Web/plaza/) |
 | DESMIN | [Abrir DESMIN](https://controlesmineras.github.io/SK-Web/desmin/) |
 | Sostenimiento | [Abrir Sostenimiento](https://controlesmineras.github.io/SK-Web/sostenimiento/) |
