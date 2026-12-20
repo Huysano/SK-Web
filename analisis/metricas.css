@@ -63,3 +63,32 @@ button.metricaSK:disabled{opacity:1}
 .met-tabla tr :is(th,td):last-child{padding-right:22px;text-align:right;white-space:nowrap;font-weight:600}
 .met-tabla th{position:sticky;top:0;background:#f3f7f9;color:#416074}
 .met-mas{display:block;margin:12px auto}
+/* La tasa se distingue de la participación del EPP en el total de entregas. */
+.tasaReposicion{
+ display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 6px;
+ width:calc(100% - 6px);height:auto;margin:0 0 2px 6px;padding:5px 7px;
+ border:0;border-left:2px solid #d78146;border-radius:0 5px 5px 0;
+ background:#edf7f4;color:#155e55;font-size:11.5px;line-height:1.25;
+ white-space:normal;text-align:left;font-variant-numeric:tabular-nums
+}
+.tasaReposicion:hover:not(:disabled){background:#dbf1e9;border-left-color:#c46527}
+.tasaReposicion b{font-size:12.5px;font-weight:700;white-space:nowrap}
+.tasaReposicion progress{display:block;width:100%;grid-column:1/-1;max-width:none;height:5px;margin:0;border:0;border-radius:4px;overflow:hidden;background:#cfe4df;accent-color:#138271}
+.tasaReposicion progress::-webkit-progress-bar{background:#cfe4df}
+.tasaReposicion progress::-webkit-progress-value{background:#138271;border-radius:4px}
+.tasaReposicion progress::-moz-progress-bar{background:#138271}
+.tasaReposicion.sinBase{color:#466379;background:#f1f5f7;opacity:1}
+.tasaReposicion small{grid-column:1/-1;color:#546d80;font-size:10.5px;font-weight:400}
+.met-detalle .met-porcentaje{padding-bottom:0;color:#096556;font-weight:650;font-size:17px}
+.met-anillo .met-cifra{font-size:14px;white-space:nowrap;letter-spacing:-.3px}
+.met-anillo .met-cifra.met-extensa{font-size:12px}
+@container (max-width:250px){
+ .tasaReposicion{font-size:11px;margin-left:1px;width:calc(100% - 1px);padding-inline:4px;gap:3px}
+ .tasaReposicion b{font-size:11px}
+ .met-anillo .met-cifra.met-extensa{font-size:10.5px}
+}
+@container (max-width:185px){
+ .devolucionesSK .met-anillo{display:block}
+ .devolucionesSK .met-anillo svg{display:none}
+ .devolucionesSK .met-anillo .met-cifra{position:static;display:block;font-size:15px;text-align:left}
+}

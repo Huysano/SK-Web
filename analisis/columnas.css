@@ -1,0 +1,26 @@
+@media (min-width:941px){
+ /* Cada borde pertenece a la columna que termina en él. */
+ .divisorSK{position:absolute;inset:0 0 0 auto;width:10px;touch-action:none;cursor:col-resize;user-select:none;z-index:2}
+ .divisorSK::before{content:"";position:absolute;inset:23% 1px 23% auto;width:1px;background:#bdcfd9;border-radius:2px}
+ .divisorSK:is(:hover,:focus-visible,.arrastrandoSK)::before{inset:0 0 0 auto;background:#128574;width:3px}
+ .divisorSK:focus-visible{outline-offset:-2px}
+ .ajustandoSK,.ajustandoSK *{cursor:col-resize!important;user-select:none!important}
+ .divisorSK.arrastrandoSK::after{content:attr(aria-valuenow) " px";position:absolute;top:4px;right:5px;background:#133f55;color:white;white-space:nowrap;padding:4px 7px;font:600 12px/1.3 "Segoe UI",sans-serif;border-radius:5px;pointer-events:none}
+ table.ajustadaSK{min-width:0!important;max-width:none!important;table-layout:fixed!important}
+ table.ajustadaSK tr :is(th,td){width:auto!important;min-width:0!important;max-width:none!important;white-space:normal!important;overflow-wrap:anywhere!important}
+ table.ajustadaSK td :is(button,progress,small){max-width:100%;white-space:normal;overflow-wrap:anywhere}
+ table.ajustadaSK td{overflow:hidden}
+ table.medirSK{width:1px!important;min-width:0!important;table-layout:auto!important}
+ table.medirSK colgroup.anchosSK{display:none}
+ table.medirSK tr :is(th,td),table.medirSK tr :is(th,td) *{width:auto!important;min-width:0!important;max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important}
+ table.medirSK .divisorSK{visibility:hidden}
+ #panel main:has(#general:not([hidden]) #equipos:not([hidden])){display:flex;flex-direction:column;height:calc(100vh - var(--alto));min-height:600px}
+ #general #equipos{overflow:hidden;min-height:190px}
+ #general #tablaEquipos{overflow:auto;min-height:0}
+ #general #tablaEquipos th{top:0}
+ #general #tablaEquipos :is(th,td):first-child{width:5%}
+ #general #tablaEquipos :is(th,td):nth-child(2){width:9%}
+ #general #tablaEquipos :is(th,td):nth-child(3){width:10%}
+ #general #tablaEquipos :is(th,td):nth-child(4){width:14%}
+ #general #tablaEquipos :is(th,td):nth-child(6){width:25%}
+}

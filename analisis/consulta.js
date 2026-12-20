@@ -1,5 +1,5 @@
 'use strict';
-window.crearConsultaSK=({$,el,n,fold,match,ord,day,button,row,tabla,vacio,dos,vigente,grupo,abrirGrupo,abrirEquipo})=>{
+window.crearConsultaSK=({metricas,$,el,n,fold,match,ord,day,button,row,tabla,vacio,dos,vigente,grupo,abrirGrupo,abrirEquipo})=>{
  const api=window.analisis;
  let base=null,clave='',periodo=null,espera,version=0,ultima=null,dialogo=null,seleccion='',filtro='';
  const colores={epp:'#c46527',fijo:'#155681',comun:'#159282',otro:'#9b9da8',con:'#138271',sin:'#c0d4df'};
@@ -75,17 +75,18 @@ window.crearConsultaSK=({$,el,n,fold,match,ord,day,button,row,tabla,vacio,dos,vi
   const entregas=[...unicas.values()];
   const cortes=arr=>Array.isArray(arr)?arr.filter(enRango):null;
   const prestamos=cortes(campos?.loans),traslados=cortes(campos?.transfers);
+  const tipoSalida=r=>r.kind==='delivery'&&r.assetId?'fijo':tipo(r);
   const contar=(filas,salida)=>{
    const res={epp:0,fijo:0,comun:0,otro:0};
    for(const r of filas||[]){
-    const k=salida&&r.kind==='delivery'&&r.assetId?'fijo':tipo(r);
+    const k=salida?tipoSalida(r):tipo(r);
     if(k!=='repuesto')res[k]++;
    }
    if(!res.otro)delete res.otro;
    return Object.entries(res);
   };
   const ingresos=cortes(campos?.incomes);
-  return {ingresos,entregas,prestamos,traslados,porActivo,distribucionI:contar(ingresos,false),distribucionE:contar(entregas,true),entregasOk:mov!==null,completo:mov!==null&&!!prestamos&&!!campos?.assetDeliveries&&!campos.assetNotice};
+  return {ingresos,entregas,epp:entregas.filter(r=>tipoSalida(r)==='epp'),prestamos,traslados,porActivo,distribucionI:contar(ingresos,false),distribucionE:contar(entregas,true),entregasOk:mov!==null,completo:mov!==null&&!!prestamos&&!!campos?.assetDeliveries&&!campos.assetNotice};
  }
  function directorio(datos,info){
   const mapa=new Map(),ids=new Map(),docs=new Map();
@@ -206,6 +207,8 @@ window.crearConsultaSK=({$,el,n,fold,match,ord,day,button,row,tabla,vacio,dos,vi
    const grafPersonal=dona('Personas registradas',[['con',personal.cantidad],['sin',personal.total-personal.cantidad]],'Personal',k=>{filtro=k;seleccion='';abrirGrupo('funcionario');},fuente,'personas');
    const ig=dona('Ingresos',info.distribucionI,'Por artículo',abrirGrupo,incompleto);
    const eg=dona('Entregas',info.distribucionE,'Por artículo',abrirGrupo,!info.entregasOk?'Entregas sin confirmar.':!periodo?'Consultando entregas…':'');
+   const epp=eg.querySelector('.renglonSK.epp');
+   if(epp)metricas.adjuntarReposicion(epp,info.epp,periodo,{warehouse:datos.warehouse,from:inicio,to:fin,general:true});
    cuadro.append(ig,eg,grafPersonal);
    if(persona)listarPersonas({datos,info,personal,nombre,escoger});
   }

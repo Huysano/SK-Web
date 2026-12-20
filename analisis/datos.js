@@ -124,6 +124,14 @@ function fila(bodega,r,faltantes=''){
 return {bodegas,tipos,series,filtros,pagina,encabezado,encabezadoParcial,fila,fecha,texto,objeto,momento};
 })();
 
+function respuestaReposicion(v){
+ if(typeof v==='boolean'||v==='first-delivery')return v;
+ const valor=typeof v==='string'?v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim().replace(/\s+/g,' '):'';
+ if(valor==='si'||valor==='true')return true;
+ if(valor==='no'||valor==='false')return false;
+ return valor==='primera entrega'||valor==='first-delivery'?'first-delivery':null;
+}
+
 const normalizar=(()=>{
 const {bodegas,texto,fecha,objeto}=modelo;
 const ordenSK=new Intl.Collator('es',{numeric:true,sensitivity:'base'});
@@ -186,8 +194,7 @@ function normalizarResumen(r,warehouse,token){
   comprobar(!datos.date||/^\d{4}-\d\d-\d\d(?: \d\d:\d\d:\d\d)?$/.test(datos.date)&&fecha(datos.date));
   const clave=JSON.stringify([datos.warehouse,datos.id,f.line]);
   comprobar(!lineas.has(clave));lineas.add(clave);
-  const valor=f.bringsReplacement;
-  const bringsReplacement=typeof valor==='boolean'||valor==='first-delivery'?valor:null;
+  const bringsReplacement=respuestaReposicion(f.bringsReplacement);
   return {...datos,line:f.line,quantity:f.quantity,bringsReplacement};
  });
  const equipment=r.equipment.map(f=>{
@@ -667,13 +674,6 @@ function catalogo(resumen,datos,corte,token){
  }
  return {items,alias,referencia};
 }
-function respuestaReposicion(v){
- if(typeof v==='boolean'||v==='first-delivery')return v;
- const valor=normal(v);
- if(valor==='si'||valor==='true')return true;
- if(valor==='no'||valor==='false')return false;
- return valor==='primera entrega'?'first-delivery':null;
-}
 function clasificar(r,s,global){
  const tipo=normal(r.deliveryType||r.movementType||r.kind);
  if(r.reversed||r.reversado||r.reversedAt||r.reversalOf||['reversion','devolucion','return'].includes(normal(r.movementType)))return '';
@@ -862,8 +862,8 @@ function crear(resumen,datos,corte,token,consultar,activa){
    vigente(k);
    k.result=result;
    if(!result.incomes)activo=null;
-   const {replacements,replacementNotice,...salida}=result;
-   return salida;
+   // El gráfico global cruza las respuestas del mismo corte sin pedir el detalle de cada artículo.
+   return result;
   });
   return k.promesa;
  }

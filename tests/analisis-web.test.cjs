@@ -65,6 +65,7 @@ test('Acceso y consulta de 3401 ingresos, EPP y directorio en una sola lectura',
  const s=await api.resumen('all');
  assert.equal(s.personal[0].personId,'p');assert.ok(!/pin|private|movimientosAnalisis/.test(JSON.stringify(s)));
  const d=await api.periodo(q);assert.equal(d.incomes.length,3401);assert.equal(d.incomeNotice,'');
+ assert.equal(d.replacements[0].bringsReplacement,true);
  const detalle=await api.detalle({...q,itemId:'item',epp:true});
  assert.equal(detalle.incomes.length,3401);assert.equal(detalle.replacements[0].bringsReplacement,true);
  assert.equal((await api.periodo({...q,from:'2026-12-02'})).incomes.length,0);

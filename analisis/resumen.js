@@ -26,7 +26,7 @@ window.crearResumenSK=(navegarEquipos,consultarBodega)=>{
  function tabla(p,labels){
   const t=el('table'),the=el('thead'),tr=el('tr'),body=el('tbody');
   for(const text of labels){let th=el('th');th.scope='col';th.append(text);tr.append(th);}
-  the.append(tr);t.append(the,body);p.replaceChildren(t);return body;
+  the.append(tr);t.append(the,body);p.replaceChildren(t);window.prepararColumnasSK(t);return body;
  }
  function vacio(p,s){p.replaceChildren(el('p',s,'sinDatos'));}
  function stat(title,value,foot,click,cls=''){
@@ -55,8 +55,8 @@ window.crearResumenSK=(navegarEquipos,consultarBodega)=>{
  let soloBajas=false,carpeta='',subgrupo='',porEquipo=false,varias=false;
  const grupo=i=>i.group?'repuesto':i.fixed?'fijo':i.epp?'epp':'comun';
  const etiquetas={epp:'EPP',fijo:'Activos fijos',comun:'Elementos comunes'};
- const cuadro=window.crearConsultaSK({$,el,n,fold,match,ord,day,button,row,tabla,vacio,dos,vigente,grupo,abrirGrupo,abrirEquipo:maquinas.ficha});
  const metricas=window.crearMetricasSK();
+ const cuadro=window.crearConsultaSK({metricas,$,el,n,fold,match,ord,day,button,row,tabla,vacio,dos,vigente,grupo,abrirGrupo,abrirEquipo:maquinas.ficha});
  function fechasMes(meses='3'){
   $('periodoR').value=meses;
   if(meses==='manual')return;
