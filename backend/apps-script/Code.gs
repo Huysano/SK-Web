@@ -154,6 +154,11 @@ let adminReadContext_=null;
 function doPost(e){adminReadContext_=null;try{const q=JSON.parse(e.postData.contents||'{}');
 if(['adminFormatsListV1','adminCargoSearch'].includes(q.action))adminReadContext_={id:'',data:null};
 checkDirectRecordText_(q);
+if(q.sessionScope==='analisis'&&['skAnalisisV1','historyQueryV1'].includes(q.action))return analisisConsulta_(q);
+if(q.action==='analisisLogin')return analisisLogin_(q);
+if(q.action==='analisisWhoAmI')return json_({ok:true,scope:'analisis',...analisisSession_(q.token)});
+if(q.action==='analisisLogout')return analisisLogout_(q.token);
+if(q.action==='analisisUsers'||q.action==='analisisDisable')return analisisAccessAdmin_(q,verifyAdminToken_(q.token));
 if(q.action==='adminDriveV1')return adminDrive_(q,verifyAdminToken_(q.token));
 if(q.action==='adminCloseTestAssetV1')return adminCloseTestAsset_(q,verifyAdminToken_(q.token));
 if(q.action==='historyQueryV1'){if(typeof historyQuery_!=='function')throw new Error('Instala el módulo de historial en el servicio central.');return historyQuery_(q);}
@@ -512,6 +517,182 @@ function changeAppActiveRole_(q,auth){
   return json_({ok:true,scope:'production',personId:person.id,role:productionPrimaryRole_(roles),roles});
  }finally{lock.releaseLock()}
 }
+// Análisis de datos. Las credenciales autorizadas se canjean por una sesión
+// de lectura independiente. Esta sesión no sirve como sesión de Web Admin.
+function analisisKey_(document){
+ return 'SK_ANALISIS_USER_'+invitationKey_(document).slice('SK_INVITE_'.length);
+}
+function analisisAccount_(document){
+ const raw=PropertiesService.getScriptProperties().getProperty(analisisKey_(document));
+ const a=raw&&JSON.parse(raw);
+ return a&&a.document===document&&a.role==='reader'&&a.personId&&a.revision&&a.passwordHash?a:null;
+}
+function analisisRoles_(document,person){
+ const a=analisisAccount_(document);
+ return a&&a.personId===person.id&&person.active!==false?['reader']:[];
+}
+function analisisInvitation_(q,auth,person,document,cloud){
+ requireAdmin_(auth);
+ if(q.analisisRole!==undefined&&q.analisisRole!=='reader')throw new Error('Análisis de datos solo permite consulta.');
+ if(person.active===false)throw new Error('El funcionario está inactivo.');
+ if(q.document!==undefined&&String(q.document).trim()!==document)throw new Error('El documento cambió. Sincroniza Personal y vuelve a consultar.');
+ const current=analisisAccount_(document);
+ if(current&&current.personId!==person.id)throw new Error('Este documento tiene otro acceso a Análisis. Revísalo antes de continuar.');
+ if(cloud.personal.some(p=>p&&!p.deleted&&p.id!==person.id&&String(p.documento||'').trim()===document))
+  throw new Error('El documento está repetido en Personal. Revisa los registros antes de continuar.');
+ return {analisisRole:'reader',revision:Utilities.getUuid()};
+}
+function analisisActivate_(row,person,password){
+ if(person.active===false)throw new Error('El funcionario está inactivo.');
+ if(row.analisisRole!=='reader')throw new Error('Solicita una invitación nueva para Análisis de datos.');
+ const account={document:row.document,personId:person.id,role:'reader',revision:Utilities.getUuid(),
+  passwordHash:hashPin_('analisis:'+row.document,password)};
+ analisisRevoke_(row.document,account);
+}
+function analisisUsers_(){
+ const values=PropertiesService.getScriptProperties().getProperties(),users=new Map();
+ for(const [key,raw] of Object.entries(values)){
+  if(!key.startsWith('SK_ANALISIS_USER_')&&!key.startsWith('SK_INVITE_'))continue;
+  const a=JSON.parse(raw),pending=key.startsWith('SK_INVITE_');
+  if(pending&&(a.scope!=='analisis'||!(a.expires>Date.now())||users.has(a.document)))continue;
+  const {document,personId,revision}=a;
+  users.set(document,{document,personId,role:'reader',revision,...(pending?{pending:true}:{})});
+ }
+ return users;
+}
+function analisisRevoke_(document,replacement){
+ // El bloqueo de inventario ya protege la activación o revocación. El de
+ // sesiones impide que un pulso simultáneo vuelva a abrir una sesión cerrada.
+ const props=PropertiesService.getScriptProperties(),lock=LockService.getUserLock();
+ lock.waitLock(5000);
+ try{
+  const now=Date.now();
+  for(const [key,value] of Object.entries(props.getProperties())){
+   if(!key.startsWith(PRESENCE_PREFIX_))continue;
+   const r=JSON.parse(value);
+   if(r.scope==='analisis'&&r.source==='reader'&&r.identity===document&&!r.closed){
+    r.closed=r.last=now;props.setProperty(key,JSON.stringify(r));
+   }
+  }
+  if(replacement)props.setProperty(analisisKey_(document),JSON.stringify(replacement));
+  else props.deleteProperty(analisisKey_(document));
+ }finally{lock.releaseLock()}
+}
+function analisisAccessAdmin_(q,auth){
+ requireAdmin_(auth);
+ if(q.action==='analisisUsers')return json_({ok:true,scope:'analisis',users:[...analisisUsers_().values()]});
+ if(q.action!=='analisisDisable')throw new Error('Acción de Análisis no válida.');
+ const document=String(q.document||'').trim(),lock=LockService.getScriptLock();lock.waitLock(30000);
+ try{
+  const u=analisisUsers_().get(document);
+  if(!u||(q.personId!==undefined&&u.personId!==q.personId)||
+    (q.pending!==undefined&&Boolean(u.pending)!==q.pending)||(q.revision!==undefined&&u.revision!==q.revision))
+   throw new Error('El acceso cambió. Vuelve a consultar los accesos antes de retirarlo.');
+  grantCommit_(grantActor_(auth),{documento:document},'analisis','disable',['reader'],()=>{
+   revokeInvitations_('analisis',document);
+   analisisRevoke_(document);
+  },{pending:Boolean(u.pending)});
+  return json_({ok:true,scope:'analisis'});
+ }finally{lock.releaseLock()}
+}
+function analisisCloud_(){
+ const id=findFile_();
+ return id?readFile_(id):{};
+}
+function analisisReader_(a,cloud){
+ const p=entryPerson_(cloud||analisisCloud_(),a.document,a.personId);
+ if(!p)throw new Error('La cuenta ya no tiene acceso a Análisis de datos.');
+ return {id:p.id,username:a.document,document:a.document,name:p.nombre||a.document,role:'reader'};
+}
+function analisisAdmin_(a,cloud){
+ if(a.personId||a.document){
+  const linked=((cloud||analisisCloud_()).personal||[]).some(p=>p&&!p.deleted&&p.active!==false&&
+   (!a.personId||p.id===a.personId)&&(!a.document||String(p.documento||'').trim()===String(a.document).trim()));
+  if(!linked)throw new Error('La cuenta ya no tiene acceso a Análisis de datos.');
+ }
+ const revision=sign_(JSON.stringify(['analisis',a.id,a.username,a.personId,a.document,a.role,a.passwordHash]));
+ return {source:'web',identity:a.username,revision,
+  user:{id:a.personId||a.id,username:a.username,document:a.document||'',name:a.name||a.username,role:'reader'}};
+}
+function analisisPrincipal_(a,cloud){
+ const p=entryPrincipalAccount_(a,cloud||analisisCloud_());
+ return {source:'principal',identity:'admin',revision:a.revision,
+  user:{id:p.personId,username:'admin',document:p.document,name:p.name,role:'reader'}};
+}
+function analisisCredentials_(identity,password){
+ const invalid=()=>{throw new Error('Usuario, documento o contraseña incorrectos para Análisis de datos.')};
+ if(!identity||!password)invalid();
+ const reader=analisisAccount_(identity);
+ if(reader&&safeEqual_(reader.passwordHash,hashPin_('analisis:'+identity,password)))
+  return {source:'reader',identity,revision:reader.revision,user:analisisReader_(reader)};
+ const username=identity.toLowerCase(),alias=username==='admin'&&entryPrincipal_();
+ if(alias){
+  if(!safeEqual_(alias.passwordHash,hashPin_('principal:admin',password)))invalid();
+  return analisisPrincipal_(alias);
+ }
+ const users=adminUsers_(),a=users.find(u=>u.username===username)||
+  users.find(u=>u.role!=='owner'&&String(u.document||'').trim()===username);
+ if(!a||a.enabled===false||!isAdmin_(a)||!safeEqual_(a.passwordHash,hashPin_(a.username,password)))invalid();
+ return analisisAdmin_(a);
+}
+function analisisLogin_(q){
+ const identity=String(q.document||q.username||'').trim();
+ const session=analisisCredentials_(identity,String(q.password||''));
+ const {user,source,revision}=session;
+ const token='ska1.'+[Utilities.getUuid(),Utilities.getUuid(),Utilities.getUuid()].join('').replace(/-/g,'');
+ const lock=LockService.getUserLock();lock.waitLock(5000);
+ try{
+  const now=Date.now(),expiresAt=now+12*3600000;
+  if(source==='reader'&&analisisAccount_(identity)?.revision!==revision)throw new Error('El acceso cambió. Inicia sesión nuevamente.');
+  const row={...presenceRow_('analisis',user,now,expiresAt,now),source,identity:session.identity,revision};
+  activityRows_(now);
+  PropertiesService.getScriptProperties().setProperty(presenceKey_('analisis',token),JSON.stringify(row));
+  return json_({ok:true,scope:'analisis',token,user,expiresAt});
+ }finally{lock.releaseLock()}
+}
+function analisisPresence_(token,logout){
+ const invalid=()=>{throw new Error('La sesión de Análisis de datos venció o fue cerrada. Vuelve a ingresar.')};
+ if(typeof token!=='string'||!/^ska1\.[0-9a-f]{96}$/.test(token))invalid();
+ const key=presenceKey_('analisis',token),props=PropertiesService.getScriptProperties();
+ const lock=LockService.getUserLock();lock.waitLock(5000);
+ try{
+  const now=Date.now(),raw=props.getProperty(key),row=raw&&JSON.parse(raw);
+  if(!row||row.scope!=='analisis'||!row.revision||row.closed||!(row.expiry>now)){
+   if(logout)return;
+   invalid();
+  }
+  if(logout||now-row.last>=45000){
+   if(logout)row.closed=now;
+   row.last=now;props.setProperty(key,JSON.stringify(row));
+  }
+  return row;
+ }finally{lock.releaseLock()}
+}
+function analisisSession_(token,cloud){
+ const {source,identity,revision,expiry}=analisisPresence_(token,false);
+ let user;
+ if(source==='reader'){
+  const a=analisisAccount_(identity);
+  if(a&&a.revision===revision)user=analisisReader_(a,cloud);
+ }else if(source==='web'){
+  const a=adminUsers_().find(u=>u.username===identity&&u.enabled!==false&&isAdmin_(u));
+  const admin=a&&analisisAdmin_(a,cloud);
+  if(admin&&safeEqual_(admin.revision,revision))user=admin.user;
+ }else if(source==='principal'){
+  const a=entryPrincipal_();
+  if(a&&a.revision===revision)user=analisisPrincipal_(a,cloud).user;
+ }
+ if(!user)throw new Error('La cuenta ya no tiene acceso a Análisis de datos.');
+ return {user,expiresAt:expiry};
+}
+function verifyAnalisisToken_(token,cloud){
+ return analisisSession_(token,cloud).user;
+}
+function analisisLogout_(token){
+ analisisPresence_(token,true);
+ return json_({ok:true});
+}
+
 function appRolesForPerson_(q){
  const cloud=readFile_(findFile_()),person=(cloud.personal||[]).find(p=>p.id===q.personId&&!p.deleted);
  if(!person||!String(person.documento||'').trim())throw new Error('Selecciona un colaborador sincronizado con documento.');
@@ -519,6 +700,7 @@ function appRolesForPerson_(q){
  const web=adminUsers_().find(u=>u.enabled!==false&&(u.personId?u.personId===person.id:u.document===document||u.username===document));
  const plaza=(cloud.personal||[]).find(p=>!p.deleted&&String(p.documento||'').trim()===document&&p.plazaEnabled===true&&p.pinHash);
  return json_({ok:true,personId:person.id,roles:{
+  analisis:analisisRoles_(document,person),
   admin:web?[publicAdminUser_(web).role]:[],plaza:plaza?[plazaAccessRole_(plaza.plazaRole)]:[],
   selectivos:selectivos&&selectivos.personId===person.id&&person.active!==false?[selectivos.role]:[],
   obras:obras&&obras.personId===person.id&&person.active!==false?[obras.role]:[],
@@ -625,11 +807,11 @@ function delegatedAccessReport_(auth){
 }
 
 function accessInvitationCreate_(q,auth){
- const scope=['plaza','admin','production','labor','desmin','obras','selectivos'].includes(q.scope)?q.scope:'';
+ const scope=q.scope==='analisis'?'analisis':['plaza','admin','production','labor','desmin','obras','selectivos'].includes(q.scope)?q.scope:'';
  if(!scope)throw new Error('Aplicación no válida');
  const personId=String(q.personId||'').trim(),lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
-  const fileId=findFile_(),cloud=fileId?readFile_(fileId,lock):{},person=(cloud.personal||[]).find(x=>x&&x.id===personId&&!x.deleted);
+  const fileId=findFile_(),cloud=fileId?readFile_(fileId,scope==='analisis'?null:lock):{},person=(cloud.personal||[]).find(x=>x&&x.id===personId&&!x.deleted);
   if(!person||!String(person.documento||'').trim())throw new Error('Selecciona un colaborador sincronizado con documento');
   if((scope==='labor'||satelliteWarehouse_(scope))&&person.active===false)throw new Error('El funcionario está inactivo.');
   if(scope==='admin'){
@@ -641,7 +823,7 @@ function accessInvitationCreate_(q,auth){
   const adminAccess=scope==='admin'?{adminRole:assignableAdminRole_(q.adminRole??currentAdmin?.role??'assistant')}:{};
   const document=String(person.documento).trim(),props=PropertiesService.getScriptProperties(),old=props.getProperties();
   const warehouseAccess=satelliteWarehouse_(scope)?{[scope+'Role']:desminRole_(q[scope+'Role'],scope)}:{};
-  const laborAccess=scope==='labor'?{laborRole:assignableLaborRole_(q.laborRole??laborRole_(laborAccount_(document)?.role))}:{};
+  const otherAccess=scope==='analisis'?analisisInvitation_(q,auth,person,document,cloud):scope==='labor'?{laborRole:assignableLaborRole_(q.laborRole??laborRole_(laborAccount_(document)?.role))}:{};
   Object.keys(old).filter(k=>k.indexOf('SK_INVITE_')===0).forEach(k=>{try{const v=JSON.parse(old[k]);if(v.expires<Date.now()||(v.scope===scope&&v.document===document))props.deleteProperty(k)}catch(_){props.deleteProperty(k)}});
   const secret=[Utilities.getUuid(),Utilities.getUuid(),Utilities.getUuid()].join('').replace(/-/g,'');
   const expires=Date.now()+24*60*60*1000;
@@ -649,12 +831,12 @@ function accessInvitationCreate_(q,auth){
   const plazaAccess=scope==='plaza'?{plazaRole}:{};
   const productionRoles=scope==='production'?productionRoles_({roles:q.productionRoles,role:q.productionRole||productionAccess_(document)?.role}):[];
   const productionAccess=scope==='production'?{productionRole:productionPrimaryRole_(productionRoles),productionRoles}:{};
-  const invite={scope,personId:person.id,document,expires,...plazaAccess,...productionAccess,...warehouseAccess,...adminAccess,...laborAccess};
+  const invite={scope,personId:person.id,document,expires,...plazaAccess,...productionAccess,...warehouseAccess,...adminAccess,...otherAccess};
   const actor=grantActor_(auth);
   if(actor)invite.grantId=Utilities.getUuid();
   grantCommit_(actor,person,scope,'invite',grantRoles_(invite),
    ()=>props.setProperty(invitationKey_(secret),JSON.stringify(invite)),{grantId:invite.grantId,expires});
-  return json_({ok:true,scope,token:secret,document:document,name:person.nombre||'',...plazaAccess,...productionAccess,...warehouseAccess,...adminAccess,...laborAccess,expiresAt:new Date(expires).toISOString()});
+  return json_({ok:true,scope,token:secret,document:document,name:person.nombre||'',...plazaAccess,...productionAccess,...warehouseAccess,...adminAccess,...otherAccess,expiresAt:new Date(expires).toISOString()});
  }finally{lock.releaseLock()}
 }
 function revokeInvitations_(scope,document){const props=PropertiesService.getScriptProperties();Object.keys(props.getProperties()).filter(k=>k.indexOf('SK_INVITE_')===0).forEach(k=>{try{const row=JSON.parse(props.getProperty(k));if(row.scope===scope&&row.document===document)props.deleteProperty(k)}catch(_){props.deleteProperty(k)}})}
@@ -662,10 +844,11 @@ function invitationRecord_(q){const token=String(q.invitation||'');if(!/^[a-f0-9
 function accessInvitationInfo_(q){const invite=invitationRecord_(q),row=invite.row;return json_({ok:true,scope:row.scope,document:row.document,expiresAt:new Date(row.expires).toISOString()})}
 function accessInvitationAccept_(q){const password=String(q.password||'');if(password.length<8)throw new Error('La contraseña debe tener al menos 8 caracteres');const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{const invite=invitationRecord_(q),row=invite.row,document=String(q.document||'').trim();if(q.expectedScope&&q.expectedScope!==row.scope)throw new Error('El enlace no corresponde a esta aplicación.');if(document!==row.document)throw new Error('El documento no corresponde a la invitación');
-  const fileId=findFile_(),cloud=fileId?readFile_(fileId,lock):{},person=(cloud.personal||[]).find(x=>x&&x.id===row.personId&&!x.deleted&&String(x.documento||'').trim()===document);
+  const fileId=findFile_(),cloud=fileId?readFile_(fileId,row.scope==='analisis'?null:lock):{},person=(cloud.personal||[]).find(x=>x&&x.id===row.personId&&!x.deleted&&String(x.documento||'').trim()===document);
   if(!person)throw new Error('El colaborador ya no está disponible en Personal');const now=new Date().toISOString();
   grantCommit_(invitationActor_(row),person,row.scope,'activate',grantRoles_(row),()=>{
   if(row.scope==='plaza'){(cloud.personal||[]).filter(x=>x&&!x.deleted&&String(x.documento||'').trim()===document).forEach(x=>{x.pinHash=hashPin_(document,password);x.plazaEnabled=true;x.plazaRole=['assistant','supervisor','admin'].includes(row.plazaRole)?row.plazaRole:'operator';x.updatedAt=now});cloud.updatedAt=nextRevision_(cloud.updatedAt);writeFile_(fileId,cloud)}
+  else if(row.scope==='analisis')analisisActivate_(row,person,password);
   else if(row.scope==='labor'){
    if(person.active===false)throw new Error('El funcionario está inactivo.');
    const account={document,personId:person.id,role:laborRole_(row.laborRole),passwordHash:hashPin_(document,password),revision:Utilities.getUuid()};
