@@ -30,8 +30,9 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
  return partes.length<2?partes[0]:partes.slice(0,-1).join(', ')+' y '+partes.at(-1);
 }
 function sizeReminder(asset){
- if(!window.SKAssetRules.isGrinder(asset))return '';
- return window.SKAssetRules.assetSize(asset)?.unit==='in'?'':'<span class="skSizeReminder" title="Falta confirmar el tamaño del disco en pulgadas">Revisar tamaño</span>';
+ const rules=window.SKAssetRules;
+ if(!rules?.isGrinder?.(asset)||typeof rules.assetSize!=='function')return '';
+ return rules.assetSize(asset)?.unit==='in'?'':'<span class="skSizeReminder" title="Falta confirmar el tamaño del disco en pulgadas">Revisar tamaño</span>';
 }
 const isSK=a=>!window.SKAssetRules.isExternalAsset(a);
 const mineName=value=>{

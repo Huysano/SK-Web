@@ -240,7 +240,7 @@
   const host=document.getElementById('assetQueryDetail');
   if(!projection){host.replaceChildren();return;}
   const a=projection.asset,canonical=window.SKAssetFields.canonical(a);
-  const identity=classModel(a),size=window.SKAssetRules.assetSize(a);
+  const identity=classModel(a),size=window.SKAssetRules.formatSize?.(window.SKAssetRules.assetSize?.(a));
   const person=(data.personal||[]).find(row=>a.asignadaId&&row.id===a.asignadaId);
   const assigned=projection.assigned||{name:person?.nombre,document:person?.documento,area:person?.area,cargo:person?.cargo};
   const column=/^columnas?\b/i.test(text(a.clase));
@@ -262,7 +262,7 @@
     field('Fabricante',a.fabricante||a.marcaComercial),
     field('Marca actual',(singleMark?a.nuevaMarca:canonical.marcaActual)||(a.marcaInternaNoRegistra?'No registra':'')),
     singleMark?(previousMark?field('MARCA ANTERIOR',previousMark):''):field('No. de marca actual',canonical.numeroMarcaActual)+field('Nueva marca',a.nuevaMarca)+field('Marca anterior',a.marcaPrevia),
-    size?field('Tamaño',window.SKAssetRules.formatSize(size)):'',
+    size?field('Tamaño',size):'',
     column||text(a.largo)?field('Largo (ft)',a.largo):'',
     selfRescuer||text(a.estadoVisor)?field('Color del visor',a.estadoVisor):'',
     field('¿Marcada físicamente?',a.marcada),field('Mina propietaria',clean(a.mina)||a.minaOrigen),field('Asignada a',window.SKAssetRules.custody(a).initial||'Sin registro'),

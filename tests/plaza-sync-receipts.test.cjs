@@ -468,3 +468,28 @@ test('la cadena de motosierra solo se guarda en Plaza como traslado a la bodega 
  assert.equal(c.api.get().inventoryStock[0].quantity,1);
  assert.equal(c.api.get().blendingDeliveries[0].syncState,'pending');
 });
+
+
+test('Plaza conserva la cola con un recibo sin identidad y omite únicamente los huecos al reintentar',async()=>{
+ const c=client(),local=snapshot([row('nuevo')]),b=backend();
+ c.api.set(local);
+ c.api.post(async q=>{
+  const response=b.sync(q.data);
+  response.acknowledgements.blendingIncomes.push(null);
+  return response;
+ });
+ assert.equal(await c.api.sync(true),false);
+ assert.match(c.nodes.get('#syncStatus').textContent,/confirmaciones individuales/);
+ assert.equal(JSON.parse(c.persisted()).blendingIncomes[0].syncState,'pending');
+ c.api.post(async q=>{
+  const response=b.sync(q.data);
+  for(const rows of Object.values(response.data))if(Array.isArray(rows))rows.unshift(null);
+  return response;
+ });
+ assert.equal(await c.api.sync(true),true);
+ const saved=JSON.parse(c.persisted());
+ assert.deepEqual(saved.blendingIncomes.map(record=>record.id),['nuevo']);
+ assert.equal(saved.blendingIncomes[0].syncState,'synced');
+ assert.equal(saved.inventoryStock[0].quantity,102);
+ assert.equal(saved.assets.length,0);
+});

@@ -424,15 +424,16 @@
   fieldsForAssetReceipt();
  }
  function updateNewSizeField(criterion){
-  const unit=snapshot.capabilities?.warehouseAssetSizeV1===true?window.SKAssetRules.sizeUnitFor(criterion?.name,criterion):'';
-  const field=find('[data-new-size]'),input=f.newSize;
-  if(input.dataset.itemId!==(criterion?.id||'')||input.dataset.unit!==unit)input.value='';
-  input.dataset.itemId=criterion?.id||'';
-  input.dataset.unit=unit;
-  field.hidden=!unit;
-  input.disabled=!unit;
-  input.required=Boolean(unit)&&window.SKAssetRules.sizeRequiredFor(criterion?.name,criterion);
-  if(unit)field.querySelector('span').textContent=unit==='in'?'TAMAÑO (PULGADAS)':'TAMAÑO (PIES)';
+  const field=find('[data-new-size]'),input=f.newSize,itemId=criterion?.id||'';
+  const policy=warehouseSizePolicy(criterion);
+  if(input.dataset.itemId!==itemId||!policy.update&&input.dataset.unit!==policy.unit)input.value='';
+  input.dataset.itemId=itemId;
+  if(!policy.update)input.dataset.unit=policy.unit;
+  field.hidden=!policy.unit&&!policy.update;
+  input.disabled=!policy.unit;
+  input.required=policy.required;
+  if(policy.update)field.querySelector('span').textContent=policy.update;
+  else if(policy.unit)field.querySelector('span').textContent=policy.unit==='in'?'TAMAÑO (PULGADAS)':'TAMAÑO (PIES)';
  }
  function fieldsForAssetReceipt(){
   assetPicker.refresh();
@@ -1189,11 +1190,11 @@
    }
    for(const [flag,field,label] of [['usesLength','longitud','el largo'],['usesModel','modelo','el modelo'],['usesManufacturer','marcaComercial','el fabricante']])
     if(flagged(criterion[flag])&&!asset[field])throw new Error('Completa '+label+' del activo.');
-   const sizeRequired=snapshot.capabilities?.warehouseAssetSizeV1===true&&window.SKAssetRules.sizeRequiredFor(criterion.name,criterion);
-   if(sizeRequired||asset.tamano!=null){
+   const sizePolicy=warehouseSizePolicy(criterion,asset.tamano!=null);
+   if(sizePolicy.update)throw new Error(sizePolicy.update);
+   if(sizePolicy.required||asset.tamano!=null){
     const size=window.SKAssetRules.positiveSize(asset.tamano);
-    const unit=window.SKAssetRules.sizeUnitFor(criterion.name,criterion);
-    if(!size||!unit||unit!==asset.unidadTamano)throw new Error('Ingresa un tamaño mayor que cero en la unidad del criterio.');
+    if(!size||!sizePolicy.unit||sizePolicy.unit!==asset.unidadTamano)throw new Error('Ingresa un tamaño mayor que cero en la unidad del criterio.');
     asset.tamano=size;
    }
    if(!window.SKAssetRules.hasIdentity({...asset,clase:criterion.name},criterion))throw new Error('Ingresa el SERIAL real o «No registra».');
@@ -1201,6 +1202,16 @@
    prepared.newAsset=asset;
   }
   return prepared;
+ }
+ function warehouseSizePolicy(criterion,hasMeasure=false){
+  const unused={unit:'',required:false};
+  if(!criterion||snapshot.capabilities?.warehouseAssetSizeV1!==true&&!hasMeasure)return unused;
+  const rules=window.SKAssetRules;
+  if(typeof rules?.sizeUnitFor!=='function'||typeof rules.sizeRequiredFor!=='function'||typeof rules.positiveSize!=='function'){
+   const affected=hasMeasure||flagged(criterion.usesSize??criterion.CI_USA_TAMANO)||/^pulidoras?\b/i.test(String(criterion.name||criterion.CI_ELEMENTO||'').trim());
+   return affected?{...unused,update:'Pulsa «Actualizar app» para registrar el tamaño de este activo.'}:unused;
+  }
+  return {unit:rules.sizeUnitFor(criterion.name,criterion),required:rules.sizeRequiredFor(criterion.name,criterion)};
  }
  function deliveryTime(date,capturedAt){
   if(scope!=='obras'||view!=='delivery'||!window.SKObrasDeliveryUI?.movementTime)return {};

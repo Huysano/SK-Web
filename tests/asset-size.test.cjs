@@ -58,3 +58,18 @@ test('Plaza conserva la opción de medir una pulidora sin exigirla cuando el cri
  assert.equal(newAssetIssue(criterion,{...asset,tamano:7,unidadTamano:'in'}),undefined);
  assert.match(sizeReminder(asset),/Revisar tamaño/);
 });
+
+
+test('Plaza puede abrir datos antiguos y pide actualizar antes de guardar un activo que requiere tamaño con reglas anteriores',()=>{
+ const previous=window.SKAssetRules;
+ try{
+  const rules={...previous};
+  for(const field of ['sizeUnitFor','sizeRequiredFor','assetSize','positiveSize','formatSize'])delete rules[field];
+  window.SKAssetRules=rules;
+  const criterion={name:'Pulidora',isFixedAsset:true};
+  assert.equal(window.testPlaza.visibleFields(undefined).tamano,false);
+  assert.match(window.testPlaza.newAssetIssue(criterion,{clase:'Pulidora'}).message,/Actualiza Plaza Blending/);
+  const common={name:'Taladro',isFixedAsset:true};
+  assert.equal(window.testPlaza.newAssetIssue(common,{clase:'Taladro',numeroYT:'1'}),undefined);
+ }finally{window.SKAssetRules=previous}
+});

@@ -410,6 +410,14 @@
       if(!valid(result)||(result.notModified&&hasPending)){localStorage.removeItem('skWebServerUpdatedAt');result=await send(snapshot,true,versions)}
       if(!valid(result))throw new Error('El servicio no devolvió la confirmación de sincronización');
       if(result.notModified&&hasPending)throw new Error('El servicio no confirmó los cambios pendientes');
+      // Las listas antiguas pueden contener huecos serializados como null.
+      // Solo una fila con datos puede participar en la confirmación del envío.
+      if(result.data){
+        for(const name of stores){
+          const rows=result.data[name];
+          if(Array.isArray(rows)&&rows.includes(null))result.data[name]=rows.filter(row=>row!=null);
+        }
+      }
       setTestAssetCapability(result);
       const closedIds=new Set(result.capabilities?.testAssetLifecycleV1===true&&Array.isArray(result.data?.closedTestAssetIds)?result.data.closedTestAssetIds:[]);
       if(dated.length&&!waitingForServer&&dated.some(row=>!closedIds.has(row.assetId)&&!result.data?.novelties?.some(remote=>remote.id===row.id&&remote.datedNovelty&&typeof remote.historyOnly==='boolean')))

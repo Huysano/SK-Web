@@ -219,6 +219,27 @@ test('el alta guarda la medida individual en la unidad del criterio y limpia la 
  assert.equal(prepare(scaled,{tamano:6,unidadTamano:'ft'}).unidadTamano,'ft');
  ctx.updateNewSizeField(null);assert.equal(field.hidden,true);assert.equal(input.disabled,true);assert.equal(input.required,false);
 });
+test('el repintado tras sincronizar funciona con reglas antiguas y conserva una medida en edición',()=>{
+ const rules={...c.window.SKAssetRules};
+ const input={value:'',dataset:{}},caption={},field={querySelector:()=>caption};
+ const ctx=vm.createContext({window:{SKAssetRules:rules},snapshot:{capabilities:{warehouseAssetSizeV1:true}},find:()=>field,
+  f:{newSize:input},flagged:value=>value===true});
+ vm.runInContext(source.slice(source.indexOf(' function updateNewSizeField('),source.indexOf(' function fieldsForAssetReceipt(')),ctx);
+ vm.runInContext(source.slice(source.indexOf(' function prepareWarehouseMovement('),source.indexOf(' function deliveryTime(')),ctx);
+ const grinder={id:'p',name:'Pulidora',isFixedAsset:true};
+ const create=(selected,asset)=>ctx.prepareWarehouseMovement({kind:'income',quantity:1,fechaISO:c.today(),newAsset:{serial:'G12',...asset}},selected,c.today());
+ ctx.updateNewSizeField(grinder);input.value='4,5';
+ delete rules.sizeUnitFor;delete rules.sizeRequiredFor;delete rules.positiveSize;
+ ctx.updateNewSizeField(grinder);
+ assert.match(caption.textContent,/Actualizar app/);assert.equal(input.value,'4,5');assert.equal(input.dataset.unit,'in');
+ assert.throws(()=>create(grinder,{}),/Actualizar app/);
+ assert.throws(()=>create({...criterion,usesSize:true,unidadTamano:'ft'},{}),/Actualizar app/);
+ Object.assign(rules,c.window.SKAssetRules);ctx.updateNewSizeField(grinder);assert.equal(input.value,'4,5');assert.equal(input.disabled,false);
+ delete rules.sizeUnitFor;
+ ctx.updateNewSizeField(null);assert.equal(field.hidden,true);
+ ctx.updateNewSizeField(criterion);assert.equal(field.hidden,true);
+ assert.equal(create(criterion,{}).newAsset.serial,'G12');
+});
 test('la recepción por reparación o desde otra mina se remite a Plaza sin habilitar el ingreso local',()=>{
  const f={itemId:{value:criterion.id},assetMode:{value:'registered'},assetId:{value:'repair'}},submit={},incomeRoute={},receivedStateField={dataset:{}};
  const ctx=vm.createContext({f,item:id=>id===criterion.id?criterion:null,submit,incomeRoute,receivedStateField,receivedStateInputs:[],assetPicker:{refresh(){}},

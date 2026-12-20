@@ -151,11 +151,23 @@ main .invWarehouseButtons button[aria-pressed="true"]{border-color:#f5bf3d}
 const sw=(name,label,attributes='')=>`<label class="invSwitchRow"><span>${label}</span><input name="${name}" type="checkbox" ${attributes}><span class="invSwitchText" aria-hidden="true">No</span></label>`;
 function syncSwitchText(root=document){root.querySelectorAll('.invSwitchRow input[type="checkbox"]').forEach(i=>{const t=i.parentElement.querySelector('.invSwitchText');if(t)t.textContent=i.checked?'Sí':'No'})}
 function syncFractionableField(root=document){const f=root.closest?.('form')||root.querySelector?.('#inventoryItemForm')||document.querySelector('#inventoryItemForm');if(!f)return;const on=!!f.elements.fractionable?.checked,wrap=f.querySelector('.invContainerUnit'),input=f.elements.containerUnit;if(wrap)wrap.hidden=!on;if(input){input.disabled=!on;input.required=on;if(!on)input.value=''}}
+const sizeUpdateMessage='Actualiza la app para configurar el tamaño. La medida guardada se conserva.';
+function sizeRulesReady(){
+ const rules=window.SKAssetRules;
+ return ['isGrinder','positiveSize','formatSize','assetSize'].every(key=>typeof rules?.[key]==='function');
+}
+function canEditSize(form){
+ return !!(form.elements.usesSize&&form.elements.unidadTamano&&form.elements.tamano)&&sizeRulesReady();
+}
 function syncSizeFields(form){
  const {isFixedAsset,isYtSpare,name,usesSize,unidadTamano,tamano}=form.elements;
  const fixed=isFixedAsset.checked,spare=isYtSpare.checked;
- const grinder=fixed&&window.SKAssetRules.isGrinder(name.value);
- if(!form.dataset.sizeChoice){
+ if(!usesSize||!unidadTamano||!tamano)return;
+ const editable=canEditSize(form);
+ const updateNote=form.querySelector('#inventorySizeUpdate');
+ if(updateNote)updateNote.hidden=editable||spare;
+ const grinder=editable&&fixed&&window.SKAssetRules.isGrinder(name.value);
+ if(editable&&!form.dataset.sizeChoice){
   if(grinder){usesSize.checked=true;form.dataset.defaultGrinderSize='1'}
   else if(form.dataset.defaultGrinderSize){usesSize.checked=false;delete form.dataset.defaultGrinderSize}
  }
@@ -163,18 +175,19 @@ function syncSizeFields(form){
  const group=form.querySelector('#inventoryRequiredInfo'),assetSwitches=form.querySelector('#inventoryAssetSwitches'),fields=form.querySelector('#inventorySizeFields');
  if(group)group.hidden=spare&&!fixed;
  if(assetSwitches)assetSwitches.hidden=!fixed;
- usesSize.closest('label').hidden=spare;
+ usesSize.disabled=!editable||spare;usesSize.closest('label').hidden=spare;
  if(fields)fields.hidden=!enabled;
- unidadTamano.disabled=!enabled;unidadTamano.required=enabled;
+ unidadTamano.disabled=!editable||!enabled;unidadTamano.required=!unidadTamano.disabled;
  const feet=form.querySelector('[name="unidadTamano"] option[value="ft"]');
  if(feet)feet.disabled=grinder;
  if(grinder&&enabled)unidadTamano.value='in';
- tamano.disabled=!enabled||fixed;tamano.required=!tamano.disabled;
- tamano.closest('label').hidden=tamano.disabled;
+ tamano.disabled=!editable||!enabled||fixed;tamano.required=!tamano.disabled;
+ tamano.closest('label').hidden=!enabled||fixed;
  syncSwitchText(form);
 }
 function loadSizeFields(form,item={}){
- delete form.dataset.defaultGrinderSize;
+ delete form.dataset.defaultGrinderSize;delete form.dataset.sizeEdited;
+ if(!form.elements.usesSize||!form.elements.unidadTamano||!form.elements.tamano)return;
  const enabled=item.usesSize??item.CI_USA_TAMANO;
  form.dataset.sizeChoice=enabled==null?'':'explicit';
  form.elements.usesSize.checked=quantityFlag(enabled);
@@ -183,7 +196,8 @@ function loadSizeFields(form,item={}){
 }
 function commonSizeText(item){
  if(fixedCriterion(item)||!quantityFlag(item.usesSize))return '';
- return window.SKAssetRules.formatSize(window.SKAssetRules.assetSize(item));
+ if(sizeRulesReady())return window.SKAssetRules.formatSize(window.SKAssetRules.assetSize(item));
+ return [item.tamano,item.unidadTamano].filter(value=>value!=null&&value!=='').join(' ');
 }
 function syncFixedAssetFields(root=document){
  const f=root.closest?.('form')||root.querySelector?.('#inventoryItemForm')||document.querySelector('#inventoryItemForm');if(!f)return;
@@ -260,7 +274,7 @@ function mount(){if(document.querySelector('#inventoryItems'))return;injectStyle
 <div class="invPerms invClassification">${sw('isFixedAsset','ES ACTIVO FIJO','aria-controls="inventoryRequiredInfo"')}${sw('isEpp','ES EPP')}</div>
 <div id="inventoryRequiredInfo" role="group" aria-labelledby="inventoryRequiredHeading" hidden><h3 id="inventoryRequiredHeading">Información requerida</h3><div class="invPerms"><div id="inventoryAssetSwitches">${sw('allowAccessories','Permite registrar accesorios')}${sw('usesSerial','Serial')}${sw('usesLength','Largo (ft)')}${sw('usesModel','Modelo')}${sw('usesManufacturer','Fabricante / marca comercial')}${sw('requiresInternalMark','Marca interna')}</div>${sw('usesSize','Tamaño','aria-controls="inventorySizeFields"')}</div>
 <div id="inventorySizeFields" class="invPerms" hidden><label>Unidad del tamaño<select name="unidadTamano" disabled><option value="">Seleccionar…</option><option value="in">Pulgadas (″)</option><option value="ft">Pies (ft)</option></select></label>
-<label hidden>Tamaño del elemento<input name="tamano" type="text" inputmode="decimal" disabled></label></div></div>
+<label hidden>Tamaño del elemento<input name="tamano" type="text" inputmode="decimal" disabled></label></div><p id="inventorySizeUpdate" class="hint" hidden>${sizeUpdateMessage}</p></div>
 <label class="invCompactField" hidden># de ítem<input name="spareItemNumber" disabled autocomplete="off"></label>
 <label class="invCompactField" hidden>Código de elemento<input name="sparePartCode" disabled autocomplete="off"></label>
 <label class="invPartName" hidden>Nombre del ítem<input name="spareItemName" disabled autocomplete="off"></label>
@@ -414,13 +428,16 @@ async function save(e){
  if(conflict){status.hidden=false;status.textContent=conflict.message;f.elements[conflict.field].focus();return}
  const t=new Date().toISOString(),item=id?criteria.find(x=>x.id===id):{id:uuid(),createdAt:t};
  if(!item)throw new Error('No se encontró el criterio que estás editando. Vuelve a seleccionarlo.');
+ if(!canEditSize(f)&&(f.dataset.sizeEdited||quantityFlag(item.usesSize??item.CI_USA_TAMANO)&&fixedCriterion(item)!==f.elements.isFixedAsset.checked))throw new Error(sizeUpdateMessage);
  Object.assign(item,{allowAccessories:f.elements.isFixedAsset.checked&&f.elements.allowAccessories.checked,deliveryWarehouse:f.elements.isYtSpare.checked?'Producción':'',isYtSpare:f.elements.isYtSpare.checked,spareEquipment:f.elements.isYtSpare.checked?f.elements.spareEquipment.value:"",spareItemNumber:f.elements.isYtSpare.checked?f.elements.spareItemNumber.value.trim():"",spareItemName:f.elements.isYtSpare.checked?f.elements.spareItemName.value.trim():"",sparePartCode:f.elements.isYtSpare.checked?f.elements.sparePartCode.value.trim():"",spareApplication:f.elements.isYtSpare.checked?f.elements.spareApplication.value.trim():"",name,unit,secondaryName,tertiaryName,referenceUrl:f.elements.referenceUrl.value.trim(),containerUnit:f.elements.fractionable.checked?f.elements.containerUnit.value.trim():'',isFixedAsset:f.elements.isFixedAsset.checked,usesSerial:f.elements.usesSerial.checked,usesLength:f.elements.usesLength.checked,usesModel:f.elements.usesModel.checked,usesManufacturer:f.elements.usesManufacturer.checked,requiresInternalMark:f.elements.requiresInternalMark.checked,isEpp:f.elements.isEpp.checked,allowAssignment:f.elements.allowAssignment.checked,allowLoan:f.elements.allowLoan.checked,allowTransfer:f.elements.allowTransfer.checked,allowRemission:f.elements.allowRemission.checked,fractionable:f.elements.fractionable.checked,active:true,deleted:false,updatedAt:t,syncState:'pending'});
 
- item.usesSize=!item.isYtSpare&&f.elements.usesSize.checked;
- item.unidadTamano=item.usesSize?f.elements.unidadTamano.value:'';
- item.tamano=item.usesSize&&!item.isFixedAsset?window.SKAssetRules.positiveSize(f.elements.tamano.value):null;
- if(item.usesSize&&!['in','ft'].includes(item.unidadTamano))throw new Error('Selecciona la unidad del tamaño.');
- if(item.usesSize&&!item.isFixedAsset&&item.tamano===null)throw new Error('Escribe un tamaño mayor que cero.');
+ if(canEditSize(f)){
+  item.usesSize=!item.isYtSpare&&f.elements.usesSize.checked;
+  item.unidadTamano=item.usesSize?f.elements.unidadTamano.value:'';
+  item.tamano=item.usesSize&&!item.isFixedAsset?window.SKAssetRules.positiveSize(f.elements.tamano.value):null;
+  if(item.usesSize&&!['in','ft'].includes(item.unidadTamano))throw new Error('Selecciona la unidad del tamaño.');
+  if(item.usesSize&&!item.isFixedAsset&&item.tamano===null)throw new Error('Escribe un tamaño mayor que cero.');
+ }
  if(!name)throw new Error('Escribe el nombre del elemento.');
  f.inert=true;
  const creatingClass=!id&&f.dataset.sourceClass&&item.isFixedAsset;
@@ -463,6 +480,8 @@ function syncReferenceButton(form){
 function bind(){
  const criterionForm=document.querySelector('#inventoryItemForm');
  criterionForm.addEventListener('change',event=>{
+  if(!['usesSize','unidadTamano','tamano'].includes(event.target.name)||!canEditSize(criterionForm))return;
+  criterionForm.dataset.sizeEdited='1';
   if(event.target.name!=='usesSize')return;
   criterionForm.dataset.sizeChoice='explicit';
   syncSizeFields(criterionForm);

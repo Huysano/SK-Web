@@ -1,17 +1,17 @@
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
 const source=fs.readFileSync(path.join(__dirname,'../sync-api.js'),'utf8');
-function client({role='assistant',pending=[],respond,background,requireOnlineSession}={}){
+function client({role='assistant',pending=[],respond,background,requireOnlineSession,storeNames=['personal'],onWrite}={}){
  let token='old',locks=0,waits=0,writes=0;const requests=[],status={textContent:''},states=[],alerts=[];
  const store=new Map(),window={SK_SYNC_CONFIG:{apiUrl:'https://script.google.com/macros/s/test/exec'},
  SKAdminSyncUI:{setState:state=>states.push(state)},
  SKAdminAuth:{requireOnlineSession,ready:()=>Boolean(token),user:()=>({role}),token:()=>token,
  waitForLoginRenewal:async()=>{waits++;if(background)await background(value=>{token=value})},
  sessionRejected:sent=>{if(token===sent){locks++;token=null;}}},
- addEventListener(){},dispatchEvent(){},writeSyncedSnapshot:async()=>{writes++}};
+ addEventListener(){},dispatchEvent(){},writeSyncedSnapshot:async data=>{writes++;onWrite?.(data)}};
  vm.runInNewContext(source,{window,document:{querySelector:selector=>selector==='#syncStatus'?status:null},navigator:{onLine:true},
  localStorage:{getItem:key=>store.get(key),setItem:(key,value)=>store.set(key,value),removeItem:key=>store.delete(key)},
- stores:['personal'],all:async()=>pending,refresh:async()=>{},seedParts:async()=>{},AbortController,setTimeout,clearTimeout,
+ stores:storeNames,all:async()=>pending,refresh:async()=>{},seedParts:async()=>{},AbortController,setTimeout,clearTimeout,
  CustomEvent:class{},Event:class{},console:{error(){}},alert:message=>alerts.push(message),
  fetch:async(_,options)=>{const payload=JSON.parse(options.body);requests.push(payload);return {ok:true,json:async()=>respond(payload,requests.length)}}});
  return {store,sync:options=>window.skSyncApi.sync(options),requests,status,states,alerts,get locks(){return locks},get waits(){return waits},get writes(){return writes}};
@@ -53,4 +53,23 @@ test('el acceso local permite conservar pendientes hasta renovar la sesión cent
  assert.equal(await c.sync({silent:true}),false);
  assert.deepEqual(c.requests,[]);assert.equal(c.locks,0);assert.equal(c.writes,0);
  assert.match(c.status.textContent,/Acceso local activo/);assert.equal(pending[0].syncState,'pending');
+});
+
+test('una copia antigua con filas vacías conserva fichas con y sin medida',async()=>{
+ const old={id:'a1',clase:'Pulidora'},measured={id:'a2',clase:'Pulidora',tamano:4.5,unidadTamano:'in'};
+ let saved;
+ const c=client({storeNames:['personal','assets','inventoryCriteria'],onWrite:data=>{saved=data},
+  respond:()=>({ok:true,data:{assets:[null,old,null,measured],personal:[],inventoryCriteria:[null,{id:'p',name:'Pulidora'}]}})});
+ assert.equal(await c.sync({silent:true}),true,c.status.textContent);
+ assert.deepEqual(Array.from(saved.assets),[old,measured]);
+ assert.deepEqual(Array.from(saved.inventoryCriteria,x=>x.id),['p']);
+});
+
+test('una fila vacía no confirma ni sustituye un activo pendiente del dispositivo',async()=>{
+ const pending=[{id:'p1',clase:'Pulidora',syncState:'pending'}];
+ const c=client({pending,storeNames:['assets'],respond:()=>({ok:true,data:{assets:[null]}})});
+ assert.equal(await c.sync({silent:true}),false);
+ assert.equal(c.writes,0);
+ assert.equal(pending[0].syncState,'pending');
+ assert.match(c.status.textContent,/activo iba a perderse/);
 });

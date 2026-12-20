@@ -317,3 +317,17 @@ test('a movement updates its stock and pending record together without rewriting
   await reopened.api.write(confirmed);
   assert.deepEqual(clone(await setup({factory:c.factory}).api.read()),confirmed);
 });
+
+
+test('los huecos de copias antiguas permiten recuperar movimientos pendientes y leer sus cambios desde IndexedDB',async()=>{
+ const c=setup();await c.api.read();
+ const move={id:'pendiente',syncState:'pending',itemId:'r',quantity:1};
+ await c.api.write({assets:[null,{id:'a'}],blendingIncomes:[null],inventoryStock:[null]});
+ await c.api.write({},[{name:'assets',id:'a',index:1,value:{id:'a',clase:'Pulidora'}}]);
+ c.rows.set('skPlazaData',JSON.stringify({blendingIncomes:[null,move]}));
+ const reopened=setup({factory:c.factory,rows:c.rows});
+ const state=clone(await reopened.api.read());
+ assert.deepEqual(state.assets,[{id:'a',clase:'Pulidora'}]);
+ assert.deepEqual(state.blendingIncomes,[move]);
+ assert.equal(state.inventoryStock.find(stock=>stock?.itemId==='r').quantity,1);
+});

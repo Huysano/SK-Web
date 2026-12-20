@@ -39,7 +39,7 @@
       if(!row){done(null);return}
       const collections=new Map();
       for(const {name,id,value} of patches.result.sort((a,b)=>a.index-b.index)){
-        if(!collections.has(name))collections.set(name,new Map((row.data[name]||[]).map(item=>[item.id,item])));
+        if(!collections.has(name))collections.set(name,new Map((row.data[name]||[]).filter(item=>item!=null).map(item=>[item.id,item])));
         collections.get(name).set(id,value);
       }
       for(const [name,items] of collections)row.data[name]=[...items.values()];
@@ -66,9 +66,9 @@
     const stamp=row=>Date.parse(row?.updatedAt||row?.createdAt)||0;
     const effect=(name,row)=>!row||row.assetId||row.deleted?0:(name==='blendingIncomes'||row.movementType==='DEVOLUCIÓN'?1:-1)*Number(row.quantity||0);
     for(const name of ['personal','blendingIncomes','blendingDeliveries','assets']){
-      const rows=new Map((merged[name]||[]).map(row=>[row.id,row]));
+      const rows=new Map((merged[name]||[]).filter(row=>row!=null).map(row=>[row.id,row]));
       for(const row of legacy[name]||[]){
-        if(!row.id||row.syncState!=='pending')continue;
+        if(!row?.id||row.syncState!=='pending')continue;
         const previous=rows.get(row.id);
         // Already-confirmed movements in IndexedDB must not be resurrected as pending.
         if(previous&&stamp(row)<=stamp(previous)&&!(name==='assets'&&dependentAssets.has(row.id)))continue;
@@ -84,7 +84,7 @@
     const stocks=merged.inventoryStock||(merged.inventoryStock=[]);
     for(const [itemId,delta] of stockChanges){
       if(!delta)continue;
-      let stock=stocks.find(row=>row.itemId===itemId);
+      let stock=stocks.find(row=>row?.itemId===itemId);
       if(!stock){stock={id:'stock-'+itemId,itemId,quantity:0};stocks.push(stock)}
       stock.quantity=(Number(stock.quantity)||0)+delta;
     }

@@ -972,6 +972,14 @@ function matchesItemSearch(text,number,query){
   }
   function scheduleRetry(){clearTimeout(retryTimer);const delays=[3000,8000,20000,45000],delay=delays[Math.min(retryAttempts,delays.length-1)];retryAttempts++;const state=retryAttempts>=4?'error':'retrying';updatePendingBadge(state);$('#syncStatus').textContent=state==='error'?'Sincronización pendiente · se reintentará automáticamente':'Reconectando automáticamente…';retryTimer=setTimeout(()=>sync(true),delay)}
   const syncStores=['assets','blendingIncomes','blendingDeliveries'];
+  // Las copias antiguas pueden conservar huecos entre filas válidas.
+  function compactPlazaRows(snapshot){
+    for(const name of ['personal','inventoryCriteria','inventoryStock','warehouseQuantityHistory','novelties','closedTestAssets',...syncStores]){
+      const rows=snapshot[name];
+      if(Array.isArray(rows)&&rows.findIndex(row=>row==null)!==-1)
+        snapshot[name]=rows.filter(row=>row!=null);
+    }
+  }
   function closedPlazaAssetIds(snapshot){
     return new Set((snapshot.closedTestAssets||[]).map(asset=>asset.id).filter(Boolean));
   }
@@ -996,11 +1004,12 @@ function matchesItemSearch(text,number,query){
     const aliases={personal:['people','personnel'],inventoryCriteria:['criteria','criteriosInventario'],inventoryStock:['stock','existencias'],assets:['fixedAssets','activosFijos']};
     for(const [name,alternatives] of Object.entries(aliases))if(!Array.isArray(incoming[name]))incoming[name]=alternatives.map(key=>incoming[key]).find(Array.isArray);
     for(const name of ['personal','inventoryCriteria','inventoryStock',...syncStores])if(!Array.isArray(incoming[name]))throw new Error('La respuesta central está incompleta. Los pendientes se conservaron.');
+    compactPlazaRows(incoming);
     const closed=closedPlazaAssetIds(previous);
     for(const id of closedPlazaAssetIds(incoming))closed.add(id);
     incoming.closedTestAssets=Array.from(closed,id=>({id}));
     const receipts=result.syncProtocol==='plaza-receipts-v1';
-    if(receipts&&syncStores.some(name=>!Array.isArray(result.acknowledgements?.[name])))throw new Error('Faltan las confirmaciones individuales. Los pendientes se conservaron.');
+    if(receipts&&syncStores.some(name=>!Array.isArray(result.acknowledgements?.[name])||result.acknowledgements[name].some(receipt=>!receipt?.id)))throw new Error('Faltan las confirmaciones individuales. Los pendientes se conservaron.');
     if(receipts)for(const name of syncStores){
       const acknowledgements=new Map(result.acknowledgements[name].map(row=>[row.id,row]));
       const remote=new Map(incoming[name].map(row=>[row.id,row]));
@@ -1014,7 +1023,7 @@ function matchesItemSearch(text,number,query){
     // aún pendiente debe conservar también su estado local.
     for(const name of ['blendingIncomes','blendingDeliveries','assets']){
       const sentRows=new Map(sent[name].map(row=>[row.id,row])),remote=new Map(incoming[name].filter(row=>!isClosedPlazaRow(closed,name,row)).map(row=>[row.id,row]));
-      const acknowledgements=new Map((result.acknowledgements?.[name]||[]).map(row=>[row.id,row]));
+      const acknowledgements=new Map(receipts?result.acknowledgements[name].map(row=>[row.id,row]):[]);
       for(const row of previous[name]||[]){
         if(row.syncState!=='pending'||isClosedPlazaRow(closed,name,row))continue;
         const original=sentRows.get(row.id),receipt=acknowledgements.get(row.id),central=remote.get(row.id);
@@ -1233,7 +1242,9 @@ function matchesItemSearch(text,number,query){
     try{await task}finally{if(localSaveTask===task)localSaveTask=null}
   }
   async function readLocalData(){
-    const snapshot=await window.SKPlazaLocal.read(),closed=closedPlazaAssetIds(snapshot);
+    const snapshot=await window.SKPlazaLocal.read();
+    compactPlazaRows(snapshot);
+    const closed=closedPlazaAssetIds(snapshot);
     if(closed.size)for(const name of syncStores){
       if(Array.isArray(snapshot[name]))snapshot[name]=snapshot[name].filter(row=>!isClosedPlazaRow(closed,name,row));
     }
@@ -1916,12 +1927,12 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       const external=window.SKAssetRules.isExternalAsset(asset),custody=window.SKAssetRules.custody(asset,projection.events);
       // Las proyecciones antiguas pueden reemplazar el área del alta por la del receptor.
       const initial=original.areaAsignadaRevision ? window.SKAssetRules.custody(original).initial : custody.initial;
-      const size=window.SKAssetRules.assetSize(asset);
+      const size=window.SKAssetRules.assetSize?.(asset);
       const criterion=criteriaById.get(asset.criteriaId)||criteriaByName.get(norm(asset.clase));
-      const expectedUnit=window.SKAssetRules.sizeUnitFor(asset,criterion);
+      const expectedUnit=window.SKAssetRules.sizeUnitFor?.(asset,criterion);
       const sizePending=!!expectedUnit&&size?.unit!==expectedUnit;
       const values={
-        size:window.SKAssetRules.formatSize(size),sizePending,
+        size:window.SKAssetRules.formatSize?.(size)||'',sizePending,
         label:clean(asset.clase)||'Sin clase',
         number:window.SKAssetRules.classNumberValue(asset),
         mark:(equipment?[asset.marcaActual,asset.marcaInterna,asset.nuevaMarca]:

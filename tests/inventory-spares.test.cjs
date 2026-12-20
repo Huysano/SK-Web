@@ -690,3 +690,30 @@ test('un criterio con Tamaño exige unidad y una medida positiva para un element
  const [updated]=await h.ctx.all('inventoryCriteria');
  assert.equal(updated.usesSize,false);assert.ok(!updated.unidadTamano);assert.ok(!updated.tamano);
 });
+
+test('un cambio de caché permite editar otros datos y conserva las medidas de los criterios',async()=>{
+ for(const rules of [undefined,{isColumn:()=>false}]){
+  const h=await harness(),fields=h.form.elements;
+  h.ctx.window.SKAssetRules=rules;
+  const common={id:'barreno',name:'Barreno',unit:'Unidad',usesSize:true,unidadTamano:'ft',tamano:4};
+  const fixed={id:'pulidora',name:'Pulidora',unit:'Unidad',isFixedAsset:true,usesSize:true,unidadTamano:'in'};
+  await h.ctx.put('inventoryCriteria',common);await h.ctx.put('inventoryCriteria',fixed);
+  await h.api.openKind('common');await h.api.render();
+  assert.match(h.node('#inventoryItemList').innerHTML,/4 ft/);
+  for(const criterion of [fixed,common]){
+   await h.api.edit(criterion.id);
+   assert.equal(fields.usesSize.disabled,true);assert.equal(fields.unidadTamano.disabled,true);
+   assert.equal(fields.tamano.disabled,true);
+   fields.secondaryName.value='Alias '+criterion.id;
+   await h.save();
+   const saved=(await h.ctx.all('inventoryCriteria')).find(row=>row.id===criterion.id);
+   assert.equal(saved.secondaryName,'Alias '+criterion.id);
+   for(const field of ['usesSize','unidadTamano','tamano'])assert.equal(saved[field],criterion[field]);
+  }
+  await h.api.edit(common.id);fields.isFixedAsset.checked=true;
+  await h.save();
+  const saved=(await h.ctx.all('inventoryCriteria')).find(row=>row.id===common.id);
+  assert.match(h.status.textContent,/Actualiza la app/);assert.equal(saved.isFixedAsset,false);
+  assert.equal(saved.tamano,4);
+ }
+});

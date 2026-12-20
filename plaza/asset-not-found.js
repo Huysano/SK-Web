@@ -88,7 +88,7 @@ function receiveAtPlaza(asset,draft){
 
 function selectedItem(){const data=window.SKPlaza?.getData?.()||{},id=document.querySelector('#deliveryForm [name="itemId"]')?.value;return(data.inventoryCriteria||[]).find(item=>item.id===id)}
 function field(panel,name){return panel.querySelector(`[name="${name}"]`)}
-function visibleFields(item,newAsset=false,assetContext=null){return{numeroYT:true,modelo:flag(item,'usesModel','CI_USA_MODELO'),serial:!window.SKAssetRules.isColumn(itemName(item)),largo:flag(item,'usesLength','CI_USA_LARGO'),tamano:!!window.SKAssetRules.sizeUnitFor(itemName(item),item),fabricante:/^motosierras?$/.test(norm(itemName(item)))||flag(item,'usesManufacturer','CI_USA_FABRICANTE'),marcaInterna:!(newAsset&&window.SKAssetMarking.eligible(assetContext||itemName(item)))&&flag(item,'requiresInternalMark','CI_REQUIERE_MARCA_INTERNA')}}
+function visibleFields(item,newAsset=false,assetContext=null){return{numeroYT:true,modelo:flag(item,'usesModel','CI_USA_MODELO'),serial:!window.SKAssetRules.isColumn(itemName(item)),largo:flag(item,'usesLength','CI_USA_LARGO'),tamano:!!window.SKAssetRules.sizeUnitFor?.(itemName(item),item),fabricante:/^motosierras?$/.test(norm(itemName(item)))||flag(item,'usesManufacturer','CI_USA_FABRICANTE'),marcaInterna:!(newAsset&&window.SKAssetMarking.eligible(assetContext||itemName(item)))&&flag(item,'requiresInternalMark','CI_REQUIERE_MARCA_INTERNA')}}
 const serialPrompt='Ingresa el serial o escribe «No registra».';
 const assetFieldLabels={numeroYT:'NÚMERO DE CLASE',modelo:'MODELO',largo:'LARGO FT',tamano:'TAMAÑO',fabricante:'MARCA COMERCIAL / FABRICANTE',marcaInterna:'MARCA INTERNA'};
 function requiredField(name,item){
@@ -99,6 +99,9 @@ function requiredField(name,item){
 function newAssetIssue(item,asset){
  if(!isFixed(item)||item.deleted||item.active===false||norm(itemName(item))!==norm(asset.clase)){
   return {message:'Selecciona una clase activa del catálogo local de activos fijos.'};
+ }
+ if(!window.SKAssetRules.sizeUnitFor&&(/^pulidoras?\b/.test(norm(asset.clase))||flag(item,'usesSize','CI_USA_TAMANO')||asset.tamano!=null)){
+  return {message:'Actualiza Plaza Blending para verificar el tamaño antes de registrar este activo.'};
  }
  for(const [name,show] of Object.entries(visibleFields(item,true,asset))){
   if(!show)continue;
@@ -118,7 +121,7 @@ function newAssetIssue(item,asset){
 }
 const sizeUnitLabel=unit=>unit==='in'?'pulgadas':'pies (ft)';
 function configureSizeControl(input,item){
- const unit=window.SKAssetRules.sizeUnitFor(itemName(item),item);
+ const unit=window.SKAssetRules.sizeUnitFor?.(itemName(item),item)||'';
  input.closest('label').querySelector('span').textContent=unit?'TAMAÑO ('+(unit==='in'?'PULGADAS':'PIES')+')':'TAMAÑO';
  if(input.dataset.sizeUnit!==unit)input.value='';
  input.dataset.sizeUnit=unit;
@@ -215,8 +218,8 @@ function renderSelectedAsset(card,item,asset){
  title.textContent=[heading||clean(asset.clase)||itemName(item),mark].filter(Boolean).join(' · ');
  const projection=window.SKPlaza.assetProjection(asset);
  const custody=window.SKAssetRules.custody(projection.asset,projection.events);
- const size=window.SKAssetRules.assetSize(asset),expectedUnit=window.SKAssetRules.sizeUnitFor(asset,item);
- const sizeSummary=[window.SKAssetRules.formatSize(size),expectedUnit&&size?.unit!==expectedUnit&&'Revisar tamaño'].filter(Boolean).join(' · ');
+ const size=window.SKAssetRules.assetSize?.(asset),expectedUnit=window.SKAssetRules.sizeUnitFor?.(asset,item);
+ const sizeSummary=[window.SKAssetRules.formatSize?.(size),expectedUnit&&size?.unit!==expectedUnit&&'Revisar tamaño'].filter(Boolean).join(' · ');
  const values=[
   ['#',window.SKAssetRules.classNumberValue(asset)],
   ['Modelo',!heading&&fields.modelo&&asset.modelo],

@@ -90,8 +90,8 @@ function classCriterion(value,original=originalForClass(value)){
   if(linked)return linked;
  }
  const current=criteriaByClass.get(norm(value));
- // Las pulidoras antiguas pueden conservar una clase que ya no aparece en el catálogo.
- return current||(original&&window.SKAssetRules.isGrinder(original)?{name:original.clase}:undefined);
+ // Una ficha existente puede conservar una clase que ya no aparece en el catálogo.
+ return current||(original?{name:original.clase}:undefined);
 }
 function validClass(value){return classOptions().includes(value)||!!(originalForClass(value)&&classCriterion(value))}
 async function activeClassCriteria(){
@@ -218,24 +218,50 @@ function updateMarkFieldVisibility(form,criterion,editing){
  const manual=equipment||(!automatic&&!editing&&!!criterion?.requiresInternalMark);
  criterionField(form,'marcaInterna',manual,manual&&!editing&&!!criterion?.requiresInternalMark);
 }
+function hasSizeRules(rules){
+ return ['sizeUnitFor','sizeRequiredFor','positiveSize','assetSize'].every(name=>typeof rules?.[name]==='function');
+}
 function updateSizeField(form,criterion,restore=false){
  const input=form.elements.tamano;
  if(!input)return;
- const rules=window.SKAssetRules,clase=form.elements.clase.value,unit=rules.sizeUnitFor(clase,criterion);
+ const rules=window.SKAssetRules,clase=form.elements.clase.value;
+ if(!hasSizeRules(rules)){
+  criterionField(form,'tamano',false,false);
+  return;
+ }
+ const unit=rules.sizeUnitFor(clase,criterion);
  const changed=input.dataset.sizeClass!==norm(clase)||input.dataset.sizeUnit!==unit;
- criterionField(form,'tamano',!!unit,rules.sizeRequiredFor(clase,criterion));
- form.querySelector('#assetSizeLabel').textContent=unit==='in'?'TAMAÑO (PULGADAS)':'TAMAÑO (PIES)';
+ const original=originalForClass(clase);
  if(restore||changed){
-  const saved=rules.assetSize(originalForClass(clase));
+  const saved=rules.assetSize(original);
   input.value=unit&&saved?.unit===unit?String(saved.value):'';
+  input.dataset.initialSize=input.value;
   input.dataset.sizeUnit=unit;
   input.dataset.sizeClass=norm(clase);
  }
+ // Un tamaño pendiente no impide mantener los demás datos de la ficha antigua.
+ const required=rules.sizeRequiredFor(clase,criterion)&&(!original||!!input.dataset.initialSize);
+ criterionField(form,'tamano',!!unit,required);
+ form.querySelector('#assetSizeLabel').textContent=unit==='in'?'TAMAÑO (PULGADAS)':'TAMAÑO (PIES)';
 }
 function readAssetSize(form,record,criterion,prior){
- const rules=window.SKAssetRules,unit=rules.sizeUnitFor(record.clase,criterion),input=form.elements.tamano;
+ const rules=window.SKAssetRules,input=form.elements.tamano;
+ const editingSameClass=prior&&norm(prior.clase)===norm(record.clase);
  delete record.tamano;
+ if(!input||!hasSizeRules(rules)){
+  // Durante una actualización pueden coexistir la ficha y las reglas de versiones distintas.
+  const flag=criterion?.usesSize??criterion?.CI_USA_TAMANO;
+  const grinder=[record.clase,criterionName(criterion)].some(name=>/^pulidoras?\b/i.test(txt(name)));
+  const required=flag==null?grinder:criterionBoolean(flag);
+  if((!editingSameClass&&required)||(input&&!input.disabled&&input.value!==input.dataset.initialSize&&input.value)){
+   throw new Error('Pulsa Actualizar app en Inicio para validar el tamaño. Luego vuelve a abrir la ficha.');
+  }
+  return;
+ }
+ const unit=rules.sizeUnitFor(record.clase,criterion);
  if(!unit)return;
+ // Conservar el valor y sus claves originales aunque el catálogo o la copia local hayan cambiado.
+ if(editingSameClass&&!input.validity?.badInput&&input.value===input.dataset.initialSize)return;
  const value=rules.positiveSize(input.value);
  if(value===null){
   if(rules.sizeRequiredFor(record.clase,criterion)||input.value||input.validity?.badInput){
@@ -243,7 +269,7 @@ function readAssetSize(form,record,criterion,prior){
    throw new Error('Ingresa un tamaño mayor que cero en '+(unit==='in'?'pulgadas':'pies')+'.');
   }
   // Borrar solo una medida que sí estaba visible al editar, incluyendo sus alias históricos.
-  if(rules.assetSize(prior)?.unit===unit&&norm(prior.clase)===norm(record.clase)){
+  if(editingSameClass&&input.dataset.initialSize){
    for(const key of ['tamano','tamaño','size','tamanoPulgadas','tamañoPulgadas','sizeInches']){
     if(prior[key]!=null)record[key]='';
    }
