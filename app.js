@@ -69,7 +69,7 @@ function countStore(s){return new Promise((ok,no)=>{const r=db.transaction(s).ob
    if(!valid(old))return;
    if(old?.deleted&&!o.deleted){failure=new Error('Este activo fue eliminado. Sincroniza y revisa el listado.');tx.abort();return;}
    if(o.syncState==='pending'&&String(o.nuevaMarca||'').trim().toUpperCase()!==String(old?.nuevaMarca||'').trim().toUpperCase()){
-    failure=new Error('La marca nueva solo puede cambiarla la base central. Usa Solicitar marca nueva o Corregir marca duplicada.');tx.abort();return;
+    failure=new Error('La marca nueva solo puede cambiarla la base central.');tx.abort();return;
    }
    if(old&&o.assetDetailsOnly)window.SKAssetHistory.preserveLastNovelty(o,old);
    const changed=rules&&(!old||old.deleted||rules.serialKey(old.serial)!==rules.serialKey(o.serial));

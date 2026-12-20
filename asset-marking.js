@@ -108,8 +108,8 @@ function hasDuplicateMark(assets,asset){
 }
 async function refreshRequestButton(){
   const form=document.querySelector('#assetForm'),label=form?.elements.nuevaMarca?.closest('label');if(scope!=='admin'||!label)return;
-  let button=document.querySelector('#assetRequestMarkBtn');
-  if(!button){button=document.createElement('button');button.id='assetRequestMarkBtn';button.type='button';button.textContent='Solicitar marca nueva';button.style.marginTop='8px';button.hidden=true;button.addEventListener('click',()=>button.dataset.mode==='correct'?correctDuplicate(form.elements.id.value):requestExisting(form.elements.id.value));label.append(button);}
+  let button=document.querySelector('#assetCorrectDuplicateBtn');
+  if(!button){button=document.createElement('button');button.id='assetCorrectDuplicateBtn';button.type='button';button.textContent='Corregir marca duplicada';button.style.marginTop='8px';button.hidden=true;button.addEventListener('click',()=>correctDuplicate(form.elements.id.value));label.append(button);}
   let note=document.querySelector('#assetMarkCorrectionNote');if(!note){note=document.createElement('small');note.id='assetMarkCorrectionNote';note.style.whiteSpace='pre-line';label.append(note);}note.textContent='';note.hidden=true;
   let release=document.querySelector('#assetReleaseMarkBtn');
   if(!release){
@@ -130,11 +130,10 @@ async function refreshRequestButton(){
     release.hidden=false;release.disabled=requesting;release.textContent='Liberar '+asset.nuevaMarca+' para otro activo';label.classList.remove('criterion-disabled-field');
   }
   if(asset.markCorrections?.length){note.textContent=asset.markCorrections.map(row=>`Corrección: ${row.from} → ${row.to} · ${new Date(row.at).toLocaleString('es-CO')} · ${row.byName||row.by}`).join('\n');note.hidden=false;}
-  const correcting=!!clean(asset.nuevaMarca);if(correcting&&!hasDuplicateMark(assets,asset))return;
+  if(!clean(asset.nuevaMarca)||!hasDuplicateMark(assets,asset))return;
   label.classList.remove('criterion-disabled-field');
-  const pending=asset.markRequest==='existing-v1'&&asset.markStatus==='pending';
-  button.hidden=false;button.disabled=requesting||pending;button.dataset.mode=correcting?'correct':'request';
-  button.textContent=requesting?'Procesando solicitud…':pending?'Marca pendiente de sincronización':correcting?'Corregir marca duplicada':'Solicitar marca nueva';
+  button.hidden=false;button.disabled=requesting;
+  button.textContent=requesting?'Procesando…':'Corregir marca duplicada';
 }
 async function correctDuplicate(id){
   if(requesting||!id||!window.SKAdminAuth?.canManageAssets?.())return false;
@@ -194,27 +193,7 @@ async function releaseLegacyMark(id){
     return false;
   }finally{requesting=false;refreshRequestButton().catch(console.error);}
 }
-async function requestExisting(id){
-  if(requesting||!id||!window.SKAdminAuth?.canManageAssets?.())return false;
-  const form=document.querySelector('#assetForm');
-  if(form?.dataset.historyEditRevision){alert('Guarda primero los cambios de la ficha y vuelve a abrir el activo para solicitar su marca.');return false;}
-  requesting=true;
-  try{
-    const asset=(await all('assets')).find(row=>row.id===id);
-    window.SKAdminAuth.requireAssetOperation?.(asset);
-    if(!asset||asset.deleted||!eligible(asset)||clean(asset.nuevaMarca))return false;
-    if(asset.markRequest==='existing-v1'&&asset.markStatus==='pending')return false;
-    if(asset.syncState==='pending'){alert('Sincroniza primero los cambios guardados de este activo y luego solicita su marca nueva.');window.skSyncApi?.schedule?.(300);return false;}
-    const timestamp=new Date(Math.max(Date.now(),(Date.parse(asset.updatedAt||asset.createdAt)||0)+1)).toISOString();
-    const request={...asset,markRequest:'existing-v1',markRequestedAt:timestamp,markingPolicy:POLICY,markStatus:'pending',updatedAt:timestamp,syncState:'pending'};
-    await put('assets',request);saved([request]);
-    if(form?.elements.id.value===id){form.dataset.autoMarkPolicy=POLICY;form.elements.marcaInterna.readOnly=true;}
-    await refreshRequestButton();window.skSyncApi?.schedule?.(300);
-    await syncSaved(request);return true;
-  }catch(error){console.error(error);alert('No se pudo completar la solicitud de marca: '+(error?.message||error));return false;}
-  finally{requesting=false;refreshRequestButton().catch(console.error);}
-}
-window.SKAssetMarking={eligible,prepare,saved,scan,syncSaved,refreshRequestButton,requestExisting,releaseLegacyMark,correctDuplicate,hasDuplicateMark,markConflicts};
+window.SKAssetMarking={eligible,prepare,saved,scan,syncSaved,refreshRequestButton,releaseLegacyMark,correctDuplicate,hasDuplicateMark,markConflicts};
 if(scope==='admin')for(const event of ['skweb-synced','skadmin-permissions'])window.addEventListener(event,()=>refreshRequestButton().catch(console.error));
 window.addEventListener('skweb-synced',scan);window.addEventListener('skplaza-synced',scan);
 window.addEventListener('load',()=>setTimeout(scan,800));window.addEventListener('focus',scan);

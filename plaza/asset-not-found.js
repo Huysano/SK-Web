@@ -88,12 +88,12 @@ function receiveAtPlaza(asset,draft){
 
 function selectedItem(){const data=window.SKPlaza?.getData?.()||{},id=document.querySelector('#deliveryForm [name="itemId"]')?.value;return(data.inventoryCriteria||[]).find(item=>item.id===id)}
 function field(panel,name){return panel.querySelector(`[name="${name}"]`)}
-function visibleFields(item,newAsset=false,assetContext=null){return{numeroYT:true,modelo:flag(item,'usesModel','CI_USA_MODELO'),serial:!window.SKAssetRules.isColumn(itemName(item)),marcaPrevia:true,largo:flag(item,'usesLength','CI_USA_LARGO'),fabricante:/^motosierras?$/.test(norm(itemName(item)))||flag(item,'usesManufacturer','CI_USA_FABRICANTE'),marcaInterna:!(newAsset&&window.SKAssetMarking.eligible(assetContext||itemName(item)))&&flag(item,'requiresInternalMark','CI_REQUIERE_MARCA_INTERNA')}}
+function visibleFields(item,newAsset=false,assetContext=null){return{numeroYT:true,modelo:flag(item,'usesModel','CI_USA_MODELO'),serial:!window.SKAssetRules.isColumn(itemName(item)),largo:flag(item,'usesLength','CI_USA_LARGO'),fabricante:/^motosierras?$/.test(norm(itemName(item)))||flag(item,'usesManufacturer','CI_USA_FABRICANTE'),marcaInterna:!(newAsset&&window.SKAssetMarking.eligible(assetContext||itemName(item)))&&flag(item,'requiresInternalMark','CI_REQUIERE_MARCA_INTERNA')}}
 const serialPrompt='Ingresa el serial o escribe «No registra».';
 const assetFieldLabels={numeroYT:'NÚMERO DE CLASE',modelo:'MODELO',largo:'LARGO FT',fabricante:'MARCA COMERCIAL / FABRICANTE',marcaInterna:'MARCA INTERNA'};
 function requiredField(name,item){
  if(name==='serial')return window.SKAssetRules.requiresSerial({clase:itemName(item)},item);
- return name!=='marcaPrevia';
+ return true;
 }
 function newAssetIssue(item,asset){
  if(!isFixed(item)||item.deleted||item.active===false||norm(itemName(item))!==norm(asset.clase)){
@@ -223,7 +223,7 @@ function mount(){
  const select=document.querySelector('#deliveryAssetId'),button=document.createElement('button'),panel=document.createElement('fieldset');
  const summary=createAssetSummary('deliveryAssetSummary');
  button.type='button';button.id='assetNotFoundBtn';button.className='secondaryAction';button.textContent='NO LO ENCONTRÉ';button.hidden=true;
- panel.id='deliveryAssetDetails';panel.className='deliveryAssetDetails';panel.hidden=true;panel.disabled=true;panel.innerHTML=`<h3>DATOS DEL ACTIVO</h3><p class="assetRegisterHint"></p><label class="assetClassNumberField" data-asset-field="numeroYT">NÚMERO DE CLASE<button type="button" class="assetFieldInfo" data-class-number-info aria-label="¿Qué es el número de clase?"></button><input name="numeroYT" autocomplete="off"></label><label data-asset-field="modelo">MODELO<input name="modelo" autocomplete="off"></label><label data-asset-field="marcaPrevia">MARCA ANTERIOR<input name="marcaPrevia" autocomplete="off"></label><label data-asset-field="serial">SERIAL<input name="serial" list="plazaNoRegistraOptions" placeholder="Serial o No registra" autocomplete="off"></label><label data-asset-field="largo">LARGO FT<input name="largo" type="number" min="0" step="any"></label><label data-asset-field="fabricante">MARCA COMERCIAL / FABRICANTE<input name="fabricante" placeholder="Marca comercial o No registra" autocomplete="off"></label><label data-asset-field="marcaInterna">MARCA INTERNA<input name="marcaInterna" list="plazaNoRegistraOptions" placeholder="Marca o No registra" autocomplete="off"></label><label>MINA PROPIETARIA<select name="ownerMine" required></select></label><label data-asset-area>ASIGNADA A<select name="areaInicial"></select></label><label>¿INGRESA PARA REPARACIÓN?<select name="incomePurpose" required>${incomeChoices}</select></label><div class="assetRegisterActions"><button type="button" data-save-new-asset>REGISTRAR ACTIVO</button><button type="button" data-cancel-new-asset>CANCELAR</button></div>`;
+ panel.id='deliveryAssetDetails';panel.className='deliveryAssetDetails';panel.hidden=true;panel.disabled=true;panel.innerHTML=`<h3>DATOS DEL ACTIVO</h3><p class="assetRegisterHint"></p><label class="assetClassNumberField" data-asset-field="numeroYT">NÚMERO DE CLASE<button type="button" class="assetFieldInfo" data-class-number-info aria-label="¿Qué es el número de clase?"></button><input name="numeroYT" autocomplete="off"></label><label data-asset-field="modelo">MODELO<input name="modelo" autocomplete="off"></label><label data-asset-field="serial">SERIAL<input name="serial" list="plazaNoRegistraOptions" placeholder="Serial o No registra" autocomplete="off"></label><label data-asset-field="largo">LARGO FT<input name="largo" type="number" min="0" step="any"></label><label data-asset-field="fabricante">MARCA COMERCIAL / FABRICANTE<input name="fabricante" placeholder="Marca comercial o No registra" autocomplete="off"></label><label data-asset-field="marcaInterna">MARCA INTERNA<input name="marcaInterna" list="plazaNoRegistraOptions" placeholder="Marca o No registra" autocomplete="off"></label><label>MINA PROPIETARIA<select name="ownerMine" required></select></label><label data-asset-area>ASIGNADA A<select name="areaInicial"></select></label><label>¿INGRESA PARA REPARACIÓN?<select name="incomePurpose" required>${incomeChoices}</select></label><div class="assetRegisterActions"><button type="button" data-save-new-asset>REGISTRAR ACTIVO</button><button type="button" data-cancel-new-asset>CANCELAR</button></div>`;
  assetField.after(summary,button,panel);
  const updateSelection=mountAssetSelection(form,summary,assetField.querySelector('#deliveryAssetSearch'));
  const warning=assetField.querySelector('[role="status"]');
@@ -293,11 +293,6 @@ function mount(){
  new MutationObserver(refresh).observe(select,{childList:true});
  panel.addEventListener('focusin',event=>{if(event.target===field(panel,'fabricante'))recentManufacturerControl(event.target,itemName(selectedItem()))});button.addEventListener('click',beginNew);panel.querySelector('[data-class-number-info]').addEventListener('click',()=>alert(CLASS_NUMBER_HELP));panel.querySelector('[data-cancel-new-asset]').addEventListener('click',cancelNew);saveButton.addEventListener('click',saveNew);refresh();
 }
-function incomeFields(item,newAsset=false,assetContext=null){
- const fields=visibleFields(item,newAsset,assetContext);
- delete fields.marcaPrevia;
- return fields;
-}
 function plazaIncomeBlockReason(asset,row){
  if(window.SKAssetHistory.isRetired(asset)&&window.SKPlaza.getUser()?.principal!==true)return 'Dado de baja · Solo consulta';
  if(recovering(asset))return '';
@@ -342,10 +337,10 @@ function mountIncome(){
   newValues.originMine=originMine.value;
   newValues.incomeType=incomeType.value;
   newValues.receivedState=conditions.find(control=>control.checked)?.value||'';
-  for(const name of Object.keys(incomeFields(currentItem(),true,markingContext())))newValues[name]=input(name).value;
+  for(const name of Object.keys(visibleFields(currentItem(),true,markingContext())))newValues[name]=input(name).value;
  };
  const configure=()=>{
-  const item=currentItem(),fixed=isFixed(item),isNew=mode==='new',asset=isNew?null:selectedAsset(),special=fixed&&isRepairClass(itemName(item))&&!returningFromIncident(asset),fields=incomeFields(item,isNew,markingContext());
+  const item=currentItem(),fixed=isFixed(item),isNew=mode==='new',asset=isNew?null:selectedAsset(),special=fixed&&isRepairClass(itemName(item))&&!returningFromIncident(asset),fields=visibleFields(item,isNew,markingContext());
   panel.hidden=!fixed;
   panel.querySelector('#incomeActiveClass').textContent=itemName(item);
   const choosePurpose=fixed&&(isNew||!!asset),forRepair=choosePurpose&&incomeType.value==='REPARACIÓN',chooseCondition=choosePurpose&&incomeType.value==='TRASLADO';
@@ -454,7 +449,7 @@ function mountIncome(){
    return {assetId:asset.id,assetLabel:assetLabel(asset),...context};
   }
   rememberNew();
-  const candidate=readAssetFields(incomeFields(item,true,markingContext()),input,itemName(item));
+  const candidate=readAssetFields(visibleFields(item,true,markingContext()),input,itemName(item));
   if(!prepareNewAsset(candidate,originMine.value,clean(input('areaInicial').value),context)||!validAssetForm(item,candidate,input))return null;
   const found=duplicate(window.SKPlaza?.getData?.().assets||[],candidate);if(found){alert(`Este activo ya está registrado: ${assetLabel(found)}. Toca «Buscar activo» para seleccionarlo.`);return null}
   return{assetCandidate:candidate,assetLabel:assetLabel(candidate),...context};
