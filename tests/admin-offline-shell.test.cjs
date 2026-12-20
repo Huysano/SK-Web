@@ -72,3 +72,17 @@ test('el worker de Web Admin deja la consulta de Análisis fuera de su caché',a
   assert.equal(await app.load(path),undefined);
  }
 });
+test('Enlaces incluye el acceso público de Análisis y precarga su QR para mostrarlo sin red',async()=>{
+ const dialog=fs.readFileSync('index.html','utf8').split('<dialog id="skLinksDialog"')[1].split('</dialog>')[0];
+ const links=[...dialog.matchAll(/<details name="skAppLinks">([\s\S]*?)<\/details>/g)]
+  .map(m=>m[1]).filter(panel=>panel.includes('<summary>Análisis de datos</summary>'));
+ assert.equal(links.length,1);
+ const href=links[0].match(/<a href="([^"]+)"/)[1];
+ assert.equal(new URL(href,scope+'index.html?source=pwa').href,scope+'analisis/');
+ assert.match(links[0],/data-copy-link aria-label="Copiar enlace de Análisis de datos"/);
+ const qr=links[0].match(/<img src="([^"]+)"/)[1];
+ assert.equal(qr,'branding/app-links/analisis.svg');
+ assert.ok(fs.existsSync(qr));
+ const app=fixture();await app.install();app.offline();
+ assert.equal(await (await app.load(qr,'no-cors')).text(),'analisis.svg');
+});
