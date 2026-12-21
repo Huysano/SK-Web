@@ -2,7 +2,7 @@
 // Navegación principal
 (()=>{
 'use strict';
-const modules={personQuery:'person-query.js?v=20261020-person-query-fix-1',optionCatalog:'form-option-catalog.js?v=20261221-criterios-1'};
+const modules={personQuery:'person-query.js?v=20261020-person-query-fix-1',optionCatalog:'form-option-catalog.js?v=20261221-095733'};
 let currentView='home';
 const trail=[];
 let viewObserver;
