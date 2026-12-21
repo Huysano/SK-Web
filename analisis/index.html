@@ -9,12 +9,12 @@
  <meta name="referrer" content="no-referrer">
  <link rel="icon" type="image/svg+xml" sizes="any" href="icono-analisis.svg">
  <link rel="apple-touch-icon" sizes="180x180" href="icono-analisis-180.png">
- <link rel="stylesheet" href="styles.css?v=f76de2c823">
+ <link rel="stylesheet" href="styles.css?v=e7bdbf60fb">
  <link rel="stylesheet" href="maquinas.css?v=d4155a7679">
- <link rel="stylesheet" href="consulta.css?v=47c43cbc60">
+ <link rel="stylesheet" href="consulta.css?v=8973dfdab6">
  <link rel="stylesheet" href="metricas.css?v=faf121d1f7">
- <link rel="stylesheet" href="movil.css?v=cece23df46">
- <link rel="stylesheet" href="columnas.css?v=1673fc0c7f">
+ <link rel="stylesheet" href="movil.css?v=76517ae87d">
+ <link rel="stylesheet" href="columnas.css?v=885083ea11">
  <script src="columnas.js?v=49d9d1cdb5" defer></script>
  <script src="../sync-config.js?v=9056f91c3b" defer></script>
  <script src="datos.js?v=7e1327a353" defer></script>
@@ -28,11 +28,10 @@
 </head>
 <body>
  <template id="icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5v12H3zM7 20v-8h10v8M7 16h10"/></svg></template>
- <header class="entorno"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 4 16 4 16 0V5M4 12c0 4 16 4 16 0"/></svg><strong>BASE REAL</strong><span>Análisis de datos · Solo lectura</span></header>
  <section id="acceso" aria-label="Ingreso a Análisis">
   <form class="tarjeta" id="login" autocomplete="off">
    <img src="icono-analisis.svg" width="82" height="82" alt="SK DESMIN">
-   <div class="ceja">SK · DESMIN</div>
+   <div class="ceja">SK · DESMIN · SOLO LECTURA</div>
    <h1>Análisis de datos</h1>
    <p>Ingresa con tu acceso de consulta o con tu cuenta de administrador de SK Web.</p>
    <label>Documento o usuario<input id="usuario" type="text" required maxlength="100" autocomplete="off" autocapitalize="none" autofocus></label>
@@ -56,7 +55,7 @@
   </aside>
   <main>
    <div class="encabezado">
-    <div><div class="ceja">ANÁLISIS DE INVENTARIO</div><h1 id="titulo"></h1></div>
+    <div><div class="ceja"><span>ANÁLISIS DE INVENTARIO · </span>SOLO LECTURA</div><h1 id="titulo"></h1></div>
      <div class="recarga"><span id="horaCorte"></span><button class="principal" id="recargar"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.4-6.2L3 8m0-6v6h6"/></svg>Actualizar</button></div>
     <button hidden id="exportar" disabled title="Guardar todas las páginas de la consulta en un archivo CSV"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Exportar CSV</button>
    </div>
@@ -137,7 +136,7 @@
  </div>
  <dialog id="fichasR" aria-labelledby="tituloFichas">
   <div class="detalle-cabecera">
-   <div><div class="ceja">BASE REAL · SOLO LECTURA</div><h2 id="tituloFichas">Fichas de activos</h2></div>
+   <div><div class="ceja">SOLO LECTURA</div><h2 id="tituloFichas">Fichas de activos</h2></div>
    <button id="cerrarFichas">Volver al catálogo</button>
   </div>
   <p id="origenFichas" class="fuenteLocal" hidden></p>
@@ -157,7 +156,7 @@
  </dialog>
  <dialog id="activoDetalle" aria-labelledby="nombreActivo">
   <div class="detalle-cabecera">
-   <div><div class="ceja">BASE REAL · FICHA DE ACTIVO · SOLO LECTURA</div><h2 id="nombreActivo"></h2></div>
+   <div><div class="ceja">FICHA DE ACTIVO · SOLO LECTURA</div><h2 id="nombreActivo"></h2></div>
    <button id="volverFichas" autofocus>Volver a la lista</button>
   </div>
   <p class="fuenteLocal" id="origenActivo" hidden></p>
@@ -166,7 +165,7 @@
   <div id="movimientosActivo" hidden><button class="principal" id="consumosActivo">Ver consumos de Producción</button></div>
  </dialog>
  <dialog id="detalle" aria-labelledby="registro">
-  <div class="detalle-cabecera"><div><div class="ceja">BASE REAL · SOLO LECTURA</div><h2 id="registro"></h2></div><button id="volver">Cerrar</button></div>
+  <div class="detalle-cabecera"><div><div class="ceja">SOLO LECTURA</div><h2 id="registro"></h2></div><button id="volver">Cerrar</button></div>
   <dl id="campos"></dl>
  </dialog>
 </body>

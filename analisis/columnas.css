@@ -14,7 +14,7 @@
  table.medirSK colgroup.anchosSK{display:none}
  table.medirSK tr :is(th,td),table.medirSK tr :is(th,td) *{width:auto!important;min-width:0!important;max-width:none!important;white-space:nowrap!important;overflow-wrap:normal!important}
  table.medirSK .divisorSK{visibility:hidden}
- #panel main:has(#general:not([hidden]) #equipos:not([hidden])){display:flex;flex-direction:column;height:calc(100vh - var(--alto));min-height:600px}
+ #panel main:has(#general:not([hidden]) #equipos:not([hidden])){display:flex;flex-direction:column;height:100vh;min-height:600px}
  #general #equipos{overflow:hidden;min-height:190px}
  #general #tablaEquipos{overflow:auto;min-height:0}
  #general #tablaEquipos th{top:0}

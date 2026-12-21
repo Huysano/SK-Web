@@ -1,4 +1,4 @@
-:root{--nav:207px;--alto:34px}
+:root{--nav:207px}
 aside{padding:16px 12px 12px}
 aside .marca{margin:0 2px 18px}
 aside #paginas{display:grid;align-items:center;gap:2px;padding:0 0 15px;border:0;border-bottom:1px solid #ffffff29;margin:0 0 16px;background:none;border-radius:0}
@@ -10,7 +10,7 @@ aside #bodegas button{height:39px;min-height:37px}
 .usuario strong{padding-top:12px}
 .usuario small{margin-bottom:6px}
 #panel main{padding:14px 20px 10px}
-#panel main:has(#general:not([hidden]) #consulta:not([hidden])){display:flex;flex-direction:column;height:calc(100vh - var(--alto));min-height:580px}
+#panel main:has(#general:not([hidden]) #consulta:not([hidden])){display:flex;flex-direction:column;height:100vh;min-height:580px}
 #general,#vistaDatos{display:flex;flex-direction:column;min-height:0;flex:1}
 #panel .encabezado{margin:0 0 10px}
 .encabezado h1{font-size:25px;line-height:1.1}

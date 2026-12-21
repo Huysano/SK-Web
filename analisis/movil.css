@@ -1,10 +1,8 @@
 @media (max-width:940px){
- :root{--nav:0px;--alto:32px;--margen:clamp(10px,3vw,20px);--toque:44px;scrollbar-gutter:auto;-webkit-text-size-adjust:100%}
+ :root{--nav:0px;--margen:clamp(10px,3vw,20px);--toque:44px;scrollbar-gutter:auto;-webkit-text-size-adjust:100%}
  body{padding-bottom:env(safe-area-inset-bottom);overflow-wrap:anywhere}
  body:has(dialog[open]){overflow:hidden}
- .entorno{gap:6px;font-size:12px;white-space:nowrap}
- .entorno span{padding-left:9px;margin-left:3px}
- #acceso{min-height:calc(100svh - var(--alto));padding:var(--margen)}
+ #acceso{min-height:100svh;padding:var(--margen)}
  #login{padding:24px clamp(18px,5vw,32px)}
  #login :is(input,button),#general .acciones :is(#filtrosEquipo,#filtrosGeneral) :is(input,select),#historia :is(input,select),#fichasR .filtrosFichas :is(input,select),#consulta #ordenR{
   width:100%;min-width:0;max-width:100%;height:var(--toque);font-size:16px;padding-inline:9px
@@ -59,7 +57,7 @@
  #consultar{width:100%;height:var(--toque)}
 
  /* Resumen y estadísticas de la selección. */
- #panorama,#general #indicadores,#consulta,#consulta .receptores{scroll-margin-top:calc(var(--alto) + 10px)}
+ #panorama,#general #indicadores,#consulta,#consulta .receptores{scroll-margin-top:10px}
  #general:has(#elemento:not(:placeholder-shown)) #vistaDatos:has(#panorama:not([hidden])){display:flex;flex-direction:column;gap:10px}
  #general:has(#elemento:not(:placeholder-shown)) #vistaDatos:has(#panorama:not([hidden])) #consulta{order:-1;flex:none}
  #panorama .donaSK{gap:8px;padding:12px}
@@ -171,7 +169,7 @@
  aside .usuario strong{font-size:13px}
  #panel .recarga{display:contents}
  #panel .encabezado{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
- #panel .encabezado .ceja{display:none}
+ #panel .encabezado .ceja span{display:none}
  #horaCorte{grid-column:1;grid-row:2;font-size:11.5px}
  #recargar,#exportar{grid-column:2;grid-row:1/3}
  #general #filtrosGeneral,#filtrosEquipo,#historia #filtros{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px}
@@ -232,8 +230,6 @@
 }
 
 @media (max-width:400px){
- .entorno{font-size:11px}
- .entorno strong{letter-spacing:.5px}
  aside #bodegas svg{display:none}
  aside #paginas button{font-size:12px}
  aside #bodegas button{font-size:11.5px}
