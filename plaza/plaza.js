@@ -2123,14 +2123,42 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     $('#personQueryStatus').textContent=invalid?'La fecha inicial debe ser anterior o igual a la fecha final.':!historyPersonId?'Selecciona un funcionario.':
       rows.length+(rows.length===1?' movimiento':' movimientos');
     $('#personMovements').innerHTML=historyPersonId&&!invalid?(rows.map(queryMovementCard).join('')||'<p>No hay movimientos en este rango.</p>'):'';
-    const totals=new Map();
-    for(const row of rows){
-      if(!movementUsable(row)||['INGRESO','DEVOLUCIÓN','REVERSIÓN'].includes(row.queryType)||row.reversed===true||row.reversado===true)continue;
-      const key=row.itemId||row.itemName,entry=totals.get(key)||{name:movementItem(row),quantity:0,count:0};
-      entry.quantity+=Number(row.quantity??1)||0;entry.count++;totals.set(key,entry);
+    // El historial incluye movimientos de transporte. Los subtotales son solo para quien recibe.
+    const recipient=(data.personal||[]).find(p=>p.id===historyPersonId);
+    const delivered=new Map(),borrowed=new Map();
+    const reversedIds=new Set(rows.filter(r=>r.reversalOf&&movementUsable(r)&&validQueryRow(r)).map(r=>r.reversalOf));
+    function personalGroup(row){
+      if(!movementUsable(row)||!validQueryRow(row)||row.reversalOf||row.reversalMovementId||
+        row.reversedAt||reversedIds.has(row.id)||row.confirmed===false)return null;
+      const id=String(row.recipientId??'').trim(),doc=String(row.recipientDocument??'').trim();
+      if(id?id!==String(historyPersonId):!doc||doc!==String(recipient?.documento??'').trim())return null;
+      if(row.sourceDeliveryId||row.destinationWarehouseId||row.sourceWarehouseId||row.sourceWarehouseMovementId||
+        row.sourceLoanId||row.loanId||row.destinationMine)return null;
+      const types=[row.exitKind,row.deliveryType,row.movementType,row.kind].map(norm).filter(Boolean);
+      if(types.some(t=>!['delivery','entrega','loan','prestamo'].includes(t)))return null;
+      if(types.some(t=>t==='prestamo'||t==='loan'))return borrowed;
+      if(row.assetId||row.destinationArea)return null;
+      const dest=norm(row.destination).replace(/\s+/g,' ');
+      if(/^(?:produccion|inventario de produccion|bodega (?:de )?produccion(?:\s*[-–—]?\s*(?:n\.?|nivel)\s*4)?|bodega (?:de )?(?:desmin|sostenimiento|obras civiles|selectivos))$/.test(dest))return null;
+      return delivered;
     }
-    $('#personTotals').innerHTML=historyPersonId&&!invalid?'<h3>ELEMENTOS RECIBIDOS EN EL RANGO</h3>'+[...totals.values()].sort((a,b)=>b.quantity-a.quantity)
-      .map(entry=>`<article><div><b>${esc(entry.name)}</b><span>Cantidad: ${esc(entry.quantity)} · Entregas: ${entry.count}</span></div></article>`).join(''):'';
+    for(const row of rows){
+      const group=personalGroup(row);
+      if(!group)continue;
+      const key=row.itemId||row.itemName,entry=group.get(key)||{name:movementItem(row),quantity:0,count:0};
+      const quantity=Number(row.quantity??1);
+      if(!Number.isFinite(quantity)||quantity<=0)continue;
+      entry.quantity+=quantity;entry.count++;group.set(key,entry);
+    }
+    function personalSummary(group,title,unit){
+      const cards=[...group.values()].sort((a,b)=>b.quantity-a.quantity).map(entry=>
+        '<article><div><b>'+esc(entry.name)+'</b><span>Cantidad: '+esc(entry.quantity)+' · '+unit+': '+esc(entry.count)+'</span></div></article>').join('');
+      return '<h3>'+title+'</h3>'+(cards||'<p>Sin registros en este período.</p>');
+    }
+    $('#personTotals').innerHTML=historyPersonId&&!invalid?
+      personalSummary(delivered,'ENTREGAS EN EL PERÍODO','Entregas')+
+      personalSummary(borrowed,'PRÉSTAMOS EN EL PERÍODO','Préstamos')+
+      (borrowed.size?'<p>Incluye los préstamos ya devueltos. Consulta los pendientes en Retorno de elementos.</p>':''):'';
     const person=(data.personal||[]).find(p=>p.id===historyPersonId);$('#personHistoryTitle').textContent=person?`ENTREGAS Y ASIGNACIONES · ${person.nombre||person.documento}`:'ENTREGAS Y ASIGNACIONES';
     renderAssignedAssets(queryAssignedAssets(select.value));
   }

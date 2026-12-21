@@ -1,3 +1,4 @@
+// SK: permisos de criterios v1
 // Catálogo compartido: los criterios manuales también están disponibles en Producción.
 (()=>{
  const norm=v=>String(v??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
@@ -34,12 +35,13 @@
   return changes;
  }
  async function applyDeletion(changes){
+  if(!window.SKAdminAuth?.canManageCriteria?.())throw new Error('Solo el administrador maestro puede retirar repuestos.');
   window.SKAdminAuth?.requireActive?.();
   await new Promise((resolve,reject)=>{const tx=db.transaction(deletionStores,'readwrite');for(const store of deletionStores)for(const row of changes[store]||[])tx.objectStore(store).put(row);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('No se pudo eliminar el repuesto'))});
  }
  let cleaning=false;
  async function cleanDeletedSpareHistory(){
-  if(cleaning||!window.SKAdminAuth?.isAdmin?.())return;cleaning=true;
+  if(cleaning||!window.SKAdminAuth?.canManageCriteria?.())return;cleaning=true;
   try{
    const values=await Promise.all(deletionStores.map(all)),snapshot=Object.fromEntries(deletionStores.map((key,i)=>[key,values[i]]));let changed=false;
    for(const item of snapshot.inventoryCriteria.filter(row=>row.deleted&&row.permanentSpareDeleted&&row.isYtSpare)){

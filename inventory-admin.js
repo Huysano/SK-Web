@@ -1,3 +1,4 @@
+// SK: permisos de criterios v1
 // Administración de inventarios
 (()=>{
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -267,7 +268,13 @@ function bindValidation(f){
  const update=()=>{if(f.dataset.validationAttempted)validateInventory(f)};
  f.addEventListener('input',update);f.addEventListener('change',update);
 }
-function mount(){if(document.querySelector('#inventoryItems'))return;injectStyle();const main=document.querySelector('main');if(!main)return;const sec=document.createElement('section');sec.id='inventoryItems';sec.className='view';sec.innerHTML=`<div class="sectionHead invCatalogHeader"><h2 id="inventoryCatalogTitle">Elementos de inventario</h2>
+const canManage=()=>window.SKAdminAuth?.canManageCriteria?.()===true;
+const criteriaDenied='Solo el administrador maestro puede gestionar los criterios de inventario.';
+function requireCriteria(){
+ if(!canManage())throw new Error(criteriaDenied);
+ window.SKAdminAuth.requireActive?.();
+}
+function mount(){if(!canManage())return;if(document.querySelector('#inventoryItems'))return;injectStyle();const main=document.querySelector('main');if(!main)return;const sec=document.createElement('section');sec.id='inventoryItems';sec.className='view';sec.innerHTML=`<div class="sectionHead invCatalogHeader"><h2 id="inventoryCatalogTitle">Elementos de inventario</h2>
 <div class="invToolbar invCatalogTabs" role="group" aria-label="Tipo de criterio de inventario"><button type="button" data-catalog-kind="common" aria-pressed="true">ELEMENTOS COMUNES</button><button type="button" data-catalog-kind="spare" aria-pressed="false">CRITERIOS YT/COLUMNA</button><button type="button" id="inventoryHelpToggle" class="invCatalogInfo" aria-label="Información sobre los criterios de inventario" aria-expanded="false" aria-controls="inventoryCatalogHelp">i</button></div></div>
 <div class="invWarehouseButtons" role="group" aria-label="Editar cantidades por bodega">${warehouseOptions()}</div>
 <p id="inventoryCatalogHelp" class="hint" hidden>Elige primero Elemento común o Repuesto YT o Columna. Los repuestos quedan disponibles en Plaza Blending y en Consumo de Producción según su tipo. En Plaza Blending se agrupan automáticamente; cada ítem conserva su existencia.</p><div id="spareCatalogFilter" class="invSpareFilters" role="group" aria-label="Tipo de repuesto" hidden><button type="button" data-spare-filter="YT 29" aria-pressed="false">YT29</button><button type="button" data-spare-filter="YT 28" aria-pressed="false">YT28</button><button type="button" data-spare-filter="Columna 29" aria-pressed="false">COLUMNA 29</button><button type="button" data-spare-filter="Columna 28" aria-pressed="false">COLUMNA 28</button></div><div class="invToolbar"><input id="inventoryItemSearch" type="search" aria-label="Buscar elemento" placeholder="Buscar elemento…" autocomplete="off"><span id="inventoryItemCount" class="invBadge"></span></div><div class="invGrid"><div id="inventoryItemList" class="invList"></div><form id="inventoryItemForm" novalidate><input type="hidden" name="id"><div class="invFormHeading"><h3 id="inventoryFormTitle">Datos del elemento</h3><button type="button" id="newInventoryItem">Limpiar formulario</button></div><p id="inventoryValidationSummary" class="invValidationSummary" role="alert" hidden></p><input name="itemKind" type="hidden" value="common"><input name="isYtSpare" type="checkbox" hidden><input type="hidden" name="spareEquipment" value="YT 29" disabled>
@@ -287,7 +294,7 @@ function mount(){if(document.querySelector('#inventoryItems'))return;injectStyle
 <button type="button" id="inventoryReferenceOpen" aria-label="Ver imagen o ficha técnica en otra pestaña" disabled>VER</button></div>
 <h3>¿Qué operaciones permite?</h3><div class="invPerms">${sw('allowAssignment','Asignaciones','checked')}${sw('allowLoan','Préstamos')}${sw('allowTransfer','Traslados','checked')}${sw('allowRemission','Remisiones','checked')}${sw('fractionable','Permite entrega fraccionada')}<label class="invContainerUnit" hidden>Unidad contenedora<input name="containerUnit" placeholder="Rollo, carrete, galón…" disabled></label></div><div class="invActions"><button type="submit" id="inventoryItemSave">Guardar elemento</button><button type="button" id="inventoryItemDeactivate" class="invDanger" hidden>Retirar elemento</button><button type="button" id="inventoryItemCancel" class="adminFormCancel">CANCELAR</button></div><p id="inventoryItemStatus" class="status" hidden></p></form></div>`;main.append(sec);bind();syncSwitchText(sec);syncFractionableField(sec);syncFixedAssetFields(sec);syncSpareFields(sec.querySelector("form"));render()}
 let renderVersion=0;
-async function render(){
+async function render(){if(!canManage())return;
  const form=document.querySelector('#inventoryItemForm');
  if(!form||typeof all!=='function'||typeof db==='undefined'||!db)return;
  const count=document.querySelector('#inventoryItemCount'),list=document.querySelector('#inventoryItemList');
@@ -295,7 +302,7 @@ async function render(){
  if(list&&list.dataset.scope!==scope){
   list.dataset.scope=scope;list.textContent='';if(count)count.textContent='';
  }
- const version=++renderVersion,[criteria,assets]=await Promise.all([all('inventoryCriteria'),catalogKind==='common'?all('assets'):[]]);if(version!==renderVersion)return;
+ const version=++renderVersion,[criteria,assets]=await Promise.all([all('inventoryCriteria'),catalogKind==='common'?all('assets'):[]]);if(version!==renderVersion||!canManage())return;
  const q=norm(document.querySelector('#inventoryItemSearch')?.value),active=criteria.filter(x=>!x.deleted&&x.active!==false&&(catalogKind==='spare'?x.isYtSpare:!x.isYtSpare)&&(catalogKind!=='spare'||x.spareEquipment===currentSpareType()));
  const registeredNames=new Set(active.flatMap(x=>[itemName(x),itemSecondary(x),itemTertiary(x)].map(norm).filter(Boolean))),registeredIds=new Set(active.map(x=>x.id)),classes=new Map();
  for(const asset of catalogKind==='spare'?[]:assets){
@@ -325,7 +332,7 @@ function syncResultSelection(form){
   else row.removeAttribute('aria-current');
  });
 }
-function createClassCriterion(name,fromCatalog=false){
+function createClassCriterion(name,fromCatalog=false){if(!canManage())return;
  if(!fromCatalog)reset();
  const form=document.querySelector('#inventoryItemForm');form.dataset.sourceClass=name;syncResultSelection(form);form.elements.name.value=name;form.elements.isFixedAsset.checked=true;syncSwitchText(form);syncFixedAssetFields(form);
  const status=document.querySelector('#inventoryItemStatus');status.hidden=false;
@@ -360,10 +367,11 @@ function nameConflict(criteria,candidates,id){
  }
 }
 async function openNewClass(rawName){
- if(!window.SKAdminAuth?.isAdmin())throw new Error('Solo el administrador puede agregar clases.');
+ requireCriteria();
  const name=String(rawName||'').trim().replace(/\s+/g,' ');
  if(!name)throw new Error('Escribe el nombre de la clase.');
  const conflict=nameConflict(await all('inventoryCriteria'),criterionNames({name}));
+ requireCriteria();
  if(conflict)throw new Error(conflict.message);
  if(saving)throw new Error('Espera a que termine de guardarse el criterio actual.');
  openKind('common');
@@ -371,13 +379,14 @@ async function openNewClass(rawName){
  createClassCriterion(name,true);
 }
 async function saveClassCriterion(item){
- if(!window.SKAdminAuth?.isAdmin())throw new Error('Solo el administrador puede agregar clases.');
+ requireCriteria();
  window.SKAdminAuth.requireActive?.();
  await inventoryTransaction(['inventoryCriteria'],(tx,abort)=>{
   const table=tx.objectStore('inventoryCriteria'),read=table.getAll();
   read.onsuccess=()=>{
    const conflict=nameConflict(read.result,criterionNames(item));
    if(conflict)return abort(conflict.message);
+   if(!canManage())return abort(criteriaDenied);
    table.add(item);
   };
  });
@@ -389,11 +398,11 @@ function syncSpareFilterButtons(){
  const form=document.querySelector('#inventoryItemForm'),title=document.querySelector('#inventoryFormTitle');
  if(title&&form)title.textContent=form.elements.isYtSpare.checked?'Datos del repuesto · '+type.replace('YT ','YT'):'Datos del elemento';
 }
-function selectSpareType(type){
+function selectSpareType(type){if(!canManage())return;
  if(saving||!window.SKSpareGroups.types.includes(type)||type===currentSpareType())return;
  const form=document.querySelector('#inventoryItemForm');form.elements.spareEquipment.value=type;document.querySelector('#inventoryItemSearch').value='';syncSpareFields(form);render();
 }
-function openKind(kind){catalogKind=kind==='spare'?'spare':'common';mount();const spare=catalogKind==='spare',sec=document.querySelector('#inventoryItems');sec.dataset.catalogKind=catalogKind;document.querySelector('#inventoryCatalogTitle').textContent=spare?'CRITERIOS YT/COLUMNA':'Elementos de inventario';document.querySelector('#inventoryFormTitle').textContent=spare?'Datos del repuesto':'Datos del elemento';document.querySelector('#spareCatalogFilter').hidden=!spare;syncSpareFilterButtons();document.querySelector('#inventoryItemSearch').value='';sec.querySelectorAll('[data-catalog-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.catalogKind===catalogKind)));reset();render();window.dispatchEvent(new Event('skweb-inventory-kind'));}
+function openKind(kind){if(!canManage())return;catalogKind=kind==='spare'?'spare':'common';mount();const spare=catalogKind==='spare',sec=document.querySelector('#inventoryItems');sec.dataset.catalogKind=catalogKind;document.querySelector('#inventoryCatalogTitle').textContent=spare?'CRITERIOS YT/COLUMNA':'Elementos de inventario';document.querySelector('#inventoryFormTitle').textContent=spare?'Datos del repuesto':'Datos del elemento';document.querySelector('#spareCatalogFilter').hidden=!spare;syncSpareFilterButtons();document.querySelector('#inventoryItemSearch').value='';sec.querySelectorAll('[data-catalog-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.catalogKind===catalogKind)));reset();render();window.dispatchEvent(new Event('skweb-inventory-kind'));}
 // Algunos criterios de activos anteriores a la app conservan las banderas del catálogo importado.
 const legacyAssetFlags={usesSerial:'CI_USA_SERIAL',usesLength:'CI_USA_LARGO',usesModel:'CI_USA_MODELO',usesManufacturer:'CI_USA_FABRICANTE',requiresInternalMark:'CI_REQUIERE_MARCA_INTERNA'};
 function storedFlag(item,key){
@@ -403,10 +412,10 @@ function storedFlag(item,key){
 }
 let editVersion=0,lastSavedItemId='';
 function reset(){lastSavedItemId='';editVersion++;const f=document.querySelector('#inventoryItemForm'),type=currentSpareType();clearValidation(f);delete f.elements.unit.dataset.fixedUnit;delete f.elements.unit.dataset.nonFixedUnit;f.reset();loadSizeFields(f);syncReferenceButton(f);f.elements.spareEquipment.value=type;f.elements.id.value='';delete f.dataset.sourceClass;f.elements.isFixedAsset.disabled=false;syncResultSelection(f);f.elements.isYtSpare.checked=catalogKind==='spare';if(catalogKind==='spare')f.elements.unit.value='Unidad';f.elements.allowAssignment.checked=true;f.elements.allowLoan.checked=false;f.elements.allowTransfer.checked=true;f.elements.allowRemission.checked=true;syncSwitchText(f);syncFractionableField(f);syncFixedAssetFields(f);syncSpareFields(f);document.querySelector('#inventoryItemSave').textContent='Guardar elemento';document.querySelector('#inventoryItemDeactivate').hidden=true;document.querySelector('#inventoryItemStatus').hidden=true}
-async function edit(id){const version=++editVersion;const criteria=await all('inventoryCriteria'),x=criteria.find(r=>r.id===id);if(!x||version!==editVersion)return;const f=document.querySelector('#inventoryItemForm');clearValidation(f);delete f.elements.unit.dataset.fixedUnit;delete f.elements.unit.dataset.nonFixedUnit;for(const [n,v] of Object.entries({id:x.id,name:itemName(x),unit:itemUnit(x),secondaryName:itemSecondary(x),tertiaryName:itemTertiary(x),referenceUrl:x.referenceUrl||'',spareEquipment:x.spareEquipment||"YT 29",spareItemNumber:x.spareItemNumber||"",spareItemName:x.spareItemName||"",sparePartCode:x.sparePartCode||"",spareApplication:x.spareApplication||""}))if(f.elements[n])f.elements[n].value=v;loadSizeFields(f,x);syncReferenceButton(f);delete f.dataset.sourceClass;f.elements.isFixedAsset.disabled=false;syncResultSelection(f);boolFields.forEach(n=>f.elements[n].checked=storedFlag(x,n));syncSwitchText(f);syncFractionableField(f);syncFixedAssetFields(f);syncSpareFields(f);if(f.elements.fractionable.checked)f.elements.containerUnit.value=x.containerUnit||'';document.querySelector('#inventoryItemSave').textContent='Guardar cambios';document.querySelector('#inventoryItemDeactivate').hidden=false;document.querySelector('#inventoryItemDeactivate').textContent=x.isYtSpare?'Eliminar repuesto':'Retirar elemento';await render();if(version===editVersion)f.scrollIntoView({behavior:'smooth',block:'start'})}
+async function edit(id){if(!canManage())return;const version=++editVersion;const criteria=await all('inventoryCriteria'),x=criteria.find(r=>r.id===id);if(!x||version!==editVersion||!canManage())return;const f=document.querySelector('#inventoryItemForm');clearValidation(f);delete f.elements.unit.dataset.fixedUnit;delete f.elements.unit.dataset.nonFixedUnit;for(const [n,v] of Object.entries({id:x.id,name:itemName(x),unit:itemUnit(x),secondaryName:itemSecondary(x),tertiaryName:itemTertiary(x),referenceUrl:x.referenceUrl||'',spareEquipment:x.spareEquipment||"YT 29",spareItemNumber:x.spareItemNumber||"",spareItemName:x.spareItemName||"",sparePartCode:x.sparePartCode||"",spareApplication:x.spareApplication||""}))if(f.elements[n])f.elements[n].value=v;loadSizeFields(f,x);syncReferenceButton(f);delete f.dataset.sourceClass;f.elements.isFixedAsset.disabled=false;syncResultSelection(f);boolFields.forEach(n=>f.elements[n].checked=storedFlag(x,n));syncSwitchText(f);syncFractionableField(f);syncFixedAssetFields(f);syncSpareFields(f);if(f.elements.fractionable.checked)f.elements.containerUnit.value=x.containerUnit||'';document.querySelector('#inventoryItemSave').textContent='Guardar cambios';document.querySelector('#inventoryItemDeactivate').hidden=false;document.querySelector('#inventoryItemDeactivate').textContent=x.isYtSpare?'Eliminar repuesto':'Retirar elemento';await render();if(version===editVersion)f.scrollIntoView({behavior:'smooth',block:'start'})}
 let saving=false;
 async function save(e){
- e.preventDefault();if(saving)return;
+ e.preventDefault();if(!canManage())return;if(saving)return;
  const f=e.currentTarget,status=document.querySelector('#inventoryItemStatus'),button=document.querySelector('#inventoryItemSave'),cancel=document.querySelector('#inventoryItemCancel');
  syncSpareFields(f);syncSizeFields(f);if(!validateInventory(f,true))return;
  saving=true;button.disabled=cancel.disabled=true;syncSpareFilterButtons();let committed=false;
@@ -440,6 +449,7 @@ async function save(e){
  }
  if(!name)throw new Error('Escribe el nombre del elemento.');
  f.inert=true;
+ requireCriteria();
  const creatingClass=!id&&f.dataset.sourceClass&&item.isFixedAsset;
  if(creatingClass)await saveClassCriterion(item);
  else await put('inventoryCriteria',item);
@@ -457,12 +467,14 @@ async function save(e){
  }finally{f.inert=false;saving=false;button.disabled=cancel.disabled=false;syncSpareFilterButtons()}
 }
 
-async function deactivate(){
+async function deactivate(){if(!canManage())return;
  const f=document.querySelector('#inventoryItemForm'),id=f.elements.id.value;if(!id)return;
  const criteria=await all('inventoryCriteria'),item=criteria.find(x=>x.id===id);if(!item)return;
+ if(!canManage())return;
  if(item.isYtSpare){
   if(!confirm(`¿Eliminar “${itemName(item)||'este repuesto'}”?\n\nSe eliminarán el repuesto, sus existencias y sus ingresos, entregas y consumos asociados. No conservará historial. Esta operación no se puede deshacer.`))return;
   const api=window.SKSpareCatalog,values=await Promise.all(api.deletionStores.map(all)),snapshot=Object.fromEntries(api.deletionStores.map((key,i)=>[key,values[i]]));
+  if(!canManage())return;
   await api.applyDeletion(api.deletionPlan(item,snapshot,new Date().toISOString()));
  }else{
   if(!confirm(`¿Retirar “${itemName(item)||'este elemento'}”?\n\nDejará de estar disponible para ingresos, entregas y existencias. Los movimientos históricos se conservarán.`))return;
@@ -506,6 +518,7 @@ function bind(){
  criterionForm.addEventListener('change',()=>{lastSavedItemId=''});
  document.querySelectorAll('[data-quantity-warehouse]').forEach(button=>{
   button.addEventListener('click',()=>{
+   if(!canManage())return;
    const warehouse=button.dataset.quantityWarehouse;
    const itemId=criterionForm.elements.id.value||lastSavedItemId;
    const query=!itemId?document.querySelector('#inventoryItemSearch').value.trim():'';
@@ -732,7 +745,7 @@ async function pullWarehouse(warehouse){
 const queueKey=(warehouse,itemId)=>warehouse==='plaza'?itemId:[warehouse,itemId];
 function queueQuantity(warehouse,itemId,quantity,observed,opening=false){
  window.SKAdminAuth?.requireActive?.();
- if(!window.SKAdminAuth?.isAdmin?.())throw new Error('Solo un administrador puede editar cantidades desde SK Web.');
+ requireCriteria();
  if(!Object.hasOwn(warehouseNames,warehouse))throw new Error('Bodega desconocida.');
  if(!Number.isFinite(quantity)||quantity<0||quantity>Number.MAX_SAFE_INTEGER)
   throw new Error('El saldo final debe estar entre cero y '+Number.MAX_SAFE_INTEGER+'.');
@@ -743,6 +756,7 @@ function queueQuantity(warehouse,itemId,quantity,observed,opening=false){
   const stocks=tx.objectStore(table).getAll();
   const existing=queue.get(id);
   existing.onsuccess=()=>{
+   if(!canManage())return abort(criteriaDenied);
    const current=stocks.result.find(row=>row.itemId===itemId);
    if(!canAdjustQuantity(item.result,current,warehouse))return abort('El criterio ya no permite editar la cantidad.');
    if((quantityFlag(item.result.isYtSpare)||warehouse!=='plaza'&&!quantityFlag(item.result.fractionable))&&!Number.isSafeInteger(quantity))
@@ -781,18 +795,14 @@ function settleQuantity(adjustment,confirmed,conflict,receipt){
   };
  });
 }
-async function syncQuantities(){
+async function syncQuantities(){if(!canManage())return;
  const adjustments=(await all(quantityAdjustments)).filter(row=>!row.syncError);
  if(!adjustments.length)return;
  const criteria=new Map((await all('inventoryCriteria')).map(item=>[item.id,item]));
  for(const row of adjustments){
   // Validación del registro pendiente
   if(row.recordedBy&&row.recordedBy!==window.SKAdminAuth?.user?.()?.username)continue;
-  if(!window.SKAdminAuth?.isAdmin?.()){
-   await settleQuantity(row,null,'Solo un administrador puede editar cantidades desde SK Web.');
-   window.dispatchEvent(new Event('skweb-inventory-refresh'));
-   continue;
-  }
+  if(!canManage())return;
   const item=criteria.get(row.itemId);
   if(item?.syncState==='pending')continue;
   if(fixedCriterion(item)){
@@ -833,7 +843,7 @@ async function openQuantities(options={}){
  const warehouse=options.warehouse||'plaza';
  if(!Object.hasOwn(warehouseNames,warehouse))throw new Error('Bodega desconocida.');
  const warehouseName=warehouseNames[warehouse],external=warehouse!=='plaza',satellite=isSatellite(warehouse);
- if(!window.SKAdminAuth.isAdmin())throw new Error('Solo un administrador puede editar cantidades desde SK Web.');
+ requireCriteria();
  const table=stockTable(warehouse);
 
  let section=document.querySelector('#inventoryQuantities');
@@ -900,7 +910,7 @@ async function openQuantities(options={}){
  const view=++quantityViewVersion;
  section.querySelector('h2').textContent='Cantidades · '+warehouseName;
  const warehouseSwitch=section.querySelector('#quantityWarehouseSwitch'),snapshotInfo=section.querySelector('.quantitySnapshot');
- const canSwitch=window.SKAdminAuth.isAdmin()&&window.SKAdminAuth.canView('inventoryQuantities');
+ const canSwitch=canManage()&&window.SKAdminAuth.canView('inventoryQuantities');
  warehouseSwitch.hidden=!canSwitch;
  warehouseSwitch.innerHTML=canSwitch?warehouseOptions(warehouse,options.catalogKind==='spare'):'';
  snapshotInfo.hidden=!satellite;snapshotInfo.textContent='';
@@ -1092,7 +1102,7 @@ async function openQuantities(options={}){
   event.preventDefault();
   if(button.disabled||!countField.hidden||!window.SKAdminAuth?.canView?.('inventoryQuantities')||!form.reportValidity())return;
   const id=selected?.id,value=finalQuantity(),raw=quantity.value;
-  if(!window.SKAdminAuth.isAdmin())return;
+  if(!canManage())return;
   if(!id||!Number.isFinite(value)||value<0||value>Number.MAX_SAFE_INTEGER){status.textContent='El saldo final debe estar entre cero y '+Number.MAX_SAFE_INTEGER+'.';return}
   if(quantity.step==='1'&&!Number.isSafeInteger(value)){status.textContent='El elemento requiere cantidades enteras.';return}
   const observed=stock;
@@ -1129,7 +1139,7 @@ async function openQuantities(options={}){
  }else if(options.itemId)status.textContent='Este elemento se controla por ficha o no admite ajuste de cantidad en '+warehouseName+'.';
  if(view!==quantityViewVersion||!canSwitch)return;
  async function updateSnapshot(){
-  if(!satellite||view!==quantityViewVersion||!window.SKAdminAuth.isAdmin())return;
+  if(!satellite||view!==quantityViewVersion||!canManage())return;
   let message='';
   snapshotInfo.textContent='Consultando '+warehouseName+'…';
   try{
@@ -1152,13 +1162,18 @@ async function openQuantities(options={}){
  warehouseSwitch.onclick=async event=>{
   const nextWarehouse=event.target.closest('[data-switch-warehouse]')?.dataset.switchWarehouse;
   if(!nextWarehouse||warehouse===nextWarehouse)return;
-  if(warehouseSwitch.disabled||!window.SKAdminAuth.isAdmin()||!window.SKAdminAuth.canView('inventoryQuantities'))return;
+  if(warehouseSwitch.disabled||!canManage()||!window.SKAdminAuth.canView('inventoryQuantities'))return;
   if(hasQuantityEdit()&&!window.confirm('Hay una cantidad sin guardar en '+warehouseName+'. ¿Descartar ese cambio y pasar a '+warehouseNames[nextWarehouse]+'?'))return;
   const itemId=(selected||lastSavedItem)?.id;
   await openQuantities({...options,warehouse:nextWarehouse,itemId,query:itemId?'':search.value.trim(),fromWarehouseSwitch:true});
   if(document.activeElement===document.body&&section.classList.contains('active'))warehouseSwitch.querySelector('[aria-pressed=true]')?.focus({preventScroll:true});
  };
 }
+window.addEventListener('skadmin-permissions',()=>{
+ if(canManage()){mount();return}
+ ++renderVersion;++editVersion;++quantityViewVersion;lastSavedItemId='';
+ for(const id of ['inventoryItems','inventoryQuantities'])document.getElementById(id)?.remove();
+});
 window.SKInventoryAdmin={mount,warehouseNames,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity,stockForQuery,stockMatrixForQuery};window.addEventListener('load',()=>setTimeout(mount,120));
 })();
 

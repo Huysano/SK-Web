@@ -1,3 +1,4 @@
+// SK: permisos de criterios v1
 // Copia el catálogo de Producción a los criterios de Plaza sin trasladar saldos.
 (()=>{
  const norm=value=>String(value??'').trim().normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/\s+/g,' ');
@@ -35,11 +36,11 @@
  }
  let busy=false;
  async function importCatalog(event){
-  if(busy||!window.SKAdminAuth?.isAdmin?.()||event?.detail?.source!=='api'||event.detail.acknowledged||event.detail.notModified)return;
+  if(busy||!window.SKAdminAuth?.canManageCriteria?.()||event?.detail?.source!=='api'||event.detail.acknowledged||event.detail.notModified)return;
   busy=true;
   try{
    const [parts,criteria,stocks]=await Promise.all(['parts','inventoryCriteria','inventoryStock'].map(all)),changes=plan(parts,criteria,stocks,new Date().toISOString());
-   if(!changes.items.length)return;
+   if(!changes.items.length||!window.SKAdminAuth?.canManageCriteria?.())return;
    // Una transacción evita dejar criterios creados sin sus saldos iniciales.
    await new Promise((resolve,reject)=>{
     window.SKAdminAuth?.requireActive?.();

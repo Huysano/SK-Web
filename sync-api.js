@@ -1,3 +1,4 @@
+// SK: permisos de criterios v1
 // Sincronización automática local-first. Una falla de red nunca impide registrar.
 (()=>{
   const config=()=>window.SK_SYNC_CONFIG||{};let running=false,timer=0,activePromise=null,queued=false,collaboratorRevisionApi='',retryAfter=0,discarding=false,changingRecord=false;
@@ -12,6 +13,7 @@
   const ui=(state,message)=>window.SKAdminSyncUI?.setState?.(state,message);const buttonText=value=>{const button=document.querySelector('#updateAppBtn');if(button){button.setAttribute('aria-label',value);button.title=value}};
   function buttonStart(){const b=document.querySelector('#updateAppBtn');if(!b||b.dataset.busy==='true')return null;b.disabled=true;b.dataset.autoSync='true';b.classList.add('isSyncing');buttonText('Sincronizando datos');return b}
   function buttonStop(b){if(!b||b.dataset.busy==='true')return;delete b.dataset.autoSync;b.disabled=false;b.classList.remove('isSyncing');buttonText('Sincronizar datos')}
+  const canProcess=(store,row)=>window.SKAdminAuth.canWriteInventory(store,row);
   async function pendingSnapshot(){if(typeof repairPersonalIds==='function')await repairPersonalIds();const snapshot={schema:6,updatedAt:new Date().toISOString()};const rows=await Promise.all(stores.map(typeof storedRows==='function'?storedRows:all));stores.forEach((store,index)=>{snapshot[store]=rows[index].filter(row=>row?.syncState==='pending')});return snapshot}
   const pendingStores=typeof localStores==='undefined'?stores:localStores;
   const readAdjustments=()=>typeof quantityAdjustments==='undefined'?Promise.resolve([]):all(quantityAdjustments);
@@ -19,9 +21,10 @@
     if(!window.SKAdminAuth?.ready?.())throw new Error('Ingresa a SK Web Admin para consultar los pendientes.');
     if(typeof db==='undefined'||!db)throw new Error('El almacenamiento local todavía está iniciando. Intenta nuevamente.');
     const rows=await Promise.all(pendingStores.map(typeof storedRows==='function'?storedRows:all));
-    return pendingStores.flatMap((store,index)=>rows[index].filter(row=>row?.syncState==='pending').map(row=>({store,row})));
+    return pendingStores.flatMap((store,index)=>rows[index].filter(row=>row?.syncState==='pending'&&canProcess(store,row)).map(row=>({store,row})));
   }
   async function discardPending(store,row){
+    if(!canProcess(store,row))throw new Error('Solo el administrador maestro puede descartar este cambio de inventario.');
     if(!window.SKAdminAuth?.ready?.())throw new Error('Ingresa a SK Web Admin para descartar un pendiente.');
     if(!pendingStores.includes(store)||!row||row.syncState!=='pending')throw new Error('Selecciona un registro pendiente válido.');
     if(discarding)throw new Error('Ya se está descartando un registro. Espera un momento.');
@@ -35,7 +38,7 @@
         const related=store==='assets'||assetEventStores.includes(store),tx=db.transaction(related?[store,assetProfileStore]:store,'readwrite'),table=tx.objectStore(store),read=table.get(row.id);let failure;
         read.onsuccess=()=>{
           const current=read.result;
-          if(current?.syncState!=='pending'||JSON.stringify(current)!==JSON.stringify(row)){
+          if(current?.syncState!=='pending'||!canProcess(store,current)||JSON.stringify(current)!==JSON.stringify(row)){
             failure=new Error('El registro cambió o ya se sincronizó. Revisa la lista actualizada antes de descartarlo.');tx.abort();return;
           }
           // Local discard only: never send a deletion to the central database.
@@ -113,16 +116,20 @@
       const exchange=(async()=>{
         // La ficha local puede incluir una novedad que otro equipo ya eliminó.
         // La central decide si la novedad recibida es la vigente al aplicarla.
+        if(stores.some(store=>snapshot[store]?.some(row=>!canProcess(store,row))))
+          throw new Error('La sesión cambió. Vuelve a sincronizar los cambios de inventario.');
         const data=snapshot.novelties?.length?{...snapshot,novelties:snapshot.novelties.map(row=>{
           if(!row.datedNovelty||row.noveltyAction)return row;
           const {historyOnly,assetBefore,assetAfter,...event}=row;
           return event;
         })}:snapshot;
         // Los servidores anteriores asignan siempre una marca a las altas del auxiliar.
+        const outgoing=data.inventoryCriteria?.some(row=>row._skPendingUnits)?
+          {...data,inventoryCriteria:data.inventoryCriteria.map(({_skPendingUnits,...row})=>row)}:data;
         const hasTestAsset=snapshot.assets?.some(row=>row.isTestAsset===true);
         const legacyAssistant=snapshot.assets?.some(row=>row.legacyUnmarked===true)&&!window.SKAdminAuth?.isAdmin?.();
         if(snapshot.novelties?.some(otherNoveltyAuthor))throw new Error('La sesión cambió. Vuelve a sincronizar las novedades.');
-        const r=await fetch(c.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({operationalHistoryV1:true,productionBalanceVersions:versions,action:hasTestAsset?'syncTestAssetsV1':legacyAssistant?'syncLegacyAssets':snapshot.personal?.some(row=>row.deleted)?'syncPersonDeletion':snapshot.novelties?.some(row=>row.noveltyAction?.status==='pending')?'syncNoveltyChanges':snapshot.novelties?.some(row=>row.datedNovelty)?'syncDatedNovelties':'sync',key:c.apiKey,token:window.SKAdminAuth?.token?.()||'',since:forceFull||collaboratorRevisionApi!==c.apiUrl?'':(localStorage.getItem('skWebServerUpdatedAt')||''),data}),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
+        const r=await fetch(c.apiUrl,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({operationalHistoryV1:true,productionBalanceVersions:versions,action:hasTestAsset?'syncTestAssetsV1':legacyAssistant?'syncLegacyAssets':snapshot.personal?.some(row=>row.deleted)?'syncPersonDeletion':snapshot.novelties?.some(row=>row.noveltyAction?.status==='pending')?'syncNoveltyChanges':snapshot.novelties?.some(row=>row.datedNovelty)?'syncDatedNovelties':'sync',key:c.apiKey,token:window.SKAdminAuth?.token?.()||'',since:forceFull||collaboratorRevisionApi!==c.apiUrl?'':(localStorage.getItem('skWebServerUpdatedAt')||''),data:outgoing}),signal:controller.signal,redirect:'follow',cache:'no-store',credentials:'omit'});
         if(!r.ok)throw new Error(`El servicio respondió ${r.status}`);
         let result;try{result=await r.json()}catch(error){if(controller.signal.aborted||error?.name==='AbortError')throw error;throw new Error('El servicio devolvió una respuesta incompleta. Pulsa la nube para reintentar.');}
         if(hasTestAsset&&!result?.ok&&/solicitud no válida/i.test(result?.error)){
@@ -304,6 +311,8 @@
       return syncIncomplete(detail.deletionWait,'idle');
     if(detail.waitingForServer&&pending.novelties?.some(row=>row.datedNovelty||row.noveltyAction))
       return syncIncomplete('Novedades guardadas en este dispositivo. Falta actualizar Apps Script para sincronizarlas.','idle');
+    if(stores.some(store=>pending[store].some(row=>!canProcess(store,row)))||(adjustments.length&&!window.SKAdminAuth?.canManageCriteria?.()))
+      return syncIncomplete('Hay cambios de inventario reservados al administrador maestro. Siguen pendientes en este dispositivo.','idle');
     const otherAuthor=pending.novelties?.find(otherNoveltyAuthor);
     if(otherAuthor)
       return syncIncomplete(`Sincronización parcial · ${count} ${count===1?'registro pendiente':'registros pendientes'}. Para enviar las novedades de ${otherAuthor.registeredBy}, inicia sesión con esa cuenta o como administrador.`,'idle');
@@ -338,6 +347,8 @@
     try{
       running=true;ui('syncing');phase('Revisando los cambios guardados en este dispositivo…');
       const snapshot=await pendingSnapshot(),versions=await productionVersions();
+      // Los pendientes reservados no se envían ni se confirman bajo otra cuenta.
+      for(const store of stores)snapshot[store]=snapshot[store].filter(row=>canProcess(store,row));
       if(snapshot.novelties?.some(otherNoveltyAuthor)){
         // Un evento posterior del mismo activo debe conservar su antecedente, incluso al cambiar de cuenta.
         const heldAssets=new Set();

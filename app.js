@@ -1,3 +1,4 @@
+// SK: permisos de criterios v1
 const DB='sk-web-local',VER=10,stores=['personal','assets','novelties','parts','consumptions','incomes','inventoryCriteria','inventoryStock','blendingIncomes','blendingDeliveries','actas'];const quantityAdjustments='inventoryQuantityAdjustments',localStores=[...stores,quantityAdjustments];let db;const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)],uuid=()=>crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`,now=()=>new Date().toISOString();
 const GOOGLE_CLIENT_ID='102740984387-di4t4r2djjc9t4l84b8ttl7cf49ef20g.apps.googleusercontent.com';
 const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.appdata',CLOUD_FILE='sk-web-central.json';let tokenClient,accessToken='';
@@ -51,13 +52,19 @@ async function all(name){
  const affected=new Set(pending.filter(row=>(row.datedNovelty&&!row.historyOnly)||row.noveltyAction?.status==='pending').map(row=>row.assetId));
  return Promise.all(rows.map(async asset=>affected.has(asset.id)?currentAssetProfile(tx,asset):asset));
 }
-function countStore(s){return new Promise((ok,no)=>{const r=db.transaction(s).objectStore(s).count();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}function put(s,o){if(s==='personal'&&!String(o?.id??'').trim())o={...o,id:uuid(),createdAt:o?.createdAt||now(),updatedAt:now(),syncState:'pending'};if(o?.syncState==='pending')window.SKAdminAuth?.requireActive?.();return new Promise((ok,no)=>{
+function countStore(s){return new Promise((ok,no)=>{const r=db.transaction(s).objectStore(s).count();r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)})}function put(s,o){
+ if(o?.syncState==='pending'&&window.SKAdminAuth?.canWriteInventory?.(s,o)===false)
+  throw new Error('Solo el administrador maestro puede modificar los criterios de inventario.');
+ if(s==='personal'&&!String(o?.id??'').trim())o={...o,id:uuid(),createdAt:o?.createdAt||now(),updatedAt:now(),syncState:'pending'};if(o?.syncState==='pending')window.SKAdminAuth?.requireActive?.();return new Promise((ok,no)=>{
  const affectsProfile=isAssetRecordStore(s);
  const tables=s==='assets'?assetProfileTables:affectsProfile?[s,assetProfileStore]:[s];
  const tx=db.transaction(affectsProfile?[...tables,historyMetadataStore]:tables,'readwrite'),table=tx.objectStore(s);let failure=null;
  if(affectsProfile)checkClosedTestWrite(tx,s,o,error=>{failure=error;tx.abort()});
  // Los datos sincronizados o de semilla se leen íntegros. Solo se validan escrituras locales.
  function valid(previous){
+  if(o?.syncState==='pending'&&window.SKAdminAuth?.canWriteInventory?.(s,o)===false){
+   failure=new Error('La sesión cambió. Vuelve a ingresar.');tx.abort();return false;
+  }
   if(o.syncState!=='pending')return true;
   try{window.SKRecordLimits?.check(o,previous);return true}
   catch(error){failure=error;tx.abort();return false}

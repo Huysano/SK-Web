@@ -1,3 +1,4 @@
+// SK: permisos de criterios v1
 // Catálogos de opciones editables desde SK Web Admin.
 (()=>{
 'use strict';
@@ -92,8 +93,17 @@ function apply(){
   window.dispatchEvent(new CustomEvent('skweb-options-applied'));
 }
 async function load(){const raw=window.SKPlaza?plazaRecord():await adminRecord();config=normalized(raw);apply();return config}
+const manageCriteria=()=>window.SKAdminAuth?.canManageCriteria?.()===true;
+const availableKey=key=>manageCriteria()||!['asset.class','inventory.unit'].includes(key);
+function allowedModules(name){
+ return Object.fromEntries(Object.entries(catalogIndex[name]||{}).flatMap(([title,fields])=>{
+  if(typeof fields==='string')return manageCriteria()?[[title,fields]]:[];
+  const allowed=fields.filter(availableKey);
+  return allowed.length?[[title,allowed]]:[];
+ }));
+}
 async function changeOption(key,previous,value){
-  if(!window.SKAdminAuth?.isAdmin()||!Object.hasOwn(defaults,key))throw new Error('Solo el administrador puede modificar los catálogos.');
+  if(!window.SKAdminAuth?.isAdmin()||!availableKey(key)||!Object.hasOwn(defaults,key))throw new Error('Solo el administrador puede modificar los catálogos.');
   if(key==='acta.motive'&&norm(value)==='no se registro')throw new Error('Este motivo está reservado para actas no elaboradas.');
   value=catalogValue(key,value);
   const record=await new Promise((resolve,reject)=>{
@@ -102,6 +112,9 @@ async function changeOption(key,previous,value){
     const read=table.getAll();
     read.onsuccess=()=>{
       const old=read.result.find(row=>row.id===RECORD_ID||row.recordType==='formOptions');
+      if(!window.SKAdminAuth?.isAdmin()||!availableKey(key)||(old?.syncState==='pending'&&old._skPendingUnits&&!manageCriteria())){
+        failure=new Error('Se requiere el administrador maestro para este cambio de inventario.');tx.abort();return;
+      }
       const options={...old?.options,...normalized(old)},current=options[key],index=current.indexOf(previous);
       if(previous!==null&&index<0)failure=new Error('La opción cambió. Vuelve a abrir el catálogo.');
       else if(value!==null&&current.some((item,i)=>i!==index&&norm(item)===norm(value)))failure=new Error('Esa opción ya existe en este campo.');
@@ -111,6 +124,8 @@ async function changeOption(key,previous,value){
       else current[index]=value;
       const time=new Date().toISOString();
       saved={...old,id:RECORD_ID,recordType:'formOptions',options,deleted:true,active:false,createdAt:old?.createdAt||time,updatedAt:time,syncState:'pending'};
+      if(key==='inventory.unit'||(old?.syncState==='pending'&&old._skPendingUnits))saved._skPendingUnits=true;
+      else delete saved._skPendingUnits;
       try{window.SKRecordLimits?.check(saved,old)}catch(error){failure=error;tx.abort();return}
       table.put(saved);
     };
@@ -144,7 +159,7 @@ function mountAdmin(){
   const group=section.querySelector('#catalogGroup'),list=section.querySelector('#catalogList'),addForm=section.querySelector('#catalogAdd'),searchForm=section.querySelector('#catalogCargoSearch'),query=searchForm.elements.query,addCargo=section.querySelector('#catalogCargoAdd'),status=section.querySelector('#catalogStatus');
   const navigation=section.querySelector('#catalogNavigation'),apps=section.querySelector('#catalogApps'),modules=section.querySelector('#catalogModules');
   const choiceButtons=names=>names.map(name=>`<button type="button" data-choice="${esc(name)}" aria-pressed="false">${esc(name)}</button>`).join('');
-  apps.innerHTML=choiceButtons(Object.keys(catalogIndex));
+  const drawApps=()=>{apps.innerHTML=choiceButtons(Object.keys(catalogIndex).filter(name=>Object.keys(allowedModules(name)).length))};
   let appName='';
   function setFields(keys){
     group.replaceChildren(...keys.map(key=>new Option(labels[key].split(' · ').at(-1),key)));
@@ -154,7 +169,7 @@ function mountAdmin(){
   function selectApp(name){
     appName=name;
     for(const button of apps.children)button.setAttribute('aria-pressed',String(button.dataset.choice===name));
-    modules.innerHTML=choiceButtons(Object.keys(catalogIndex[name]||{}));
+    modules.innerHTML=choiceButtons(Object.keys(allowedModules(name)));
     section.querySelector('#catalogModuleBox').hidden=!name;
     setFields([]);
   }
@@ -166,9 +181,9 @@ function mountAdmin(){
   modules.addEventListener('click',event=>{
     const button=event.target.closest('[data-choice]');
     if(!button||!window.SKAdminAuth?.isAdmin())return;
-    const fields=catalogIndex[appName][button.dataset.choice];
+    const fields=allowedModules(appName)[button.dataset.choice];if(!fields)return;
     for(const item of modules.children)item.setAttribute('aria-pressed',String(item===button));
-    if(typeof fields==='string'){
+    if(typeof fields==='string'){if(!manageCriteria())return;
       window.SKInventoryAdmin.openKind(fields);window.SKAdminNav.go('inventoryItems');return;
     }
     setFields(fields);draw();
@@ -178,20 +193,20 @@ function mountAdmin(){
   const invalidateSearch=()=>{searchToken='';searchedValue='';matches=[];addCargo.hidden=true;list.replaceChildren();status.textContent='Busca el cargo antes de agregarlo.'};
   const setBusy=value=>{busy=value;query.disabled=value;searchForm.querySelector('button').disabled=value;addCargo.disabled=value};
   let classListVersion=0;
-  async function drawClasses(){
+  async function drawClasses(){if(!manageCriteria())return;
     const version=++classListVersion;
     list.textContent='Cargando clases…';
     if(typeof db==='undefined'||!db)return;
     try{
       const rows=await window.SKAssetAdminUI.activeClassCriteria();
-      if(version!==classListVersion)return;
+      if(version!==classListVersion||!manageCriteria())return;
       list.innerHTML=rows.map(row=>`<div class="catalogOption"><span>${esc(row.name)}</span></div>`).join('')||'<p class="hint">Aún no hay clases de activo.</p>';
     }catch(error){if(version===classListVersion)list.textContent='No se pudieron cargar las clases. '+error.message}
   }
   const draw=()=>{
     ++classListVersion;
-    const owner=window.SKAdminAuth?.isAdmin(),nextRole=owner?'owner':assistant()?'assistant':'';
-    if(role!==nextRole){role=nextRole;invalidateSearch();query.value='';selectApp('');if(assistant())setFields(['personal.role'])}
+    const owner=window.SKAdminAuth?.isAdmin(),nextRole=manageCriteria()?'owner':owner?'admin':assistant()?'assistant':'';
+    if(role!==nextRole){role=nextRole;drawApps();invalidateSearch();query.value='';selectApp('');if(assistant())setFields(['personal.role'])}
     const fieldSelected=Boolean(group.value);
     navigation.hidden=!owner;section.querySelector('#catalogField').hidden=!fieldSelected;
     group.disabled=!owner;addForm.hidden=!owner||!fieldSelected;searchForm.hidden=!assistant();
@@ -242,7 +257,7 @@ function mountAdmin(){
   addForm.addEventListener('submit',async event=>{
     event.preventDefault();if(!window.SKAdminAuth?.isAdmin())return;
     const form=event.currentTarget,value=clean(form.elements.value.value),key=group.value;
-    if(!value||!key||form.inert)return;
+    if(!value||!key||!availableKey(key)||form.inert)return;
     form.inert=true;
     try{
       if(key==='asset.class')await window.SKInventoryAdmin.openNewClass(value);
@@ -261,7 +276,7 @@ function mountAdmin(){
     }else if(!confirm(`¿Retirar “${optionLabel(key,previous)}” de las opciones disponibles?\n\nLos registros históricos conservarán este valor.`))return;
     try{await changeOption(key,previous,value);draw()}catch(error){alert(error.message)}
   });
-  const refreshClasses=()=>{if(group.value==='asset.class'&&window.SKAdminAuth?.isAdmin())drawClasses()};
+  const refreshClasses=()=>{if(group.value==='asset.class'&&manageCriteria())drawClasses()};
   window.addEventListener('skweb-db-ready',refreshClasses);
   window.addEventListener('skweb-inventory-refresh',refreshClasses);
   window.SKFormOptions.render=draw;window.addEventListener('skadmin-permissions',draw);draw();
