@@ -16,7 +16,7 @@ const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-00220
  "../produccion/warehouse.css?v=20261218-111230",
  "app.css?v=20261212-125457",
  "../sync-config.js",
- "../app-entry.js?v=20261221-190204",
+ "../app-entry.js?v=20261222-113759",
  "../record-text-limits.js?v=desmin-20261211-094057","../quantity-input.js?v=20261218-191600",
  "../movement-time.js?v=desmin-20261211-094057",
  "../inventory-reference.js?v=20261218-070535",

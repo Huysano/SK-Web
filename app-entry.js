@@ -117,7 +117,10 @@
    if(active)check();
   }
   function guardEvent(event){
-   if(current()&&!check()){event.preventDefault();event.stopImmediatePropagation();}
+   if(current()&&!check()){
+    event.preventDefault();event.stopImmediatePropagation();
+    if(scope==='admin'||scope==='plaza')window.alert('Debes renovar tu sesión para continuar. Inicia sesión nuevamente.');
+   }
   }
   for(const name of ['focus','pageshow','online','storage'])window.addEventListener(name,check);
   document.addEventListener('visibilitychange',check);
