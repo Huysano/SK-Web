@@ -1,4 +1,4 @@
-const VERSION='20261222-142506';
+const VERSION='20261222-155728';
 if(typeof importScripts==='function')importScripts('./update-worker.js');
 const CACHE=`sk-web-shell-${VERSION}`;
 const appLogos=['./selectivos/icon-192.png?v=20261212-182716','./desmin/logo-desmin.webp?v=20261212-114858','./plaza/icon-volqueta.svg','./produccion/produccion-perforadora-512.png','./desmin/icon-192.png?v=20261212-114858','./obras-civiles/icon-192.png?v=20261212-101602','./frentes/labor-192.png'];
