@@ -16,6 +16,14 @@
 .reverseBtn:hover{background:#d97706!important;color:#fff!important}
 .dangerBtn{background:#a92323!important;color:#fff!important}
 .dangerBtn:disabled{opacity:.45;cursor:not-allowed}
+.adminRecordConfirmation{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;padding:18px;overflow:hidden;overscroll-behavior:none;touch-action:none;background:rgba(16,45,65,.62);backdrop-filter:blur(2px);opacity:0;transition:opacity .18s ease}
+.adminRecordConfirmation[hidden]{display:none}
+.adminRecordConfirmation.visible{opacity:1}
+.adminRecordConfirmationCard{width:min(450px,92vw);padding:34px 28px 25px;text-align:center;background:#fff;border:1px solid #dbe4ea;border-radius:18px;box-shadow:0 24px 70px rgba(16,45,65,.38);transform:translateY(9px) scale(.98);transition:transform .2s ease}
+.adminRecordConfirmation.visible .adminRecordConfirmationCard{transform:translateY(0) scale(1)}
+.adminRecordConfirmationCheck{width:112px;height:112px;margin:0 auto 25px;display:grid;place-items:center;border-radius:50%;background:linear-gradient(145deg,#35ba73,#239957);color:#fff;font-size:4.7rem;font-weight:700;line-height:1;box-shadow:0 0 0 9px rgba(46,173,103,.12)}
+.adminRecordConfirmationCard h2{margin:0;color:#173d59;font-size:1.55rem}
+.adminRecordConfirmationCard p{margin:16px auto 0;color:#334f65;font-size:1.05rem;font-weight:650;line-height:1.5}
 @media(max-width:720px){.plazaAccessLayout{grid-template-columns:1fr}.plazaAccessForm{grid-template-columns:1fr}.plazaAccessState,.plazaAccessActions{grid-column:1}.plazaAccessActions{grid-template-columns:1fr}}
 
 /* Gestión de accesos compartida por las seis aplicaciones. */

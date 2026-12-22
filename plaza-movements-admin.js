@@ -6,6 +6,27 @@ let tab='delivery',reversing=false;
 const store=()=>tab==='delivery'?'blendingDeliveries':'blendingIncomes';
 const days=()=>tab==='delivery'?7:30;
 const owner=()=>window.SKAdminAuth?.isAdmin?.()===true;
+const sessionRenewalMessage='Debes renovar tu sesión para continuar. Inicia sesión nuevamente.';
+let successTimer=0;
+function requireCurrentSession(){
+ const auth=window.SKAdminAuth;
+ if(typeof auth?.requireOnlineSession!=='function'){alert(sessionRenewalMessage);return false}
+ try{auth.requireOnlineSession();return true}catch{alert(sessionRenewalMessage);return false}
+}
+function showSuccess(message){
+ let overlay=$('#adminRecordConfirmation');
+ if(!overlay){
+  overlay=document.createElement('section');overlay.id='adminRecordConfirmation';overlay.className='adminRecordConfirmation';overlay.hidden=true;
+  overlay.setAttribute('role','status');overlay.setAttribute('aria-live','assertive');
+  overlay.innerHTML='<div class="adminRecordConfirmationCard"><div class="adminRecordConfirmationCheck" aria-hidden="true">✓</div><h2>OPERACIÓN EXITOSA</h2><p></p></div>';
+  document.body.append(overlay);
+ }
+ clearTimeout(successTimer);
+ overlay.querySelector('p').textContent=message;
+ overlay.hidden=false;
+ requestAnimationFrame(()=>overlay.classList.add('visible'));
+ successTimer=setTimeout(()=>{overlay.classList.remove('visible');setTimeout(()=>{overlay.hidden=true},180)},3500);
+}
 function movementOperator(row,people,peopleByDocument){
   const document=String(row.actorDocument||row.operatorDocument||'').trim();
   const person=(document?peopleByDocument.get(document):null)||people.get(row.operatorId);
@@ -21,6 +42,7 @@ function replacementLine(row){
 }
 async function render(){const list=$('#plazaMovementList'),status=$('#plazaMovementStatus');if(!list)return;document.querySelectorAll('[data-movement-tab]').forEach(button=>{const active=button.dataset.movementTab===tab;button.classList.toggle('active',active);button.setAttribute('aria-pressed',String(active))});const result=await rows(),people=await all('personal'),assets=await all('assets'),names=new Map(people.map(x=>[x.id,x])),peopleByDocument=new Map(people.filter(x=>x.documento).map(x=>[String(x.documento).trim(),x]));status.textContent=result.length+' registros recientes'+(owner()?'':' · Modo consulta');list.innerHTML=result.map(row=>{const isReturn=row.movementType==='DEVOLUCIÓN',isReversal=row.movementType==='REVERSIÓN',person=names.get(isReturn?row.returnedById:row.recipientId),operatorName=movementOperator(row,names,peopleByDocument),reversed=row.reversed===true||row.reversado===true,date=new Date(row.createdAt||row.updatedAt),actions=owner()&&!row.assetId&&!isReturn&&!isReversal&&!reversed&&row.deliveryType!=='PRÉSTAMO'?'<div class="rowActions"><button type="button" class="reverseBtn" data-reverse="'+esc(row.id)+'">REVERTIR</button></div>':'';return '<div class="row"'+(reversed?' style="background:#fff3cd;border-left:4px solid #b7791f"':isReversal?' style="background:#e9f6ed;border-left:4px solid #2f855a"':'')+'><div><b>'+(isReversal?'REVERSIÓN · ':isReturn?'DEVOLUCIÓN · ':'')+esc(row.itemName||row.itemId||'Elemento')+'</b><small>'+esc(date.toLocaleString('es-CO'))+(tab==='income'?' · Cantidad: '+esc(row.quantity||1):'')+'</small>'+balanceLine(row)+replacementLine(row)+(tab==='delivery'&&(row.assetId||row.deliveryType||isReturn)?'<small>'+esc(window.SKAssetRules.movementLabel(row,assets)||row.assetId||'Cantidad: '+row.quantity+' '+(row.unit||'Unidad'))+'</small><small>'+esc(isReturn?'Regresa a Bodega de Superficie':'Tipo de entrega: '+(row.deliveryType||'No especificado'))+'</small>':'')+(tab==='delivery'?'<small>'+(row.exitKind==='mine'?'Mina de destino: ':isReturn?'Devuelve: ':'Recibe: ')+esc(row.destinationMine||person?.nombre||(isReturn?row.returnedByName:row.recipientName)||'No informado')+'</small>'+(row.exitKind==='mine'?'<small>Quién transporta: '+esc([row.recipientName||person?.nombre,row.recipientDocument||person?.documento].filter(Boolean).join(' · ')||'No registrado')+'</small>':'')+(isReturn?'<small>Fecha de devolución: '+esc(new Date(row.returnedAt||row.createdAt).toLocaleString('es-CO'))+'</small>':''):'')+(isReversal?'<small>Movimiento original: '+esc(new Date(row.originalCreatedAt).toLocaleString('es-CO'))+'</small>':'')+(row.reversalRequestedBy?'<small><b>Reversión solicitada por:</b> '+esc(row.reversalRequestedBy)+'</small>':'')+'<small><b>'+(isReversal?'Bodeguero/a de turno del movimiento original:':'Bodeguero/a de turno:')+'</b> '+esc(row.shiftKeeperName||row.shiftKeeperDocument||'Sin dato histórico')+'</small><small><b>'+(isReversal?'Movimiento original registrado por:':'Registrado por:')+'</b> '+esc(operatorName)+'</small>'+(reversed?'<small><b>REVERSADO</b> · '+esc(row.reversedAt?new Date(row.reversedAt).toLocaleString('es-CO'):'')+'</small>':'')+'</div>'+actions+'</div>'}).join('')||'<p class="hint">No hay movimientos en este período.</p>'}
 async function reverse(id,source=tab,selected){
+ if(!requireCurrentSession())return;
  if(!owner())return alert('Tu rol permite consultar, pero no revertir movimientos.');
  if(reversing)return;
  const type=source,local=(await all(type==='income'?'blendingIncomes':'blendingDeliveries')).find(x=>x.id===id&&!x.deleted);
@@ -35,14 +57,15 @@ async function reverse(id,source=tab,selected){
  reversing=true;
  try{
   $('#plazaMovementStatus').textContent='Revirtiendo movimiento en la base central…';
+  if(!requireCurrentSession())return;
   const result=await window.SKAdminAuth.request('adminReverseMovementV2',{type,movementId:id,reversalRequestedBy,recordedAt:new Date().toISOString()});
   if(typeof window.writeSyncedSnapshot==='function')await window.writeSyncedSnapshot(result.data);
   else for(const name of ['inventoryStock','blendingDeliveries','blendingIncomes'])if(Array.isArray(result.data?.[name])){await clearStore(name);for(const item of result.data[name])await put(name,item)}
   await refresh();await refreshMovements();
-  alert((result.alreadyApplied?'Esta reversión ya estaba registrada.':'Reversión registrada.')+' Nuevo saldo: '+result.movement.balanceAfter);
+  showSuccess((result.alreadyApplied?'Esta reversión ya estaba registrada.':'Reversión registrada.')+' Nuevo saldo: '+result.movement.balanceAfter);
  }catch(error){
   const message=String(error?.message||error);
-  alert('No se pudo revertir: '+(/Solicitud no válida/.test(message)?'Actualiza Code.gs y publica una nueva versión de la implementación existente antes de usar esta reversión.':message));await render();
+  alert(/sesi[oó]n|acceso local activo|vuelve a ingresar|inicia sesi[oó]n/i.test(message)?sessionRenewalMessage:'No se pudo revertir: '+(/Solicitud no válida/.test(message)?'Actualiza Code.gs y publica una nueva versión de la implementación existente antes de usar esta reversión.':message));await render();
  }finally{reversing=false}
 }
 let paintLedger,loadRevision=0;

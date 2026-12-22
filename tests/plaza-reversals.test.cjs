@@ -2,9 +2,9 @@ const {entry}=require('./session-fixture.cjs');
 const {test}=require('node:test'),assert=require('node:assert/strict'),vm=require('node:vm');
 const fs=require('node:fs'),path=require('node:path');
 const read=name=>fs.readFileSync(path.join(__dirname,'..',name),'utf8'),clone=value=>JSON.parse(JSON.stringify(value));
-const date='2026-10-23T12:00:00.000Z';
+const date=new Date(Date.now()-60000).toISOString();
 const original={id:'delivery-1',itemId:'gloves',itemName:'Guantes',quantity:4,balanceBefore:20,balanceAfter:16,recipientId:'person',recipientName:'Persona receptora',recipientCompany:'SK',operatorId:'warehouse',operatorDocument:'100',operatorName:'Bodeguera original',actorDocument:'100',createdAt:date,updatedAt:date,syncState:'synced'};
-const later={...original,id:'delivery-2',quantity:3,balanceBefore:16,balanceAfter:13,createdAt:'2026-10-23T13:00:00.000Z',updatedAt:'2026-10-23T13:00:00.000Z'};
+const later={...original,id:'delivery-2',quantity:3,balanceBefore:16,balanceAfter:13,createdAt:new Date(Date.now()-30000).toISOString(),updatedAt:new Date(Date.now()-30000).toISOString()};
 function backend(seed={}){
  let cloud={updatedAt:date,personal:[{id:'person',nombre:'Persona receptora',documento:'200'},{id:'warehouse',nombre:'Bodeguera original',documento:'100'}],assets:[],inventoryCriteria:[{id:'gloves',name:'Guantes'}],inventoryStock:[{id:'stock',itemId:'gloves',quantity:13}],blendingDeliveries:[clone(original),clone(later)],blendingIncomes:[],...clone(seed)},writes=0,locked=false;
  const ctx=vm.createContext({PropertiesService:{getScriptProperties:()=>({getProperty:()=>''})},LockService:{getScriptLock:()=>({waitLock(){assert.equal(locked,false);locked=true},releaseLock(){locked=false}})}});
@@ -64,20 +64,35 @@ test('reenviar el original desde Plaza no descuenta otra vez; no acepta reversio
  assert.throws(()=>b.ctx.plazaSync_({token:'test',data:{blendingDeliveries:[{...original,id:'fake',movementType:'REVERSIÓN',syncState:'pending'}]}}),/desde SK Web Admin/);
 });
 function admin(data,options={}){
- const nodes=new Map(),alerts=[],calls=[];let saved=data;
- const node=()=>({innerHTML:'',textContent:'',classList:{contains:()=>true,toggle(){}},setAttribute(){},addEventListener(){}});
- const ctx=vm.createContext({document:{querySelector:key=>{if(!nodes.has(key))nodes.set(key,node());return nodes.get(key)},querySelectorAll:()=>[]},window:{addEventListener(){},SKAdminAuth:{isAdmin:()=>options.owner!==false,request:async(action,payload)=>{calls.push({action,...payload});if(options.error)throw Error(options.error);return options.backend.request(payload)}},SKAssetRules:{movementLabel:()=>''},writeSyncedSnapshot:async value=>{saved=value}},all:async name=>clone(saved[name]||[]),alert:value=>alerts.push(value),prompt:()=>options.requester===undefined?'Solicitante de prueba':options.requester,confirm:()=>true,refresh:async()=>{}});
+ const nodes=new Map(),alerts=[],calls=[],timers=[];let saved=data,sessionChecks=0;
+ const node=()=>{const children=new Map();return{innerHTML:'',textContent:'',hidden:false,id:'',classList:{contains:()=>true,toggle(){},add(){},remove(){}},setAttribute(){},addEventListener(){},querySelector:selector=>{if(!children.has(selector))children.set(selector,node());return children.get(selector)}}};
+ const ctx=vm.createContext({document:{querySelector:key=>{if(key==='#adminRecordConfirmation')return nodes.get(key)||null;if(!nodes.has(key))nodes.set(key,node());return nodes.get(key)},querySelectorAll:()=>[],createElement:()=>node(),body:{append:element=>nodes.set('#'+element.id,element)}},window:{addEventListener(){},SKAdminAuth:{isAdmin:()=>options.owner!==false,requireOnlineSession:()=>{sessionChecks++;if(options.sessionExpired||options.expireAfterFirstCheck&&sessionChecks>1)throw Error('Sesión vencida')},request:async(action,payload)=>{calls.push({action,...payload});if(options.error)throw Error(options.error);return options.backend.request(payload)}},SKAssetRules:{movementLabel:()=>''},writeSyncedSnapshot:async value=>{saved=value}},all:async name=>clone(saved[name]||[]),alert:value=>alerts.push(value),prompt:()=>options.requester===undefined?'Solicitante de prueba':options.requester,confirm:()=>true,refresh:async()=>{},setTimeout:(callback,delay)=>{timers.push(delay);return timers.length},clearTimeout(){},requestAnimationFrame:callback=>callback()});
  vm.runInContext(read('plaza-movements-admin.js').replace(/\}\)\(\);\s*$/, 'window.audit={render,reverse,setTab:value=>{tab=value}};})();'),ctx);
- return{api:ctx.window.audit,nodes,alerts,calls};
+ return{api:ctx.window.audit,nodes,alerts,calls,timers};
 }
 test('Admin muestra original y reintegro con solicitante encima del bodeguero y sin botón eliminar',async()=>{
  const b=backend();b.request({reversalRequestedBy:'<script>solicitante</script>'});const h=admin(b.cloud());await h.api.render();const html=h.nodes.get('#plazaMovementList').innerHTML;
  assert.match(html,/REVERSADO/);assert.match(html,/REVERSIÓN/);assert.match(html,/\+ Cantidad reintegrada/);assert.match(html,/&lt;script&gt;solicitante&lt;\/script&gt;/);assert.doesNotMatch(html,/ELIMINAR REGISTRO|data-delete|EXECUTOR-MUST-NOT-APPEAR/);
- assert.ok(html.indexOf('Reversión solicitada por:')<html.indexOf('Bodeguero del movimiento original:'));assert.equal((html.match(/data-reverse=/g)||[]).length,1);
+ assert.ok(html.indexOf('Reversión solicitada por:')<html.indexOf('Bodeguero/a de turno del movimiento original:'));assert.equal((html.match(/data-reverse=/g)||[]).length,1);
 });
 test('Admin envía el solicitante explícito por la nueva acción y conserva el modo consulta',async()=>{
  const b=backend(),h=admin(b.cloud(),{backend:b});await h.api.reverse(original.id);const [{recordedAt,...request}]=h.calls;assert.ok(Number.isFinite(Date.parse(recordedAt)));assert.deepEqual(request,{action:'adminReverseMovementV2',type:'delivery',movementId:original.id,reversalRequestedBy:'Solicitante de prueba'});
+ const confirmation=h.nodes.get('#adminRecordConfirmation');assert.match(confirmation.innerHTML,/✓/);assert.match(confirmation.querySelector('p').textContent,/Reversión registrada.*Nuevo saldo: 17/);assert.deepEqual(h.timers,[3500]);
  const readonly=admin(b.cloud(),{owner:false});await readonly.api.render();assert.doesNotMatch(readonly.nodes.get('#plazaMovementList').innerHTML,/data-reverse=/);await readonly.api.reverse(later.id);assert.equal(readonly.calls.length,0);
+});
+test('Admin bloquea la reversión con sesión vencida y pide renovarla',async()=>{
+ for(const options of [{sessionExpired:true},{expireAfterFirstCheck:true}]){
+  const h=admin(backend().cloud(),options);await h.api.reverse(original.id);
+  assert.equal(h.calls.length,0);assert.match(h.alerts[0],/Debes renovar tu sesión/);
+ }
+});
+test('la confirmación de Plaza dura 15 ms más y no permite desplazarla',()=>{
+ const script=read('plaza/plaza.js'),styles=read('plaza/plaza-home.css');
+ assert.match(script,/recordConfirmationTimer=setTimeout\(close,3500\)/);
+ const confirmation=script.slice(script.indexOf('function setupRecordConfirmation()'),script.indexOf('function showRecordConfirmation('));
+ assert.doesNotMatch(confirmation,/overlay\.addEventListener\('(pointerdown|click)'/);
+ assert.match(styles,/\.recordConfirmation\{[^}]*overflow:hidden[^}]*touch-action:none/);
+ assert.match(styles,/recordConfirmationActive body\{overflow:hidden!important/);
 });
 test('cancelar o dejar solicitante vacío no envía; un Code.gs anterior muestra instrucción de actualización',async()=>{
  const b=backend();for(const requester of [null,'  ']){const h=admin(b.cloud(),{requester});await h.api.reverse(original.id);assert.equal(h.calls.length,0);}

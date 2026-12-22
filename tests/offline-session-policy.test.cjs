@@ -9,7 +9,7 @@ function storage(){
 function fixture(scope='plaza'){
  let now=Date.UTC(2026,10,25),token,deadline,locks=0;
  const listeners={},tab=storage(),device=storage();
- const window={addEventListener:(name,fn)=>{listeners[name]=fn;}};
+ const alerts=[],window={addEventListener:(name,fn)=>{listeners[name]=fn;},alert:message=>alerts.push(message)};
  vm.runInNewContext(source,{window,document:{addEventListener:window.addEventListener},Date:{now:()=>now},localStorage:device,sessionStorage:tab,atob,setTimeout:(fn,ms)=>{deadline={fn,ms};return 1;},clearTimeout(){}});
  const policy=window.SKEntry.sessionPolicy(scope,()=>token,()=>{locks++;token=null;});
  function session(duration,principal=false){
@@ -18,7 +18,7 @@ function fixture(scope='plaza'){
    scope==='admin'?'123|assistant|'+end:scope==='plaza'?'123|plaza_operator|'+end:[scope,'123','rev',end];
   return (principal?'sk2.':'')+Buffer.from(typeof value==='string'?value:JSON.stringify(value)).toString('base64url')+'.sig'+end;
  }
- return {policy,device,session,listeners,active:t=>{token=t;},login(t){policy.signedIn(t);token=t;policy.check();},advance:h=>{now+=h*hour;},tick:ms=>{now+=ms;},timer:()=>deadline,get locks(){return locks;}};
+ return {policy,device,session,listeners,alerts,active:t=>{token=t;},login(t){policy.signedIn(t);token=t;policy.check();},advance:h=>{now+=h*hour;},tick:ms=>{now+=ms;},timer:()=>deadline,get locks(){return locks;}};
 }
 for(const scope of ['plaza','production','labor','desmin','obras','selectivos']){
  test(scope+' acepta sesiones anteriores vigentes y respeta su vencimiento aunque sincronice antes',()=>{
@@ -72,6 +72,16 @@ test('reabrir, recuperar conexión o usar otra sesión no renuevan el plazo',()=
  c.listeners.submit({preventDefault(){prevented=true;},stopImmediatePropagation(){stopped=true;}});
  assert.ok(prevented&&stopped);assert.equal(c.locks,1);
  c.advance(-4);assert.equal(c.policy.allows(t),false);
+});
+test('Plaza y SK Web Admin avisan al bloquear una acción por sesión vencida',()=>{
+ for(const scope of ['plaza','admin']){
+  const c=fixture(scope),token=c.session(1);c.login(token);c.advance(40);let prevented=false;
+  c.listeners.click({preventDefault(){prevented=true;},stopImmediatePropagation(){}});
+  assert.equal(prevented,true,scope);assert.match(c.alerts[0],/Debes renovar tu sesión/);
+ }
+ const production=fixture('production'),token=production.session(1);production.login(token);production.advance(40);
+ production.listeners.click({preventDefault(){},stopImmediatePropagation(){}});
+ assert.equal(production.alerts.length,0);
 });
 test('el rechazo central y una fecha del dispositivo anterior a la confirmación exigen credenciales',()=>{
  const c=fixture(),t=c.session(12);c.login(t);c.policy.reject('otra');assert.equal(c.locks,0);
