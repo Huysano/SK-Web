@@ -534,9 +534,6 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
    if(!chosen)return;
    cards.dataset.detalle=chosen.fixed?'af':chosen.epp?'epp':'elemento';
    metricas.pintar({host:cards,datos,chosen,inicio:a,fin:b,filas});
-   const entrega=cards.querySelector('.indicador.entrega');
-   const ingresos=[...cards.children].find(c=>c.querySelector('span')?.textContent.trim()==='Ingresos');
-   if(entrega&&ingresos)cards.insertBefore(ingresos,entrega);
   };
   if(carpeta){
    if(!chosen&&!q)for(const r of datos.consumptions||[])if(!r.itemId&&r.origin===carpeta&&vigente(r,a,b))f.push(r);
