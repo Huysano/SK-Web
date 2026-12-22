@@ -20,7 +20,7 @@ function historial(req,rows){
  const {limit,offset}=req;
  return {ok:true,protocol:'history-v1',offset,hasMore:limit+offset<rows.length,revision:'r',total:rows.length,rows:rows.slice(offset,limit+offset)};
 }
-function iniciar(custom=()=>null){
+function iniciar(custom=()=>null,session=new Map()){
  const llamadas=[],eventos={},files=[],clicks=[],errores=[];
  const config={apiUrl:'https://script.google.com/macros/s/ficticio/exec'};
  class URLmock extends URL{
@@ -28,6 +28,7 @@ function iniciar(custom=()=>null){
   static revokeObjectURL(){}
  }
  const app={window:{SK_SYNC_CONFIG:config,addEventListener:(k,f)=>eventos[k]=f,confirm:()=>true},URL:URLmock,AbortController,
+  sessionStorage:{getItem:key=>session.get(key)||null,setItem:(key,value)=>session.set(key,String(value)),removeItem:key=>session.delete(key)},
   Blob,clearTimeout,setTimeout:(f,ms)=>setTimeout(f,ms).unref(),
   document:{addEventListener:(k,f)=>eventos[k]=f,createElement(){return {remove(){},click(){clicks.push(this.download);}};},body:{append(){}}},
   async fetch(url,o){
@@ -73,6 +74,23 @@ test('Acceso y consulta de 3401 ingresos, EPP y directorio en una sola lectura',
  let fin=0;api.alTerminar(()=>fin++);eventos.pagehide();
  assert.equal(llamadas.at(-1).action,'analisisLogout');assert.equal(fin,1);
  await assert.rejects(api.periodo(q));assert.deepEqual(errores,[]);
+});
+test('Actualizar la app conserva la sesión en la pestaña y la valida al reanudar',async()=>{
+ const almacenamiento=new Map(),primera=iniciar(()=>null,almacenamiento);
+ await primera.api.acceder(cred);
+ primera.api.prepararActualizacion();
+ primera.eventos.pagehide();
+ assert.equal(primera.llamadas.at(-1).action,'analisisWhoAmI');
+ assert.equal(primera.api.hayActualizacionPendiente(),true);
+ const segunda=iniciar(()=>null,almacenamiento);
+ assert.equal(segunda.api.hayActualizacionPendiente(),true);
+ const perfil=await segunda.api.reanudarActualizacion();
+ assert.equal(perfil.nombre,user.name);
+ assert.equal(perfil.rol,'Solo consulta');
+ assert.equal(segunda.api.hayActualizacionPendiente(),false);
+ assert.equal(segunda.llamadas.filter(r=>r.action==='analisisWhoAmI').length,2);
+ await segunda.api.salir();
+ assert.deepEqual([...primera.errores,...segunda.errores],[]);
 });
 test('El historial compacto conserva los avisos de cobertura y los límites de bodega',async()=>{
  const {api,errores}=iniciar(b=>b.action==='skAnalisisV1'?{...resumen,warehouse:'central',parcialAnalisis:true,movimientosAnalisis:[movimiento('uno'),{...movimiento('dos'),warehouse:'obras'}]}:null);
