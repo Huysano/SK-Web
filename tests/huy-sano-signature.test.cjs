@@ -8,6 +8,7 @@ const root = path.join(__dirname, '..');
 const signatureScript = fs.readFileSync(path.join(root, 'huy-sano-signature.js'), 'utf8');
 
 const sharedVersion = '20261222-global-menu-language';
+const syncMenuCssVersion = '20261222-sync-menu-row';
 const authorMessage = 'Idea y arquitectura por Nelson caste ¡Huy Sano!';
 const adminLanguageScript = fs.readFileSync(path.join(root, 'admin-language.js'), 'utf8');
 
@@ -155,15 +156,26 @@ test('all active apps load the versioned shared menu and offline caches', () => 
   for (const [app, worker] of apps) {
     const html = fs.readFileSync(path.join(root, app, 'index.html'), 'utf8');
     assert.match(html, /<meta name="author" content="Huy sano">/);
-    assert.match(html, new RegExp(`huy-sano-signature\\.css\\?v=${sharedVersion}`));
+    const cssVersion = app === 'analisis' ? sharedVersion : syncMenuCssVersion;
+    assert.match(html, new RegExp(`huy-sano-signature\\.css\\?v=${cssVersion}`));
     assert.match(html, new RegExp(`huy-sano-signature\\.js\\?v=${sharedVersion}`));
     if (worker) {
       const source = fs.readFileSync(path.join(root, worker), 'utf8');
-      assert.match(source, new RegExp(`huy-sano-signature\\.css\\?v=${sharedVersion}`));
+      assert.match(source, new RegExp(`huy-sano-signature\\.css\\?v=${cssVersion}`));
       assert.match(source, new RegExp(`huy-sano-signature\\.js\\?v=${sharedVersion}`));
-      if (worker !== 'sw.js') assert.match(source, new RegExp(sharedVersion));
+      if (worker === 'frentes/sw.js') assert.match(source, /const CACHE='sk-frentes-'\+VERSION\+'-sync-menu-row'/);
+      else if (worker !== 'sw.js') assert.match(source, new RegExp(`(?:VERSION|CACHE)='[^']*${syncMenuCssVersion}'`));
     }
   }
+});
+
+test('sync and menu remain in a centered horizontal row inside headers', () => {
+  const css = fs.readFileSync(path.join(root, 'huy-sano-signature.css'), 'utf8');
+  const [, rules] = css.match(/\.huySanoSyncMenuGroup\s*\{([^}]*)\}/) || [];
+  assert.ok(rules);
+  assert.match(rules, /display:\s*flex\s*;/);
+  assert.match(rules, /flex-direction:\s*row\s*;/);
+  assert.match(rules, /align-items:\s*center\s*;/);
 });
 
 test('SK Admin keeps sync details together and exposes one language-and-author menu', () => {

@@ -1,4 +1,4 @@
-const CACHE='sk-obras-shell-20261222-global-menu-language';
+const CACHE='sk-obras-shell-20261222-sync-menu-row';
 if(typeof importScripts==='function')importScripts('../update-worker.js');
 const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-002206','../asset-directory.css?v=20261217-234723','../produccion/history-query.js?v=20261213-170506',
  "../login.css?v=20261212-125457",
@@ -20,7 +20,7 @@ const files=['../plaza/icono-informacion.png','../asset-sort.js?v=20261218-00220
  "../desmin/app.css?v=20261212-125457",
  "../sync-config.js",
  "../app-entry.js?v=20261222-113759",
- "../huy-sano-signature.css?v=20261222-global-menu-language",
+ "../huy-sano-signature.css?v=20261222-sync-menu-row",
  "../huy-sano-signature.js?v=20261222-global-menu-language",
  "../record-text-limits.js?v=obras-20261211","../quantity-input.js?v=20261218-191600",
  "../movement-time.js?v=obras-20261211",

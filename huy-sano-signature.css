@@ -11,8 +11,9 @@
 
 .huySanoSyncMenuGroup {
   display: flex;
+  flex-direction: row;
   flex: none;
-  align-items: flex-start;
+  align-items: center;
   gap: 2px;
 }
 
