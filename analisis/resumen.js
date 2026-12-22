@@ -41,8 +41,8 @@ window.crearResumenSK=(navegarEquipos,consultarBodega)=>{
   if(extra)p.append(el('small',extra));return p;
  }
  const maquinas=window.crearMaquinasSK({$,el,n,fold,match,ord,day,button,row,tabla,vacio,stat,dos,mostrarDetalle});
- const familias=['YT29','YT28','Columna29','Columna28','Otros repuestos'];
- const nombreGrupo=g=>g==='Otros repuestos'?g:'Repuestos de '+g.replace('Columna','columna ');
+ const familias=['YT29','Columna29'];
+ const nombreGrupo=g=>g==='YT29'?'Repuestos de YT29':g==='Columna29'?'Repuestos de Columna29':g==='Otros repuestos'?g:'Repuestos de '+g.replace('Columna','columna ');
  const unidades=new Map([['unidad','un'],['unidades','un'],['un','un'],['und','un'],['unds','un'],['u','un'],['pares','par'],['metros','m'],['metro','m']]);
  const unf=v=>unidades.get(fold(v))||fold(v);
  const vigente=(r,a,b)=>!a&&!b||r.date&&(!a||r.date.slice(0,10)>=a)&&(!b||r.date.slice(0,10)<=b);
@@ -80,6 +80,9 @@ window.crearResumenSK=(navegarEquipos,consultarBodega)=>{
   resetPanel();actualizarLista();
  }
  function abrirGrupo(clave){
+  if(familias.includes(clave)){
+   $('buscarPor').value='repuestos';$('familiaR').value=clave;cambiarBusqueda();return;
+  }
   const persona=clave==='funcionario',rep=clave==='repuesto';
   $('buscarPor').value=persona?'funcionario':rep?'repuestos':'elemento';
   cambiarBusqueda(persona||rep?'':clave,persona);
@@ -433,8 +436,8 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
   const holder=$('elementosR');
   const h=(s,k)=>button(s+(k===sort?(asc?' ↑':' ↓'):''),()=>{asc=k===sort?!asc:k==='nombre';sort=k;holder.scrollTop=0;actualizarLista();},'ordenTabla');
   const t=tabla(holder,[h('Elemento','nombre'),h('Saldo','stock'),h(carpeta?'Consumido':'Entregado','total')]);
-  $('todosR').textContent=subgrupo?'‹ Elementos':carpeta?'Ver repuestos':'Ver todos';
-  $('todosR').hidden=!subgrupo&&!chosen&&!$('elemento').value;
+  $('todosR').textContent=subgrupo||carpeta?'‹ Elementos':'Ver todos';
+  $('todosR').hidden=!subgrupo&&!carpeta&&!chosen&&!$('elemento').value;
   $('verFichas').hidden=!!carpeta||!Array.isArray(datos.assets)||!!subgrupo&&subgrupo!=='fijo';
   $('catalogoTitulo').textContent=carpeta?nombreGrupo(carpeta):etiquetas[subgrupo]||'Elementos';
   const ancho=(contenido,clase)=>{
@@ -443,7 +446,7 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
   if(!lista.length&&!gruposVisibles.length)vacio(holder,carpeta?'Sin repuestos para esta búsqueda y bodega.':'No hay elementos con ese nombre o código.');
   for(const [cat,refs] of gruposVisibles){
    const btn=button('',()=>abrirGrupo(cat));
-   btn.append(el('span',undefined,'iconFolder '+cat),el('span',etiquetas[cat]),el('small',n(refs.length)+' ›'));
+   btn.append(el('span',undefined,'iconFolder '+cat),el('span',etiquetas[cat]||nombreGrupo(cat)),el('small',n(refs.length)+' ›'));
    ancho(btn,'carpeta');
   }
   for(const it of lista){
@@ -501,7 +504,10 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
   }
   delete $('consulta').dataset.modo;
   const matches=items.filter(t=>match(t.busca,q));
-  const carpetas=carpeta||subgrupo||q?[]:['epp','fijo'].map(k=>[k,matches.filter(i=>grupo(i)===k)]).filter(([,refs])=>refs.length);
+  const carpetas=carpeta||subgrupo||q?[]:[
+   ...familias.map(k=>[k,matches.filter(i=>i.group===k)]),
+   ...['epp','fijo'].map(k=>[k,matches.filter(i=>grupo(i)===k)])
+  ].filter(([,refs])=>refs.length);
   const lista=matches.filter(t=>carpeta?t.group===carpeta:!t.group&&(subgrupo?grupo(t)===subgrupo:q||grupo(t)==='comun'));
   for(const t of items){
    const rows=carpeta?t.usos:t.filas;
@@ -1052,7 +1058,7 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
  $('elemento').onkeydown=e=>{if(e.key==='Enter'&&estado?.lista.length&&!seleccion){seleccion=estado.lista[0].key;resetPanel();actualizarLista();}};
  $('periodoR').onchange=()=>{const k=$('periodoR').value;if(k==='manual'){$('inicioR').focus();return;}fechasMes(k);resetPersona();actualizarLista();};
  for(const k of ['inicioR','finR'])$(k).onchange=()=>{$('periodoR').value='manual';resetPersona();actualizarLista();};
- $('todosR').onclick=()=>cambiarBusqueda();
+ $('todosR').onclick=()=>{if(carpeta){$('buscarPor').value='elemento';$('familiaR').value='YT29';}cambiarBusqueda();};
  $('limpiarR').onclick=()=>{fechasMes();cambiarBusqueda();$('elemento').focus();};
  $('porEquipo').onclick=()=>{porEquipo=!porEquipo;resetPersona();actualizarLista();};
  $('varias').onclick=()=>{varias=!varias;resetPersona();boton('varias',varias);if(estado?.chosen)actualizarLista();else pintarPersonas();};
