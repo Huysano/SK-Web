@@ -44,11 +44,17 @@ aside button{min-height:43px;justify-content:flex-start;gap:10px;background:tran
 aside button:hover:not(:disabled){color:white;background:#ffffff12}
 aside button[aria-current="page"]{color:white;background:#2a4e64;box-shadow:inset 3px 0 #e3bf78;font-weight:650}
 aside button[aria-current] svg{color:#ebcc8e}
-.usuario{margin-top:auto;padding-top:30px}
-.usuario strong,.usuario small{display:block;overflow-wrap:anywhere;padding-left:11px}
-.usuario strong{border-top:1px solid #ffffff24;padding-top:18px;color:#fff;font-size:13px}
-.usuario small{margin:4px 0 14px;color:#acc4d3}
-.usuario button{min-height:32px;height:35px;font-size:12px}
+.usuario{margin-top:auto;padding-top:24px;display:grid;gap:8px}
+.usuario button{min-height:36px;height:36px;justify-content:center;font-size:12px;color:#eaf3f8;border:1px solid #ffffff40;background:#ffffff0d}
+.usuario button:hover:not(:disabled){background:#ffffff1b;border-color:#ffffff70}
+.usuario #instalarApp{width:100%;font-size:11px;letter-spacing:.06em}
+.accionesUsuario{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.accionesUsuario button{width:100%}
+.accionesUsuario svg{width:17px;height:17px}
+.identidadUsuario{text-align:center;border-top:1px solid #ffffff24;padding-top:11px}
+.usuario strong,.usuario small{display:block;overflow-wrap:anywhere}
+.usuario .identidadUsuario strong{padding:0;color:#fff;font-size:13px}
+.usuario .identidadUsuario small{margin:4px 0 0;padding:0;color:#acc4d3}
 main{margin-left:var(--nav);padding:28px 30px 18px}
 .encabezado,.resumen,footer,.pie-filtros,.detalle-cabecera{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .encabezado{margin-bottom:20px}

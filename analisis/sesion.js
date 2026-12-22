@@ -11,7 +11,8 @@
  const eventos={fin:new Set(),avance:new Set(),reintentar:new Set()};
  const escuchar=(tipo,fn)=>{if(typeof fn==='function')eventos[tipo].add(fn);};
  const avisar=(tipo,...args)=>{for(const fn of eventos[tipo])fn(...args);};
- let actual=null,verificando=null,reloj,revision;
+ let actual=null,verificando=null,reloj,revision,actualizando=false;
+ const claveActualizacion='skAnalisisUpdateSession';
  function direccion(){
   let url;
   try{url=new URL(window.SK_SYNC_CONFIG?.apiUrl);}catch{}
@@ -95,6 +96,52 @@
    error(entrada);
   }
  }
+ function prepararActualizacion(){
+  vigente(actual);
+  sessionStorage.setItem(claveActualizacion,JSON.stringify({token:actual.token,scope:actual.scope}));
+  actualizando=true;
+ }
+ function cancelarActualizacion(){
+  sessionStorage.removeItem(claveActualizacion);
+  actualizando=false;
+ }
+ function hayActualizacionPendiente(){return sessionStorage.getItem(claveActualizacion)!==null;}
+ function vencimientoAdmin(token){
+  try{
+   const parte=token.split('.')[0],texto=atob(parte.replace(/-/g,'+').replace(/_/g,'/'));
+   const campos=texto.split('|'),vence=Number(campos[2]);
+   return campos.length===3&&Number.isFinite(vence)?vence:0;
+  }catch{return 0;}
+ }
+ async function reanudarActualizacion(){
+  const guardado=sessionStorage.getItem(claveActualizacion);
+  sessionStorage.removeItem(claveActualizacion);
+  actualizando=false;
+  if(!guardado)return null;
+  let credencial;
+  try{credencial=JSON.parse(guardado)}catch{error('No se pudo conservar la sesión. Inicia sesión de nuevo.');}
+  const {token,scope}=credencial||{};
+  if(typeof token!=='string'||token.length>16384||!['analisis','admin'].includes(scope)||
+     (scope==='analisis')!==token.startsWith('ska1.'))error('No se pudo conservar la sesión. Inicia sesión de nuevo.');
+  const s=verificando={scope,token,pendientes:new Set()};
+  try{
+   const r=await enviar(s,{action:scope==='analisis'?'analisisWhoAmI':'adminWhoAmI',token});
+   s.vence=scope==='analisis'?Number(r.expiresAt):vencimientoAdmin(token);
+   if(!identidad(s,r)||!Number.isFinite(s.vence)||s.vence<=Date.now())error(entrada);
+   s.username=r.user.username;s.rol=r.user.role;s.id=r.user.id;
+   await validar(s);
+   if(s!==verificando)error(entrada);
+   s.consultas=crearConsultasSK({
+    token,lectura:(action,campos)=>lectura(s,action,campos),vigente:()=>vigente(s),
+    validar:()=>validar(s),avance:(n,total)=>avisar('avance',n,total)
+   });
+   actual=s;verificando=null;programar(s);programarRevision(s);
+   return {nombre:texto(r.user.name)||s.username,rol:'Solo consulta',...s.consultas.opciones()};
+  }finally{
+   if(s===verificando)verificando=null;
+   if(s!==actual)void revocar(s);
+  }
+ }
  // El resumen ya descargado puede seguir en pantalla aunque no haya más consultas.
  function programarRevision(s){
   if(s!==actual||document.hidden)return;
@@ -169,12 +216,13 @@
  }
  window.analisis=Object.freeze({
   comparar:q=>usar('comparar',q),
-  acceder,resumen:warehouse=>usar('resumen',warehouse),periodo:q=>usar('periodo',q),
+  acceder,reanudarActualizacion,prepararActualizacion,cancelarActualizacion,hayActualizacionPendiente,
+  resumen:warehouse=>usar('resumen',warehouse),periodo:q=>usar('periodo',q),
   detalle:q=>usar('detalle',q),nueva:q=>usar('nueva',q),mover:paso=>usar('mover',paso),
   exportar:()=>usar('exportar'),salir:()=>cerrar(),
   alTerminar:fn=>escuchar('fin',fn),alExportar:fn=>escuchar('avance',fn),alReintentar:fn=>escuchar('reintentar',fn)
  });
- window.addEventListener('pagehide',()=>{void cerrar(true);});
+ window.addEventListener('pagehide',()=>{if(!actualizando)void cerrar(true);});
  window.addEventListener('pageshow',()=>{if(actual&&actual.vence<=Date.now())void cerrar(true);});
  document.addEventListener('visibilitychange',()=>{
   clearTimeout(revision);

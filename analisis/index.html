@@ -3,30 +3,32 @@
 <head>
  <meta charset="utf-8">
  <meta name="viewport" content="width=device-width,initial-scale=1">
- <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+ <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; manifest-src 'self'; connect-src 'self' https://script.google.com https://script.googleusercontent.com https://*.googleusercontent.com; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
  <title>Análisis de datos · Inventario SK</title>
  <meta name="theme-color" content="#14364e">
  <meta name="referrer" content="no-referrer">
+ <link rel="manifest" href="manifest.webmanifest?v=20261222-session-tools">
  <link rel="icon" type="image/svg+xml" sizes="any" href="icono-analisis.svg">
  <link rel="apple-touch-icon" sizes="180x180" href="icono-analisis-180.png">
- <link rel="stylesheet" href="styles.css?v=f653e66c51">
+ <link rel="stylesheet" href="styles.css?v=20261222-session-tools">
  <link rel="stylesheet" href="maquinas.css?v=d4155a7679">
  <link rel="stylesheet" href="consulta.css?v=8973dfdab6">
  <link rel="stylesheet" href="metricas.css?v=faf121d1f7">
- <link rel="stylesheet" href="movil.css?v=76517ae87d">
+ <link rel="stylesheet" href="movil.css?v=20261222-session-tools">
  <link rel="stylesheet" href="columnas.css?v=885083ea11">
  <script src="comparacion.js?v=bb49f36ad7" defer></script>
  <script src="movimientos-periodo.js?v=af87191d6c" defer></script>
  <script src="columnas.js?v=49d9d1cdb5" defer></script>
  <script src="../sync-config.js?v=9056f91c3b" defer></script>
  <script src="datos.js?v=1a4a914f3a" defer></script>
- <script src="sesion.js?v=42041f146d" defer></script>
+ <script src="sesion.js?v=20261222-session-tools" defer></script>
  <script src="consulta.js?v=5513d3ad5e" defer></script>
  <script src="reposicion.js?v=040140894a" defer></script>
  <script src="metricas.js?v=dfbf1e2680" defer></script>
  <script src="maquinas.js?v=1beb2cee9f" defer></script>
  <script src="resumen.js?v=6733636c1f" defer></script>
- <script src="app.js?v=71639f6aaa" defer></script>
+ <script src="install-ui.js?v=20261222-session-tools" defer></script>
+ <script src="app.js?v=20261222-session-tools" defer></script>
 </head>
 <body>
  <template id="icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5v12H3zM7 20v-8h10v8M7 16h10"/></svg></template>
@@ -54,7 +56,14 @@
     </div>
    <div class="ceja">BODEGAS</div>
    <nav id="bodegas" aria-label="Elegir bodega"></nav>
-   <div class="usuario"><strong id="nombre"></strong><small id="rol"></small><button id="salir">Cerrar sesión</button></div>
+   <div class="usuario">
+    <button id="instalarApp" type="button">INSTALAR APP</button>
+    <div class="accionesUsuario">
+     <button id="actualizarApp" type="button" aria-label="Actualizar app" title="Actualizar app"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L4 8"/><path d="M4 4v4h4"/><path d="M4 13a8 8 0 0 0 14 5l2-2"/><path d="M16 16h4v4"/></svg></button>
+     <button id="salir" type="button" aria-label="Salir" title="Cerrar sesión"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3h7a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-7"/><path d="M10 17l5-5-5-5"/><path d="M15 12H3"/></svg><span>Salir</span></button>
+    </div>
+    <div class="identidadUsuario"><strong id="nombre"></strong><small id="rol"></small></div>
+   </div>
   </aside>
   <main>
    <div class="encabezado">

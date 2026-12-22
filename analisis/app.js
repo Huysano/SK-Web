@@ -220,4 +220,14 @@
  $('salir').addEventListener('click',()=>{salir();void api.salir().catch(()=>{});});
  api.alTerminar(()=>salir('La sesión terminó. Inicia sesión de nuevo para consultar.'));
  api.alExportar((cantidad,total)=>{if(perfil&&ocupado)aviso('Exportando '+n(cantidad)+' de '+n(total)+' registros…');});
+ if(api.hayActualizacionPendiente()){
+  ocupado=true;bloquearIngreso(true);
+  void api.reanudarActualizacion().then(datos=>{
+   if(datos){ocupado=false;iniciar(datos);}
+  }).catch(error=>{
+   ocupado=false;bloquearIngreso(false);
+   $('error').textContent=mensaje(error)||'No se pudo conservar la sesión. Inicia sesión de nuevo.';
+   $('error').hidden=false;
+  });
+ }
 })();
