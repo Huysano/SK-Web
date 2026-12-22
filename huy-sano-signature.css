@@ -9,104 +9,150 @@
   pointer-events: none;
 }
 
-.huySanoHeaderActions {
+.huySanoSyncMenuGroup {
   display: flex;
   flex: none;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+  align-items: flex-start;
+  gap: 2px;
 }
 
-.huySanoHeaderActions .huySanoMoreOptions {
+.huySanoMenu {
+  position: relative;
+  flex: 0 0 auto;
+}
+
+.huySanoMenu button.huySanoMoreOptions {
   display: grid;
-  width: 44px;
-  min-width: 44px;
-  height: 44px;
-  min-height: 44px;
+  width: 38px;
+  min-width: 38px;
+  height: 42px;
+  min-height: 42px;
   flex: none;
   place-items: center;
   padding: 0;
   border: 0;
-  border-radius: 8px;
   background: transparent;
   color: #fff;
   box-shadow: none;
   font: 700 1.5rem/1 system-ui, sans-serif;
   cursor: pointer;
-  transition: background-color 120ms ease;
+  transition: opacity 120ms ease;
 }
 
-.huySanoHeaderActions .huySanoMoreOptions:hover {
-  background: #ffffff18;
+.huySanoMenu button.huySanoMoreOptions:hover {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  opacity: .78;
 }
 
-.huySanoHeaderActions .huySanoMoreOptions:focus-visible {
-  background: #ffffff18;
+.huySanoMenu button.huySanoMoreOptions:focus-visible {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
   outline: 2px solid #fff;
   outline-offset: 2px;
 }
 
-.huySanoAboutClose:focus-visible {
-  outline: 2px solid #2377a5;
-  outline-offset: 2px;
-}
-
-@media (max-width: 720px) {
-  .huySanoSyncActions {
-    flex-direction: column;
-    gap: 2px;
-  }
-}
-
-.huySanoAccountSyncActions {
-  flex-direction: column;
-  gap: 4px;
-}
-
-.huySanoAboutDialog {
-  width: min(26rem, calc(100vw - 32px));
-  max-width: none;
-  padding: 20px;
+.huySanoMenuPanel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 10001;
+  width: min(230px, calc(100vw - 24px));
+  padding: 14px;
   border: 1px solid #cbd9e2;
-  border-radius: 14px;
+  border-radius: 12px;
+  background: #fff;
   color: #173d59;
-  font: 400 1rem/1.5 system-ui, sans-serif;
+  box-shadow: 0 8px 28px #0004;
+  font: 400 .95rem/1.45 system-ui, sans-serif;
 }
 
-.huySanoAboutDialog::backdrop {
-  background: #102c4080;
+.huySanoMenuPanel[hidden] {
+  display: none;
 }
 
-.huySanoAboutHeader {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+.huySanoMenuHeading {
+  margin: 0 0 10px;
+  color: inherit;
+  font-size: 1rem;
 }
 
-.huySanoAboutHeader h2,
-.huySanoAboutDialog p {
+.huySanoLanguageOptions {
+  display: grid;
+  gap: 6px;
+}
+
+.huySanoLanguageOptions button {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid #cbd9e2;
+  border-radius: 7px;
+  background: #f5f8fa;
+  color: #173d59;
+  font: inherit;
+  text-align: left;
+}
+
+.huySanoLanguageOptions button[aria-pressed="true"] {
+  border-color: #397aa5;
+  background: #e8f2f8;
+  font-weight: 700;
+}
+
+.huySanoAuthor {
   margin: 0;
 }
 
-.huySanoAboutHeader h2 {
-  font-size: 1.1rem;
+.huySanoLanguageOptions + .huySanoAuthor {
+  margin-top: 12px;
 }
 
-.huySanoAboutDialog p {
-  margin-top: 16px;
-}
-
-.huySanoAboutClose {
+.huySanoSyncDetails {
   display: grid;
-  width: 44px;
-  height: 44px;
-  flex: none;
-  place-items: center;
-  border: 0;
-  border-radius: 50%;
-  background: #edf3f7;
-  color: #173d59;
-  font: 400 1.5rem/1 system-ui, sans-serif;
-  cursor: pointer;
+  justify-items: center;
+  gap: 2px;
+}
+
+.huySanoAnalysisInstallGroup {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 38px;
+  align-items: center;
+  gap: 4px;
+}
+
+.huySanoAnalysisInstallGroup .huySanoMenuPanel {
+  top: auto;
+  right: 0;
+  bottom: calc(100% + 6px);
+  width: min(190px, calc(100vw - 24px));
+}
+
+.huySanoAnalysisInstallGroup #instalarApp {
+  width: 100%;
+  min-width: 0;
+}
+
+#productionHeader .huySanoSyncMenuGroup {
+  justify-self: end;
+}
+
+.headerSync .huySanoSyncMenuGroup {
+  order: 2;
+}
+
+.huySanoSyncMenuGroup .appVersionStamp {
+  margin: 0;
+}
+
+@media (max-width: 720px) {
+  .huySanoSyncMenuGroup {
+    gap: 1px;
+  }
+
+  .huySanoMenu button.huySanoMoreOptions {
+    width: 34px;
+    min-width: 34px;
+  }
 }

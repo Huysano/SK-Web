@@ -45,39 +45,16 @@ function apply(){
   }
   attrs.set(el,saved);
  });
- const toggle=document.getElementById('adminSettingsToggle');
- if(toggle)toggle.setAttribute('aria-label',language==='en'?'Settings':'Configuración');
- const done=document.getElementById('adminLanguageDone');if(done)done.textContent=language==='en'?'Done':'Listo';
- const title=document.getElementById('adminLanguageTitle');
- if(title)title.textContent=language==='en'?'Language':'Idioma';
- document.querySelectorAll('[data-interface-language]').forEach(b=>{
-  const chosen=b.dataset.interfaceLanguage===language;
-  b.setAttribute('aria-pressed',String(chosen));b.style.fontWeight=chosen?'800':'400';
-  b.textContent=(chosen?'✓ ':'')+(b.dataset.interfaceLanguage==='es'?'Español':'English');
- });
  // El contenido nuevo ya se crea en español. Solo la traducción al inglés necesita observarlo.
  if(language==='en')observer.observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:['placeholder','title','aria-label']});
 }
 let queued=false;
 const observer=new MutationObserver(()=>{if(!queued){queued=true;queueMicrotask(()=>{queued=false;apply()})}});
-function init(){
- const actions=document.querySelector('.headerActions');if(!actions)return;
- const wrapper=document.createElement('div');wrapper.dataset.languageMenu='';wrapper.style.cssText='position:relative;flex:0 0 auto';
- wrapper.innerHTML='<button id="adminSettingsToggle" type="button" aria-label="Configuración" aria-expanded="false" aria-controls="adminSettingsPanel" style="width:30px;min-width:0;min-height:44px;font-size:28px;line-height:1;padding:0;background:transparent;color:#fff;border:0;box-shadow:none">⋮</button><div id="adminSettingsPanel" hidden style="position:absolute;right:0;top:calc(100% + 8px);z-index:10000;min-width:210px;padding:14px;border:1px solid #bccbd5;border-radius:12px;background:#fff;color:#102c40;box-shadow:0 8px 28px #0004"><strong id="adminLanguageTitle" style="display:block;margin-bottom:10px">Idioma</strong><div role="group" aria-labelledby="adminLanguageTitle" style="display:grid;gap:8px"><button type="button" data-interface-language="es" lang="es">Español</button><button type="button" data-interface-language="en" lang="en">English</button></div><button type="button" id="adminLanguageDone" style="width:100%;margin-top:10px">Listo</button></div>';
- const style=document.createElement('style');style.textContent='#adminSettingsPanel[hidden]{display:none!important}';document.head.append(style);
- actions.append(wrapper);
- const toggle=wrapper.querySelector('#adminSettingsToggle'),panel=wrapper.querySelector('#adminSettingsPanel');
- const close=()=>{panel.hidden=true;panel.style.setProperty('display','none','important');toggle.setAttribute('aria-expanded','false')};
- wrapper.querySelector('#adminLanguageDone').addEventListener('click',()=>{close();toggle.focus()});
- close();
- toggle.addEventListener('click',()=>{panel.hidden=!panel.hidden;panel.style.setProperty('display',panel.hidden?'none':'block','important');toggle.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)panel.querySelector('[aria-pressed="true"]')?.focus()});
- wrapper.querySelectorAll('[data-interface-language]').forEach(button=>button.addEventListener('click',()=>{
-  language=button.dataset.interfaceLanguage;try{localStorage.setItem(KEY,language)}catch{}
-  apply();close();toggle.focus();window.dispatchEvent(new CustomEvent('skweb-language-changed',{detail:{language}}));
- }));
- document.addEventListener('click',e=>{if(!wrapper.contains(e.target))close()});
- document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){close();toggle.focus()}});
+window.addEventListener('skweb-language-changed',event=>{
+ const selected=event.detail?.language;
+ if(selected!=='es'&&selected!=='en')return;
+ language=selected;
  apply();
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init);else init();
+});
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',apply,{once:true});else apply();
 })();
