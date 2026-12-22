@@ -63,8 +63,8 @@
    const last=raw===null?until-12*hour:Number(raw);
    // Solo signedIn y synced escriben una confirmación positiva para esta firma.
    // Una fecha estimada de una sesión antigua nunca da acceso después de su vencimiento.
-   const confirmedAdmin=scope==='admin'&&raw!==null&&last>0&&last<until;
-   const localEnd=confirmedAdmin?last+offlineLimit+1:Math.min(until,last+offlineLimit+1);
+   const confirmedOfflineScope=(scope==='admin'||scope==='production')&&raw!==null&&last>0&&last<until;
+   const localEnd=confirmedOfflineScope?last+offlineLimit+1:Math.min(until,last+offlineLimit+1);
    if(!(last>0)||last>now||now>=localEnd){
     if(raw!=='0')localStorage.setItem(key(token),'0');
     return 0;

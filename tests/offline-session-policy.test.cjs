@@ -20,7 +20,7 @@ function fixture(scope='plaza'){
  }
  return {policy,device,session,listeners,alerts,active:t=>{token=t;},login(t){policy.signedIn(t);token=t;policy.check();},advance:h=>{now+=h*hour;},tick:ms=>{now+=ms;},timer:()=>deadline,get locks(){return locks;}};
 }
-for(const scope of ['plaza','production','labor','desmin','obras','selectivos']){
+for(const scope of ['plaza','labor','desmin','obras','selectivos']){
  test(scope+' acepta sesiones anteriores vigentes y respeta su vencimiento aunque sincronice antes',()=>{
   for(const principal of [false,true]){
    const c=fixture(scope),t=c.session(12,principal);
@@ -31,6 +31,11 @@ for(const scope of ['plaza','production','labor','desmin','obras','selectivos'])
   }
  });
 }
+test('una sesión heredada de Producción sin confirmación local no supera su vencimiento central',()=>{
+ const c=fixture('production'),t=c.session(12);c.active(t);
+ assert.equal(c.policy.check(),true);c.advance(12);
+ assert.equal(c.policy.check(),false);
+});
 test('SK Web conserva 36 horas locales desde la confirmación e impide usar el token central vencido',()=>{
  for(const principal of [false,true]){
   const c=fixture('admin'),t=c.session(12,principal);c.login(t);
@@ -40,6 +45,18 @@ test('SK Web conserva 36 horas locales desde la confirmación e impide usar el t
   c.advance(25);assert.equal(c.policy.check(),true);
   c.tick(1);c.timer().fn();assert.equal(c.locks,1);assert.equal(c.policy.allows(t),false);
  }
+});
+test('Producción mantiene 36 horas offline desde el ingreso confirmado, no desde el vencimiento central',()=>{
+ const c=fixture('production'),t=c.session(12);c.login(t);
+ c.advance(12);assert.equal(c.policy.onlineSessionValid(t),false);assert.equal(c.policy.check(),true);
+ c.advance(24);c.policy.synced(t);assert.equal(c.policy.check(),true);
+ c.tick(1);assert.equal(c.policy.allows(t),false);
+});
+test('una sincronización completa y vigente renueva las 36 horas offline de Producción',()=>{
+ const c=fixture('production'),t=c.session(20);c.login(t);
+ c.advance(11);c.policy.synced(t);
+ c.advance(36);assert.equal(c.policy.check(),true);assert.equal(c.policy.onlineSessionValid(t),false);
+ c.tick(1);assert.equal(c.policy.allows(t),false);
 });
 test('SK Web exige una confirmación real y vigente para ampliar el acceso local',()=>{
  const c=fixture('admin'),t=c.session(12);c.active(t);

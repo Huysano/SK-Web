@@ -73,7 +73,7 @@ function refreshShift(){
 const norm=value=>String(value??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const roleLabels={admin:'Administrador',assistant:'Auxiliar',mechanic:'Mecánico',warehouse:'Bodeguero/a'};
 const ownPerson=()=>session.user.personId||(state.personal||[]).find(row=>String(row.documento).trim()===session.user.document)?.id;
-const canSync=()=>session?.token&&sessionPolicy.check();
+const canSync=()=>session?.token&&sessionPolicy.check()&&(!navigator.onLine||sessionPolicy.onlineSessionValid(session.token));
 const database=new Promise((resolve,reject)=>{
  const request=indexedDB.open('sk-production',1);
  request.onblocked=()=>reject(new Error('Cierra las otras ventanas de Producción y vuelve a abrir la app.'));
@@ -1348,8 +1348,8 @@ function paintOfflineEntry(){
  byId('offlineLastSync').textContent=valid?date.toLocaleString('es-CO',{timeZone:'America/Bogota',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'}):'AÚN NO SE HA SINCRONIZADO';
  byId('offlineDataAge').textContent=syncAge(lastSyncAt);
  byId('offlineSyncAdvice').textContent=valid?
-  'Cuando tengas internet, inicia sesión con conexión y sincroniza para obtener datos recientes y enviar tus registros pendientes.':
-  'La cuenta tiene acceso local, pero aún falta descargar los datos. Conéctate e inicia sesión para completar la primera sincronización.';
+  'La ventana offline dura hasta 36 horas desde el último ingreso confirmado o sincronización completa. Para enviar pendientes, necesitas conexión y una sesión central vigente.':
+  'La ventana offline dura hasta 36 horas desde el último ingreso confirmado, pero aún falta descargar los datos. Conéctate e inicia sesión para completar la primera sincronización.';
 }
 function showOfflineEntry(){
  if(!session)return;

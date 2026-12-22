@@ -6,7 +6,8 @@ const {webcrypto}=require('node:crypto');
 const app=fs.readFileSync('produccion/app.js','utf8');
 function context(){
  const storage=new Map();
- const ctx=vm.createContext({crypto:webcrypto,TextEncoder,localStorage:{getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)},navigator:{onLine:false}});
+ const localStorage={getItem:key=>storage.get(key)??null,setItem:(key,value)=>storage.set(key,value)};
+ const ctx=vm.createContext({crypto:webcrypto,TextEncoder,localStorage,navigator:{onLine:false}});
  vm.runInContext(app.slice(app.indexOf('function createDeviceAccess('),app.indexOf('const deviceAccess=')),ctx);
  ctx.deviceAccess=ctx.createDeviceAccess('test-production');
  return ctx;
@@ -42,6 +43,22 @@ test('an expired session requires online credentials, even with the remembered p
  await assert.rejects(c.login({document:'123',password:'correcta'}),/Sesión vencida/);
  assert.equal(c.opened,undefined);
 });
+test('offline login uses the confirmed 36-hour window after central token expiry',async()=>{
+ const hour=3600000;
+ for(const hoursAgo of [13,37]){
+  const c=loginContext(),confirmedAt=Date.now()-hoursAgo*hour,expiresAt=confirmedAt+12*hour;
+  const token=productionSession(expiresAt),cached={...savedSession,token,expiresAt};
+  await c.deviceAccess.remember('123','correcta',cached);
+  c.localStorage.setItem('sk:offline-session:v1:production:'+token.split('.').at(-1),String(confirmedAt));
+  if(hoursAgo===13){
+   await c.login({document:'123',password:'correcta'});
+   assert.equal(c.session.token,token);assert.equal(c.opened.offlineAccess,true);
+  }else{
+   await assert.rejects(c.login({document:'123',password:'correcta'}),/Sesión vencida/);
+   assert.equal(c.opened,undefined);
+  }
+ }
+});
 test('a wrong password or another account cannot open local records',async()=>{
  const c=loginContext();
  await c.deviceAccess.remember('123','correcta',savedSession);
@@ -69,6 +86,16 @@ test('an explicit server rejection is not bypassed using cached credentials',asy
  await assert.rejects(c.login({document:'123',password:'correcta'}),/incorrectos/);
  assert.equal(c.opened,undefined);assert.equal(await c.deviceAccess.verify('123','correcta'),null);
 });
+test('online sync requires a live central session while offline work uses the local window',()=>{
+ const c=vm.createContext({
+  sessionPolicy:{check:()=>true,onlineSessionValid:token=>token==='vigente'},
+  session:{token:'vigente'},navigator:{onLine:true},
+ });
+ vm.runInContext(app.slice(app.indexOf('const canSync='),app.indexOf('const database=')),c);
+ assert.equal(vm.runInContext('canSync()',c),true);
+ c.session.token='vencido';assert.equal(vm.runInContext('canSync()',c),false);
+ c.navigator.onLine=false;assert.equal(vm.runInContext('canSync()',c),true);
+});
 test('sync age handles minutes, hours, days, missing dates and incorrect device clocks',()=>{
  const c=context();
  vm.runInContext(app.slice(app.indexOf('function syncAge('),app.indexOf('function paintOfflineEntry(')),c);
@@ -91,6 +118,7 @@ test('offline screen uses Spanish local dates and opens saved records without a 
  const c=noticeContext();c.showOfflineEntry();
  assert.equal(c.byId('offlineEntry').hidden,false);assert.equal(c.byId('workspace').hidden,true);
  assert.match(c.byId('offlineLastSync').textContent,/10\/11\/2026/);
+ assert.match(c.byId('offlineSyncAdvice').textContent,/36 horas.*sincronización completa/);
  assert.equal(c.byId('offlineEntryTitle').focused,true);
  c.byId('continueOffline').click();
  assert.equal(c.byId('offlineEntry').hidden,true);assert.equal(c.byId('workspace').hidden,false);
