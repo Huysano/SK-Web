@@ -73,7 +73,7 @@ function requireEntry(login,account,allowSetup=false){
   throw new Error('Ingresa con tu documento de Personal. El acceso admin está reservado al titular.');
 }
 function checkSession(result,sessionToken){if(typeof sessionToken!=='string'||!sessionToken.trim()||!validUser(result?.user))throw new Error('El servidor no devolvió una sesión completa. Reintenta la comprobación de acceso.');return {...result.user,name:result.user.name||result.user.username}}
-const assistantViews=new Set(['home','queries','inventoryStockQuery','assetQuery','assetOverview','assetNoveltyQuery','documentQuery','personQuery','plazaMovements','productionMovements','personal','assets','novelties','actas','optionCatalog']);
+const assistantViews=new Set(['home','queries','inventoryStockQuery','assetQuery','assetOverview','assetNoveltyQuery','documentQuery','personQuery','plazaMovements','productionMovements','personal','assets','novelties','actas']);
 const api=()=>window.SK_SYNC_CONFIG?.apiUrl||'';
 class AccessConnectionError extends Error{}
 function rejectedCredentials(error){
@@ -121,19 +121,17 @@ function canManageAssets(){return ready()}
 function canManageCriteria(){return isOwner()&&user.principal===true&&user.username==='admin'}
 function canWriteInventory(store,row){
  if(row?.permanentSpareDeleted||store==='inventoryStock'||store==='inventoryQuantityAdjustments')return canManageCriteria();
- if(store!=='inventoryCriteria')return true;
- // Los otros catálogos del administrador comparten esta tabla.
- return canManageCriteria()||Boolean(isAdmin()&&row?.id==='SYSTEM-FORM-OPTIONS-V1'&&row.recordType==='formOptions'&&!row._skPendingUnits);
+ return store!=='inventoryCriteria'||canManageCriteria();
 }
 function checkInventoryRequest(payload){
  if(canManageCriteria())return;
- const blocked=payload.action==='adminSetInventoryQuantity'||
+ const blocked=['adminCargoAdd','adminCargoSearch'].includes(payload.action)||payload.action==='adminSetInventoryQuantity'||
   (payload.action==='adminWarehouseQuantityV1'&&payload.mode!=='list')||
-  (/^sync/.test(payload.action)&&Object.entries(payload.data||{}).some(([store,rows])=>
+  ((/^sync/.test(payload.action)||payload.action==='adminSync')&&Object.entries(payload.data||{}).some(([store,rows])=>
     Array.isArray(rows)&&rows.some(row=>!canWriteInventory(store,row))));
- if(blocked)throw new Error('Solo el administrador maestro puede modificar los criterios de inventario.');
+ if(blocked)throw new Error('Solo el administrador maestro puede gestionar los criterios de inventario y los catálogos de opciones.');
 }
-function canView(view){if(view==='inventoryItems'||view==='inventoryQuantities')return canManageCriteria();return view!=='consumption'&&view!=='inventoryStockAdmin'&&ready()&&(isAdmin()||assistantViews.has(view))}
+function canView(view){if(view==='inventoryItems'||view==='inventoryQuantities'||view==='optionCatalog')return canManageCriteria();return view!=='consumption'&&view!=='inventoryStockAdmin'&&ready()&&(isAdmin()||assistantViews.has(view))}
 function openSession(result,identity){
  const nextUser=checkSession(result,result.token);
  if(!sessionPolicy.allows(result.token))throw new Error(sessionPolicy.loginMessage);

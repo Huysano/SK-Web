@@ -65,18 +65,18 @@
     if(!navigator.onLine){alert('Necesitas conexión a Internet para actualizar la aplicación. Los datos guardados en el dispositivo no se modificarán.');return}
     if(updateButton){updateButton.disabled=true;updateButton.setAttribute('aria-busy','true');updateButton.setAttribute('aria-label','Actualizando app');updateButton.title='Actualizando app'}
     try{
-      // La navegación ya usa la red antes de la caché; no retrasar la recarga
-      // mientras se precargan todos los recursos del service worker.
-      if('serviceWorker'in navigator){
-        navigator.serviceWorker.getRegistration('./').then(registration=>{
-          if(registration?.waiting)registration.waiting.postMessage({type:'SKWEB_SKIP_WAITING'});
-          return registration?.update();
-        }).catch(error=>console.warn('Actualización del servicio en segundo plano:',error));
-      }
+      const prepare=async()=>{
+        if(!await window.SKPrepareUpdate?.())throw new Error('La actualización queda pendiente. Revisa y sincroniza los registros de SK Admin.');
+      };
+      await prepare();
+      const registration=await navigator.serviceWorker?.getRegistration('./');
+      await registration?.update();
+      if(!await window.SKEntry.activateUpdate(registration))throw new Error('Actualización aplazada. Confirma los pendientes y cierra otras pestañas de SK Admin.');
+      await prepare();
       location.replace('./index.html?appUpdate='+Date.now());
     }catch(error){
       console.error('Actualización de SK Admin:',error);
-      alert('No fue posible actualizar la aplicación. Revisa la conexión e intenta nuevamente.');
+      alert(error.message||'No fue posible actualizar la aplicación. Revisa la conexión e intenta nuevamente.');
       if(updateButton){updateButton.disabled=false;updateButton.removeAttribute('aria-busy');updateButton.setAttribute('aria-label','Actualizar app');updateButton.title='Actualizar app'}
     }
   }

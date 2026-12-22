@@ -1,6 +1,6 @@
 (()=>{
   'use strict';
-  let localSaveTask=null,appReady=false,collaboratorRevisionApi='',lastSyncAttempt=Date.now(),syncRenderPending=false;
+  let localSaveTask=null,activeSyncDone=null,updatePreparation=null,appReady=false,collaboratorRevisionApi='',lastSyncAttempt=Date.now(),syncRenderPending=false;
   const $=selector=>document.querySelector(selector),api=()=>window.SK_SYNC_CONFIG?.apiUrl||'',uuid=()=>crypto.randomUUID?.()||`${Date.now()}-${Math.random()}`,nativeAlert=window.alert.bind(window);
   function createDeviceAccess(namespace) {
     const key = namespace + ':device-access:v1';
@@ -54,36 +54,43 @@ const deviceAccess=createDeviceAccess('sk-plaza');
   const norm=value=>String(value||'').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
   let historyService;
   const historyQueries=new Map(),historyEnabled=()=>data.historyState?.version===1||data.capabilities?.operationalHistoryV1===true;
-  const historyOwner=()=>token+'|'+(data.historyState?.epoch||0);
+  const historyVersion=()=>[data.historyState?.epoch||0,data.updatedAt||''].join('|');
+  const historyOwner=()=>token+'|'+historyVersion();
   function plazaHistory(){
     if(!window.SKHistoryQuery)throw new Error('Actualiza la aplicación para consultar el historial.');
-    return historyService||(historyService=window.SKHistoryQuery.create({request:post,session:()=>token,version:()=>data.historyState?.epoch||0,warehouse:'plaza',sessionScope:'plaza',
+    return historyService||(historyService=window.SKHistoryQuery.create({request:post,session:()=>token,version:historyVersion,warehouse:'plaza',sessionScope:'plaza',
       relatedIds:entry=>['blendingIncomes','blendingDeliveries'].includes(entry.series)?[entry.row.reversalOf,entry.row.reversalMovementId]:[]}));
   }
   function plazaQueryData(name){
     const entry=historyQueries.get(name);
     return entry?.owner===historyOwner()?window.SKHistoryQuery.merge(data,entry.rows):data;
   }
-  function plazaHistoryData(query,node,redraw,name='query'){
-    if(!historyEnabled())return data;
+  function plazaHistoryData(query,node,redraw,name='query',allowLocal=false){
+    if(!historyEnabled()){node.hidden=true;return data;}
     let entry;try{entry=plazaHistory().view(query,redraw)}catch(error){entry={status:'error',error:error.message}}
     if(entry.status!=='ready'){
-      node.hidden=false;node.textContent=entry.status==='error'?entry.error:'Consultando historial…';
+      const local=allowLocal&&token&&!/no autorizad|sin permiso|no (?:tiene|tienes) acceso|sesión (?:no válida|venci)|inicia sesión/i.test(entry.error||'');
+      node.hidden=false;
+      node.textContent=(local?'Se muestran los registros guardados en este dispositivo. ':'')+
+        (entry.status==='error'?entry.error:'Consultando historial…');
       if(entry.status==='error'){
         const retry=document.createElement('button');retry.type='button';retry.textContent='REINTENTAR';
         retry.onclick=()=>{plazaHistory().load(query,{force:true}).catch(()=>{});redraw();};node.append(retry);
       }
-      return null;
+      historyQueries.delete(name);
+      return local?data:null;
     }
     node.hidden=true;historyQueries.set(name,{owner:historyOwner(),rows:entry.rows});
     return window.SKHistoryQuery.merge(data,entry.rows);
   }
-  function recentHistoryData(kind){
+  function recentHistoryData(kind,showLocal=false){
     const query={series:[kind==='income'?'blendingIncomes':'blendingDeliveries'],from:$('#'+kind+'DateFrom')?.value||'',to:$('#'+kind+'DateTo')?.value||''};
-    const node=$('#'+(kind==='income'?'recentIncomesCount':'recentDeliveriesCount'));
-    if(query.from&&query.to&&query.from>query.to)return data;
-    const result=plazaHistoryData(query,node,renderRecentQueries,'recent-'+kind);
-    for(const suffix of ['Excel','Pdf']){const button=$('#export'+(kind==='income'?'Incomes':'Deliveries')+suffix);if(button)button.disabled=!result;}
+    const count=$('#'+(kind==='income'?'recentIncomesCount':'recentDeliveriesCount'));
+    let note=$('#'+kind+'ArchiveStatus');
+    if(!note){note=document.createElement('p');note.id=kind+'ArchiveStatus';note.setAttribute('role','status');count.before(note);}
+    if(query.from&&query.to&&query.from>query.to){note.hidden=true;return data;}
+    const result=plazaHistoryData(query,note,renderRecentQueries,'recent-'+kind,showLocal);
+    for(const suffix of ['Excel','Pdf']){const button=$('#export'+(kind==='income'?'Incomes':'Deliveries')+suffix);if(button)button.disabled=!note.hidden;}
     return result;
   }
   function authMessage(message){const text=String(message||'').trim();if(/contraseña incorrecta|pin incorrecto/i.test(text))return 'Contraseña incorrecta';if(/usuario no habilitado/i.test(text))return 'Usuario no habilitado para Plaza Blending';if(/documento y (contraseña|pin).*obligatorios/i.test(text))return 'Documento y contraseña son obligatorios';if(/servicio central|base central|conectar/i.test(text))return 'El servicio central no está disponible en este momento. Intenta nuevamente.';return text.replace(/\bPIN\b/gi,'contraseña')||'No fue posible iniciar sesión.'}
@@ -107,10 +114,10 @@ const deviceAccess=createDeviceAccess('sk-plaza');
   const warehouseLabel=()=>satellites[warehouseId]?.label||'Producción';
   const warehouseForRoute=route=>Object.keys(satellites).find(id=>satellites[id].route===route);
   function allowsWarehouseItem(item,target){
-    const active=value=>['true','si','1','yes'].includes(norm(value));
-    return item&&!active(item.isEpp)&&(!satellites[target]||!active(item.isYtSpare));
+    return Boolean(item)&&!window.SKSpareGroups.transferRestriction(item,{satellite:Boolean(satellites[target]),source:'plaza',destination:target});
   }
   function allowsDeliveryItem(item){
+    if(item?.allowedWarehouses!==undefined&&window.SKSpareGroups.warehouseRestriction(item,'plaza'))return false;
     if(deliveryMode!=='warehouse'&&window.SKSpareGroups.isChainsawChain(item))return false;
     if(deliveryMode==='loan')return permitsLoan(item);
     if(deliveryMode==='warehouse')return allowsWarehouseItem(item,warehouseId);
@@ -118,7 +125,8 @@ const deviceAccess=createDeviceAccess('sk-plaza');
   }
   function deliveryCatalog(){return deliveryItems().filter(allowsDeliveryItem)}
   function deliveryPickerItems(){
-    if(deliveryMode!=='assignment')return deliveryCatalog();
+    if(deliveryMode==='warehouse')return deliveryItems().filter(item=>item.id&&item.id!=='SYSTEM-FORM-OPTIONS-V1'&&item.recordType!=='formOptions');
+    if(deliveryMode==='loan')return deliveryItems().filter(item=>permitsLoan(item)&&!window.SKSpareGroups.isChainsawChain(item));
     return deliveryItems().filter(item=>item.id&&item.id!=='SYSTEM-FORM-OPTIONS-V1'&&
       item.recordType!=='formOptions'&&!window.SKSpareGroups.isChainsawChain(item));
   }
@@ -343,13 +351,21 @@ function matchesItemSearch(text,number,query){
     window.addEventListener('resize',fit);
     window.addEventListener('scroll',fit,{passive:true});
   }
+  function incomeWarehouseRestriction(item,assetId){
+    const reason=window.SKSpareGroups.warehouseRestriction(item,'plaza');
+    if(!reason||!isFixedItem(item))return reason;
+    const returns=window.SKPlazaReturns;
+    const repayment=returns?.loans(data).some(loan=>loan.itemId===item.id&&loan.assetId&&(!assetId||loan.assetId===assetId)&&!returns.returned(data,loan));
+    return repayment?'':reason;
+  }
   function setupItemSearch(form,title){
     const delivery=form.id==='deliveryForm';
-    const showAllItems=()=>form.id==='incomeForm'||(delivery&&deliveryMode==='assignment');
+    const showAllItems=()=>form.id==='incomeForm'||(delivery&&['assignment','warehouse'].includes(deliveryMode));
+    const transferRestriction=item=>delivery?(deliveryMode==='warehouse'?window.SKSpareGroups.transferRestriction(item,{satellite:Boolean(satellites[warehouseId]),source:'plaza',destination:warehouseId}):window.SKSpareGroups.warehouseRestriction(item,'plaza')):form.id==='incomeForm'?incomeWarehouseRestriction(item):'';
     const itemInfo=item=>delivery?deliveryItemInfo(item):'';
     if((delivery||form.id==='incomeForm')&&window.SKSparePicker&&window.SKSpareGroups){
       return window.SKSparePicker.mount(form,{
-        title,isDelivery:delivery,loan:()=>deliveryMode==='loan',showAllItems,itemInfo,
+        title,isDelivery:delivery,loan:()=>deliveryMode==='loan',showAllItems,itemInfo,transferRestriction,restrictionLabel:()=>delivery&&deliveryMode==='warehouse'?'Traslado no permitido':'Operación no permitida',
         items:()=>delivery?deliveryPickerItems():deliveryItems(),
         fixed:isFixedItem,availability:itemAvailability,aliases:itemAliases,badge:stockBadge
       });
@@ -360,8 +376,9 @@ function matchesItemSearch(text,number,query){
         const aliases=itemAliases(item),availability=info?0:/QueryForm$/.test(form.id)?queryStock(item):itemAvailability(item),fixed=isFixedItem(item);
         const status=fixed&&availability<=0?{className:'empty',text:'SIN ACTIVOS DISPONIBLES'}:stockBadge(availability);
         const button=document.createElement('button'),name=itemName(item)||'Elemento';
-        button.type='button';button.dataset.itemId=item.id;button.disabled=Boolean(info)||(isDelivery&&!fixed&&availability<=0);
+        button.type='button';button.dataset.itemId=item.id;button.disabled=Boolean(info)||(!transferRestriction(item)&&isDelivery&&!fixed&&availability<=0);
         button.innerHTML=`<span class="itemSearchNames"><strong>${window.SKSpareGroups.itemBadges(item)}${highlightMatch(name,query)}</strong>${info?`<small>${esc(info)}</small>`:query?window.SKSpareGroups.aliasLine(item,query):aliases.slice(0,2).map(alias=>`<span>${esc(alias)}</span>`).join('')}</span>${info?'':`<span class="itemStock ${status.className}">${status.text}</span>`}`;
+        if(transferRestriction(item)){button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',name+' · Traslado no permitido');button.innerHTML='<span class="itemSearchNames"></span><span class="transferProhibited" aria-hidden="true">⊘</span>';button.firstElementChild.textContent=name;}
         return window.SKInventoryReference.searchResult(button,item.referenceUrl,name);
       });
       if(!options.length){
@@ -372,7 +389,7 @@ function matchesItemSearch(text,number,query){
       }
       menu.replaceChildren(...options);menu.hidden=false;label.classList.add('isOpen');
     };
-    input.addEventListener('focus',draw);input.addEventListener('input',()=>{select.value='';draw();refreshBalance();if(isDelivery)updateDeliveryFields();else select.dispatchEvent(new Event('change',{bubbles:true}))});input.addEventListener('keydown',event=>{if(event.key==='Escape')close()});menu.addEventListener('click',event=>{if(isRecent&&event.target.closest('[data-clear-item]')){select.value='';input.value='';close();select.dispatchEvent(new Event('change',{bubbles:true}));return}const button=event.target.closest('[data-item-id]');if(!button||button.disabled)return;const item=findItem(button.dataset.itemId);select.value=button.dataset.itemId;input.value=itemName(item);close();select.dispatchEvent(new Event('change',{bubbles:true}))});document.addEventListener('click',event=>{if(!label.contains(event.target))close()});label._refreshItemSearch=()=>{const item=findItem(select.value);if(item||menu.hidden)input.value=item?itemName(item):'';refreshBalance()};label._clearItemSearch=()=>{select.value='';input.value='';close();refreshBalance()};refreshBalance()}
+    input.addEventListener('focus',draw);input.addEventListener('input',()=>{select.value='';draw();refreshBalance();if(isDelivery)updateDeliveryFields();else select.dispatchEvent(new Event('change',{bubbles:true}))});input.addEventListener('keydown',event=>{if(event.key==='Escape')close()});menu.addEventListener('click',event=>{if(isRecent&&event.target.closest('[data-clear-item]')){select.value='';input.value='';close();select.dispatchEvent(new Event('change',{bubbles:true}));return}const button=event.target.closest('[data-item-id]');if(!button||button.disabled)return;const item=findItem(button.dataset.itemId);if(transferRestriction(item)){alert(transferRestriction(item));return}select.value=button.dataset.itemId;input.value=itemName(item);close();select.dispatchEvent(new Event('change',{bubbles:true}))});document.addEventListener('click',event=>{if(!label.contains(event.target))close()});label._refreshItemSearch=()=>{const item=findItem(select.value);if(item||menu.hidden)input.value=item?itemName(item):'';refreshBalance()};label._clearItemSearch=()=>{select.value='';input.value='';close();refreshBalance()};refreshBalance()}
   function refreshItemSearches(){document.querySelectorAll('.itemSearchField').forEach(label=>label._refreshItemSearch?.())}
   function clearItemSearch(form){form.elements.itemId.closest('label')?._clearItemSearch?.()}
   function deliveryAreaField(){
@@ -482,6 +499,9 @@ function matchesItemSearch(text,number,query){
   }
   function updateDeliveryFields(){
     const form=$('#deliveryForm'),item=findItem(form.elements.itemId.value),fixed=Boolean(item&&isFixedItem(item)),loan=deliveryMode==='loan',needsQuantity=Boolean(item&&!fixed),wholeUnits=wholeDeliveryUnits(item);
+    const companyGroup=form.elements.recipientCompany[0].closest('fieldset'),transfer=deliveryMode==='warehouse';
+    companyGroup.hidden=transfer;companyGroup.disabled=transfer;companyGroup.style.display=transfer?'none':'';
+    if(transfer)companyGroup.querySelectorAll('input').forEach(input=>{input.checked=false});
     const companyField=$('#loanRecipientCompanyField'),companyInput=$('#loanRecipientCompanyInput');
     if(companyField&&companyInput){companyField.hidden=!loan;companyField.style.display=loan?'flex':'none';companyInput.disabled=!loan;companyInput.required=loan;if(!loan)companyInput.checked=false;}
     $('#delivery>h2').textContent=loan?'PRESTAR ELEMENTOS':deliveryMode==='warehouse'?'TRASLADO A '+warehouseLabel().toUpperCase():'REGISTRAR ENTREGA';
@@ -704,6 +724,7 @@ function matchesItemSearch(text,number,query){
   function selectIncomeItem(){
     const form=$('#incomeForm'),item=findItem(form.elements.itemId.value);
     if(!item||incomeSaving)return;
+    if(item.allowedWarehouses!==undefined&&incomeWarehouseRestriction(item)){clearItemSearch(form);alert(incomeWarehouseRestriction(item));return}
     clearItemSearch(form);
     if(incomeAssetItemId){
       const previous=currentIncomeAsset();
@@ -733,6 +754,10 @@ function matchesItemSearch(text,number,query){
     for(const draft of batch){
       const item=findItem(draft.itemId),quantity=Number(draft.quantity);
       if(!item||item.deleted||item.active===false)throw new Error('Un elemento ya no está habilitado para ingresar. Revisa el registro.');
+      if(item.allowedWarehouses!==undefined){
+        const reason=draft.assetCandidate?window.SKSpareGroups.warehouseRestriction(item,'plaza'):incomeWarehouseRestriction(item,draft.assetId);
+        if(reason)throw new Error(reason);
+      }
       if(!Number.isFinite(quantity)||!(quantity>0))throw new Error((draft.itemName||itemName(item))+' · Cantidad mínima no válida');
       const fixed=isFixedItem(item),hasAsset=Boolean(draft.assetId||draft.assetCandidate);
       if(fixed!==hasAsset||fixed&&quantity!==1)throw new Error('Selecciona cada activo fijo por separado, con cantidad 1.');
@@ -826,7 +851,7 @@ function matchesItemSearch(text,number,query){
   function validateDeliveryRecipient(recipientId,{announce=true}={}){const person=(data.personal||[]).find(row=>row.id===recipientId&&!row.deleted);if(!person){if(announce)alert('No se puede registrar la entrega porque el funcionario seleccionado no aparece en Personal. Busca y selecciona nuevamente el funcionario.');return false}const fields=deliveryRecipientIssues(person);if(!fields.length)return true;const name=person.nombre||person.documento||'El funcionario seleccionado',securityConflict=norm(person.area||person.AREA)==='seguridad fisica'&&norm(person.empresa||person.EMPRESA)==='desmin';window.SKPlaza?.showRecipientEdit?.(person.id,fields);if(announce){const cause=securityConflict?'La combinación EMPRESA DESMIN y ÁREA Seguridad física no es válida.':'Uno o más datos ya no coinciden con las opciones vigentes del formulario de Personal.';alert(`Hay información del funcionario por actualizar.\n\n${name}\n\n${cause}\n\nCampo${fields.length>1?'s':''} a actualizar: ${fields.join(', ').toUpperCase()}.\n\n${window.SKPlaza?.canEditPerson?.(person)?'Usa EDITAR COLABORADOR para corregir la información.':'Solicita la corrección a un auxiliar o administrador.'}`)}return false}
   function validateIncomeCollaborator(personId,{announce=true}={}){const person=incomeSource(personId);if(person===incomeSupplier)return true;if(!person){if(announce)alert('No se puede registrar el ingreso porque la persona seleccionada no aparece en Personal. Busca y selecciona nuevamente quién trae.');return false}const fields=deliveryRecipientIssues(person);if(!fields.length)return true;const name=person.nombre||person.documento||'La persona seleccionada',securityConflict=norm(person.area||person.AREA)==='seguridad fisica'&&norm(person.empresa||person.EMPRESA)==='desmin';window.SKPlaza?.showIncomeCollaboratorEdit?.(person.id,fields);if(announce){const cause=securityConflict?'La combinación EMPRESA DESMIN y ÁREA Seguridad física no es válida.':'Uno o más datos ya no coinciden con las opciones vigentes del formulario de Personal.';alert(`Hay información de quien trae por actualizar.\n\n${name}\n\n${cause}\n\nCampo${fields.length>1?'s':''} a actualizar: ${fields.join(', ').toUpperCase()}.\n\n${window.SKPlaza?.canEditPerson?.(person)?'Usa EDITAR COLABORADOR para corregir la información.':'Solicita la corrección a un auxiliar o administrador.'}`)}return false}
   function recipientSnapshot(id){const person=(data.personal||[]).find(row=>row.id===id);return {recipientName:person?.nombre||[person?.primerNombre,person?.segundoNombre,person?.primerApellido,person?.segundoApellido].filter(Boolean).join(' '),recipientDocument:person?.documento||person?.document||'',recipientArea:person?.area||'',recipientCargo:person?.cargo||''}}
-  async function saveDeliveryBatch(form){if(deliverySaving||(!deliveryDraft.length&&!form.elements.itemId.value))return false;if(form.elements.itemId.closest?.('label')?._validateItemSearch?.()===false)return false;let shift;try{shift=movementShift()}catch(error){alert(error.message);return false}deliverySaving=true;updateDeliveryButtons(form);try{const recipientCompany=form.elements.recipientCompany.value,recipientCompanies=deliveryMode==='loan'?['SK','DESMIN','ARIS MINING']:['SK','DESMIN'];if(!recipientCompanies.includes(recipientCompany)){alert('Selecciona la EMPRESA RECEPTORA: '+recipientCompanies.join(', ')+'.');return false}const batch=deliveryDraft.map(row=>({...row}));if(form.elements.itemId.value){const row=currentDeliveryItem();if(!row)return false;batch.push(row)}if(!batch.length){alert('Agrega por lo menos un elemento a la entrega.');return false}if(batch.some(row=>!allowsDeliveryItem(findItem(row.itemId)))){alert('Un elemento ya no está habilitado para esta salida. Revisa el registro.');return false}if(recipientCompany==='ARIS MINING'&&batch.some(row=>norm(row.deliveryType)!=='prestamo')){alert('ARIS MINING solo está disponible para préstamos.');return false}const incompleteEpp=batch.find(row=>replacementApplies(findItem(row.itemId),row)&&!validReplacement(row.bringsReplacement));if(incompleteEpp){alert(`Falta TRAE REPOSICIÓN para ${incompleteEpp.itemName||itemName(findItem(incompleteEpp.itemId))}. Selecciona SÍ, NO o PRIMERA ENTREGA en su tarjeta.`);return false}for(const row of batch)if(!replacementApplies(findItem(row.itemId),row))delete row.bringsReplacement;if(batch.some(row=>row.deliveryType==='PRÉSTAMO'&&!permitsLoan(findItem(row.itemId)))){alert('Uno de los elementos ya no permite préstamo. Revisa Criterios de inventario.');return false}const recipientId=form.elements.recipientId.value;if(!recipientId){alert('Busca y selecciona el colaborador que recibe.');return false}if(!validateDeliveryRecipient(recipientId)){pendingDeliveryAfterCollaborator=true;return false}pendingDeliveryAfterCollaborator=false;const seen=new Set();
+  async function saveDeliveryBatch(form){if(deliverySaving||(!deliveryDraft.length&&!form.elements.itemId.value))return false;if(form.elements.itemId.closest?.('label')?._validateItemSearch?.()===false)return false;let shift;try{shift=movementShift()}catch(error){alert(error.message);return false}deliverySaving=true;updateDeliveryButtons(form);try{const recipientCompany=deliveryMode==='warehouse'?'':form.elements.recipientCompany.value,recipientCompanies=deliveryMode==='loan'?['SK','DESMIN','ARIS MINING']:['SK','DESMIN'];if(deliveryMode!=='warehouse'&&!recipientCompanies.includes(recipientCompany)){alert('Selecciona la EMPRESA RECEPTORA: '+recipientCompanies.join(', ')+'.');return false}const batch=deliveryDraft.map(row=>({...row}));if(form.elements.itemId.value){const row=currentDeliveryItem();if(!row)return false;batch.push(row)}if(!batch.length){alert('Agrega por lo menos un elemento a la entrega.');return false}if(batch.some(row=>!allowsDeliveryItem(findItem(row.itemId)))){alert('Un elemento ya no está habilitado para esta salida. Revisa el registro.');return false}if(recipientCompany==='ARIS MINING'&&batch.some(row=>norm(row.deliveryType)!=='prestamo')){alert('ARIS MINING solo está disponible para préstamos.');return false}const incompleteEpp=batch.find(row=>replacementApplies(findItem(row.itemId),row)&&!validReplacement(row.bringsReplacement));if(incompleteEpp){alert(`Falta TRAE REPOSICIÓN para ${incompleteEpp.itemName||itemName(findItem(incompleteEpp.itemId))}. Selecciona SÍ, NO o PRIMERA ENTREGA en su tarjeta.`);return false}for(const row of batch)if(!replacementApplies(findItem(row.itemId),row))delete row.bringsReplacement;if(batch.some(row=>row.deliveryType==='PRÉSTAMO'&&!permitsLoan(findItem(row.itemId)))){alert('Uno de los elementos ya no permite préstamo. Revisa Criterios de inventario.');return false}const recipientId=form.elements.recipientId.value;if(!recipientId){alert('Busca y selecciona el colaborador que recibe.');return false}if(!validateDeliveryRecipient(recipientId)){pendingDeliveryAfterCollaborator=true;return false}pendingDeliveryAfterCollaborator=false;const seen=new Set();
     for(const draft of batch){
       if(window.SKSpareGroups.isChainsawChain(findItem(draft.itemId))&&
           (draft.exitKind!=='warehouse'||draft.destinationWarehouseId!==warehouseId||draft.deliveryType!=='TRASLADO A BODEGAS')){
@@ -841,7 +866,7 @@ function matchesItemSearch(text,number,query){
       if(draft.areaActual&&!window.SKAssetRules.custodyAreas().includes(draft.areaActual)){alert('Selecciona el área que recibe el activo.');return false}
       if(draft.quantity!==1){alert('Cada activo fijo se entrega por separado con cantidad 1.');return false}
       const asset=(data.assets||[]).find(row=>row.id===draft.assetId);if(window.SKAssetHistory?.isLost?.(asset)){alert('Extravío · Entrega bloqueada. Registra su ingreso en Plaza Blending.');return false}if(!assetAvailableForDelivery(asset)){alert('El activo '+(draft.assetLabel||draft.itemName||'seleccionado')+' ya no está disponible en Bodega de Superficie. Revisa su última novedad antes de entregarlo.');return false}if(draft.deliveryType==='ASIGNACIÓN'){if(draft.destination===externalAssetDestination){delete draft.destinationArea;draft.destinationAreaMode='manual';continue}const person=(data.personal||[]).find(row=>row.id===recipientId),area=matchedAssignmentArea(draft.destinationAreaMode==='manual'?draft.destinationArea:person?.area);if(!area){alert('Selecciona el inventario del área para '+(draft.itemName||'el activo')+'. Puedes elegirlo manualmente aunque el funcionario tenga otra área.');return false}draft.destinationArea=area;draft.destination='Inventario de '+area;}}const stockIds=batch.map(row=>{const item=findItem(row.itemId);return item&&stockForItem(item,data)?.id}).filter(Boolean);
-    const next=movementSnapshot(data,'blendingDeliveries',batch.map(row=>row.assetId).filter(Boolean),[...stockIds,...batch.map(row=>row.itemId)]);const times=movementTimes(form),syncEventId=uuid(),runningBalances=new Map();for(const draft of batch){const rowId=uuid(),item=findItem(draft.itemId),stock=item?stockForItem(item,next):null,isFixed=Boolean(draft.assetId)||Boolean(item&&isFixedItem(item));let balanceBefore=null,balanceAfter=null;if(!isFixed){const stockKey=String(stock?.id||stock?.itemId||draft.itemId||itemName(item));const starting=runningBalances.has(stockKey)?runningBalances.get(stockKey):Number(stock?.quantity??stock?.cantidad??stock?.stock??stock?.existencia??0);balanceBefore=Number.isFinite(starting)?starting:0;balanceAfter=balanceBefore-Number(draft.quantity||0);if(balanceAfter<0)throw new Error('La cantidad ingresada supera la disponibilidad de '+(draft.itemName||'este elemento')+'.');runningBalances.set(stockKey,balanceAfter);if(stock){stock.quantity=balanceAfter;stock.updatedAt=times.recordedAt}}const row={id:rowId,syncEventId,...draft,recipientId,recipientCompany,...recipientSnapshot(recipientId),operatorId:user?.id||'',operatorDocument:user?.documento||'',operatorName:user?.nombre||'',...shift,...times,syncState:'pending',...(isFixed?{}:{balanceBefore,balanceAfter})};(next.blendingDeliveries||(next.blendingDeliveries=[])).push(row);const asset=(next.assets||[]).find(item=>item.id===draft.assetId);if(asset){asset.ubicacion=draft.destination||'Operación';asset.minaActual='Sandra K';asset.areaActual=draft.areaActual||'';asset.updatedAt=times.recordedAt;asset.syncState='pending'}}form.inert=true;await persistLocalChange(next,['blendingDeliveries','assets','inventoryStock']);deliveryDraft=[];discardDeliveryForm();renderRecentQueries();updatePendingBadge();await showSavedCheck(deliveryMode==='loan'?'PRÉSTAMO REGISTRADO':deliveryMode==='warehouse'?'TRASLADO A '+warehouseLabel().toUpperCase()+' REGISTRADO':'ENTREGA REGISTRADA');setTimeout(()=>sync(true),0);return true}catch(error){alert(error.message||'No fue posible guardar el registro.');return false}finally{form.inert=false;deliverySaving=false;updateDeliveryButtons(form)}}
+    const next=movementSnapshot(data,'blendingDeliveries',batch.map(row=>row.assetId).filter(Boolean),[...stockIds,...batch.map(row=>row.itemId)]);const times=movementTimes(form),syncEventId=uuid(),runningBalances=new Map();for(const draft of batch){const rowId=uuid(),item=findItem(draft.itemId),stock=item?stockForItem(item,next):null,isFixed=Boolean(draft.assetId)||Boolean(item&&isFixedItem(item));let balanceBefore=null,balanceAfter=null;if(!isFixed){const stockKey=String(stock?.id||stock?.itemId||draft.itemId||itemName(item));const starting=runningBalances.has(stockKey)?runningBalances.get(stockKey):Number(stock?.quantity??stock?.cantidad??stock?.stock??stock?.existencia??0);balanceBefore=Number.isFinite(starting)?starting:0;balanceAfter=balanceBefore-Number(draft.quantity||0);if(balanceAfter<0)throw new Error('La cantidad ingresada supera la disponibilidad de '+(draft.itemName||'este elemento')+'.');runningBalances.set(stockKey,balanceAfter);if(stock){stock.quantity=balanceAfter;stock.updatedAt=times.recordedAt}}const row={id:rowId,syncEventId,...draft,recipientId,...(draft.exitKind==='warehouse'?{}:{recipientCompany}),...recipientSnapshot(recipientId),operatorId:user?.id||'',operatorDocument:user?.documento||'',operatorName:user?.nombre||'',...shift,...times,syncState:'pending',...(isFixed?{}:{balanceBefore,balanceAfter})};(next.blendingDeliveries||(next.blendingDeliveries=[])).push(row);const asset=(next.assets||[]).find(item=>item.id===draft.assetId);if(asset){asset.ubicacion=draft.destination||'Operación';asset.minaActual='Sandra K';asset.areaActual=draft.areaActual||'';asset.updatedAt=times.recordedAt;asset.syncState='pending'}}form.inert=true;await persistLocalChange(next,['blendingDeliveries','assets','inventoryStock']);deliveryDraft=[];discardDeliveryForm();renderRecentQueries();updatePendingBadge();await showSavedCheck(deliveryMode==='loan'?'PRÉSTAMO REGISTRADO':deliveryMode==='warehouse'?'TRASLADO A '+warehouseLabel().toUpperCase()+' REGISTRADO':'ENTREGA REGISTRADA');setTimeout(()=>sync(true),0);return true}catch(error){alert(error.message||'No fue posible guardar el registro.');return false}finally{form.inert=false;deliverySaving=false;updateDeliveryButtons(form)}}
   function pendingCount(){const events=new Set();for(const name of ['personal','assets','blendingIncomes','blendingDeliveries'])for(const row of data[name]||[])if(row.syncState==='pending')events.add(`${name}:${row.syncEventId||row.id}`);return events.size}
   function setSyncButtonText(value){const label=$('#syncBtnLabel'),button=$('#syncBtn');if(label)label.textContent=value.replace(/^☁\s*/, '');if(button){button.setAttribute('aria-label',label?.textContent||value);button.title=label?.textContent||value}}
   function updatePendingBadge(state='idle'){const badge=$('#pendingBadge');if(!badge)return;const count=pendingCount();badge.hidden=false;badge.className='pendingBadge';badge.removeAttribute('title');badge.removeAttribute('aria-label');if(state==='syncing'){badge.classList.add('retrying');badge.textContent=count?String(count):'↻';badge.title=count?`${count} ${count===1?'evento pendiente':'eventos pendientes'} · sincronizando`:'Sincronizando';badge.setAttribute('aria-label',badge.title);return}if(state==='retrying'){badge.classList.add('retrying');badge.textContent=count?String(count):'↻';badge.title=count?`${count} ${count===1?'evento pendiente':'eventos pendientes'} · reintentando`:'Reconectando';return}if(state==='error'){badge.classList.add('error');badge.textContent=count?String(count):'!';badge.title=count?`${count} ${count===1?'evento pendiente':'eventos pendientes'}`:'Sin conexión con la base central';return}if(count){badge.classList.add('pending');badge.textContent=String(count);badge.title=`${count} ${count===1?'evento por sincronizar':'eventos por sincronizar'}`;badge.setAttribute('aria-label',badge.title)}else{badge.classList.add('synced');badge.textContent='✓';badge.title='Todo sincronizado';badge.setAttribute('aria-label','Todo sincronizado')}}
@@ -1090,6 +1115,8 @@ function matchesItemSearch(text,number,query){
     if(!navigator.onLine){scheduleRetry();return false}
     const syncButton=$('#syncBtn'),ownsButton=Boolean(syncButton&&syncButton.dataset.busy!=='true');
     if(ownsButton){syncButton.disabled=true;syncButton.classList.add('isSyncing');setSyncButtonText('☁ SINCRONIZANDO')}
+    let finishSync;
+    activeSyncDone=new Promise(resolve=>{finishSync=resolve;});
     syncRunning=true;lastSyncAttempt=Date.now();clearTimeout(retryTimer);retryTimer=0;
     try{
       $('#syncStatus').textContent='Sincronizando…';updatePendingBadge('syncing');if(localSaveTask)await localSaveTask;
@@ -1147,6 +1174,7 @@ function matchesItemSearch(text,number,query){
       collaboratorRevisionApi=result.capabilities?.collaboratorRevisionsV1===true?api():'';
       const serverUpdatedAt=result.updatedAt||result.data?.updatedAt;
       if(serverUpdatedAt)localStorage.setItem('skPlazaServerUpdatedAt',serverUpdatedAt);
+      if(!silent){historyService?.clear();historyQueries.clear();}
       const pending=pendingCount();syncRenderPending=true;refreshSyncedView();
       if(currentView==='income'||currentView==='delivery')$('#'+currentView+'ItemField')._refreshItemAvailability?.();
       if(pending){
@@ -1169,7 +1197,7 @@ function matchesItemSearch(text,number,query){
       if(!silent)alert('Los registros pendientes se conservan en este dispositivo. '+String(error.message||error));
       return false;
     }finally{
-      syncRunning=false;
+      syncRunning=false;activeSyncDone=null;finishSync();
       if(ownsButton){syncButton.disabled=false;syncButton.classList.remove('isSyncing');setSyncButtonText('☁ SINCRONIZAR')}
       if(syncQueued){syncQueued=false;setTimeout(()=>sync(true),0)}
     }
@@ -1189,7 +1217,62 @@ function matchesItemSearch(text,number,query){
     if(token&&user&&navigator.onLine&&!syncRunning)sync(true);
   }
 
-  async function syncDataAndApp(){const button=$('#syncBtn');if(button?.dataset.busy==='true')return;if(button){button.dataset.busy='true';button.disabled=true;button.classList.add('isSyncing');setSyncButtonText('☁ SINCRONIZANDO')}let dataOk=false,appOk=false;try{dataOk=await sync(false);if(button)setSyncButtonText('↻ ACTUALIZANDO APP');if(window.SKPlazaInstall?.updateApp){await window.SKPlazaInstall.updateApp();appOk=true}else appOk=true;if(dataOk&&appOk){$('#syncStatus').textContent=`Datos y aplicación actualizados · ${new Date().toLocaleString('es-CO')}`;updatePendingBadge()}}catch(error){console.error('Actualización de Plaza:',error);if(dataOk)alert('Los datos se sincronizaron, pero la aplicación no pudo comprobar actualizaciones. Se intentará nuevamente al abrirla.')}finally{if(button){button.dataset.busy='false';button.disabled=false;button.classList.remove('isSyncing');setSyncButtonText('☁ SINCRONIZAR')}}}
+  async function prepareUpdate(){
+    const session=token,status=$('#syncStatus');
+    const stop=message=>{status.textContent=message;return false;};
+    const authorized=()=>Boolean(session&&session===token&&appReady&&user&&sessionPolicy.check());
+    const hasDraft=()=>hasUnsavedData()||incomeSaving||deliverySaving||incomeDraft.length||deliveryDraft.length||$('#collaboratorDialog')?.hidden===false;
+    const dirty=row=>row&&(row.syncState==='pending'||row.syncState==='rejected'||row.syncState==='error'||row.syncError||row.syncRejected||row.pendingConflict||row.pending||row.bridgePending||['pending','error','rejected'].includes(row.status));
+    const outstanding=snapshot=>['personal',...syncStores].flatMap(name=>(snapshot[name]||[]).filter(dirty));
+    async function readWhenIdle(){
+      for(;;){
+        if(localSaveTask)await localSaveTask;
+        if(activeSyncDone)await activeSyncDone;
+        const snapshot=await window.SKPlazaLocal.peek();
+        if(!localSaveTask&&!activeSyncDone)return snapshot;
+      }
+    }
+    try{
+      if(!authorized())return stop('Inicia sesión en Plaza Blending para sincronizar antes de actualizar.');
+      const before=await readWhenIdle();
+      if(!authorized())return false;
+      if(hasDraft())return stop('Guarda o cancela el registro abierto antes de actualizar Plaza Blending.');
+      if(!navigator.onLine)return stop('Conéctate para sincronizar antes de actualizar Plaza Blending.');
+      for(const name of ['personal',...syncStores]){
+        const stored=(before[name]||[]).filter(dirty);
+        if(!stored.length)continue;
+        const queued=new Map((data[name]||[]).filter(row=>row.syncState==='pending').map(row=>[row.id,row]));
+        for(const row of stored){
+          if(!row.id||!samePendingRow(row,queued.get(row.id)))return stop('Actualización aplazada. '+(row.syncError||'Hay un registro local pendiente de revisión.'));
+        }
+      }
+      // El envío habitual conserva sus validaciones y recibos individuales.
+      if(!await sync(true))return stop('Actualización aplazada. '+(status.textContent||'La sincronización no se confirmó.'));
+      const after=await readWhenIdle();
+      if(!authorized())return false;
+      if(hasDraft())return stop('Guarda o cancela el registro abierto antes de actualizar Plaza Blending.');
+      const pending=[...outstanding(after),...outstanding(data)];
+      if(pending.length)return stop('Actualización aplazada. '+(pending.find(row=>row.syncError)?.syncError||'Hay registros por sincronizar o revisar.'));
+      return true;
+    }catch(error){return stop('Actualización aplazada. '+(error?.message||'No se pudo verificar la copia local.'));}
+  }
+  window.SKPrepareUpdate=()=>{
+    if(!updatePreparation)updatePreparation=prepareUpdate().finally(()=>{updatePreparation=null;});
+    return updatePreparation;
+  };
+
+  async function syncDataAndApp(){
+    const button=$('#syncBtn');if(button?.dataset.busy==='true')return;
+    if(button){button.dataset.busy='true';button.disabled=true;button.classList.add('isSyncing');setSyncButtonText('☁ SINCRONIZANDO');}
+    try{
+      if(!await window.SKPrepareUpdate())return;
+      if(window.SKPlazaInstall?.updateApp){
+        if(button)setSyncButtonText('↻ ACTUALIZANDO APP');
+        await window.SKPlazaInstall.updateApp();
+      }
+    }catch(error){alert(error?.message||'No se pudo actualizar Plaza Blending.');}
+    finally{if(button){button.dataset.busy='false';button.disabled=false;button.classList.remove('isSyncing');setSyncButtonText('☁ SINCRONIZAR');}}
+  }
   async function showSavedCheck(message){
     const check=$('#plazaSavedCheck');
     if(!check || typeof check.showModal!=='function'){alert(message);return}
@@ -1263,7 +1346,20 @@ function matchesItemSearch(text,number,query){
   window.alert=message=>{const text=String(message||''),success=/^(INGRESO|ENTREGA) REGISTRAD[AO]/.test(text);if(!success)return nativeAlert(message);const match=text.match(/\n\n(\d+)\s/);showRecordConfirmation(match?Number(match[1]):1)};
   async function acceptLogin(result,greet=false,online=true){if(online)sessionPolicy.signedIn(result.token);else if(!sessionPolicy.allows(result.token))throw new Error(sessionPolicy.loginMessage);token=result.token;user=result.user;if(greet)sessionStorage.removeItem(shiftStorageKey());sessionStorage.setItem('skPlazaToken',token);sessionStorage.setItem('skPlazaUser',JSON.stringify(user));await openApp(greet)}
   async function renewLogin(document,pin,previousToken){try{const result=await loginWithRetry({action:'plazaLogin',document,pin});if(token!==previousToken)return;await acceptLogin(result);await deviceAccess.remember(document,pin,result)}catch(error){if(/contraseña|credenciales|desactiv|no tiene acceso|no habilitado|no autorizado|documento.*incorrect/i.test(error.message)&&token===previousToken){deviceAccess.remove(document);logout()}}}
-  function logout(){token='';user=null;sessionStorage.removeItem('skPlazaToken');sessionStorage.removeItem('skPlazaUser');location.reload()}
+  function logout(){
+    appReady=false;
+    token='';
+    user=null;
+    sessionStorage.removeItem('skPlazaToken');
+    sessionStorage.removeItem('skPlazaUser');
+    $('#app').hidden=true;
+    $('#syncBtn').hidden=true;
+    $('#logoutBtn').hidden=true;
+    $('#sessionWelcome').hidden=true;
+    $('#loginForm').reset();
+    $('#login').hidden=false;
+    location.reload();
+  }
   const wait=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function loginWithRetry(body){const delays=[0,1500,4000];let lastError;for(let attempt=0;attempt<delays.length;attempt++){if(delays[attempt]){const status=$('#loginStatus');status.classList.remove('status');status.textContent='Conexión inestable. Reintentando automáticamente…';await wait(delays[attempt])}try{return await post(body)}catch(error){lastError=error;if(!/servicio central no está disponible|no fue posible conectar/i.test(error.message))throw error}}throw lastError}
   $('#loginForm').addEventListener('submit',async event=>{event.preventDefault();const form=event.currentTarget,button=form.querySelector('button');button.disabled=true;const fields=new FormData(form);try{$('#loginStatus').classList.remove('status');$('#loginStatus').textContent='Verificando…';const document=String(fields.get('document')),pin=String(fields.get('pin')||''),cached=await deviceAccess.verify(document,pin);if(cached&&sessionPolicy.allows(cached.token)&&!(navigator.onLine&&document.trim().toLowerCase()==='admin')){await acceptLogin(cached,true,false);if(navigator.onLine)void renewLogin(document,pin,cached.token);}else{if(cached&&!navigator.onLine)throw new Error(sessionPolicy.loginMessage);if(!navigator.onLine)throw new Error('El primer acceso de esta cuenta en este dispositivo requiere conexión.');const result=await loginWithRetry({action:'plazaLogin',document,pin});await acceptLogin(result,true);await deviceAccess.remember(document,pin,result)}}catch(error){$('#loginStatus').classList.add('status');$('#loginStatus').textContent=authMessage(error.message)}finally{button.disabled=false}});
@@ -1386,7 +1482,7 @@ function matchesItemSearch(text,number,query){
     const operator=people.byDocument.get(document)||people.byId.get(row.operatorId);
     return {person:person?.nombre||(delivery?row.recipientName:row.broughtByName)||'',
       document:person?.documento||(delivery?row.recipientDocument:row.broughtByDocument),
-      company:(delivery?row.recipientCompany:'')||person?.empresa||'',area:person?.area||'',
+      company:delivery&&row.exitKind==='warehouse'?(row.recipientCompany||'No aplica'):(delivery?row.recipientCompany:'')||person?.empresa||'',area:person?.area||'',
       keeper:row.shiftKeeperName||row.shiftKeeperDocument||'',operator:operator?.nombre||row.operatorName||document||''};
   }
   function sortRecentGroups(kind,groups,people){
@@ -1484,7 +1580,7 @@ function matchesItemSearch(text,number,query){
     if(typeof row.bringsReplacement==='boolean')return row.bringsReplacement?'SÍ':'NO';
     return isEppDeliveryItem(findItem(row.itemId))?'Sin registrar':'';
   }
-  function deliveryReportRow(row){const personal=data.personal||[],recipient=personal.find(person=>person.id===row.recipientId),operatorDocument=String(row.actorDocument||row.operatorDocument||''),operator=personal.find(person=>String(person.documento||'')===operatorDocument)||personal.find(person=>person.id===row.operatorId);return{fecha:recentMovementTime(row),elemento:movementItem(row),activo:movementAssetLabel(row),tipoEntrega:row.deliveryType||(row.assetId?'No especificado':''),cantidad:row.quantity||1,reposicion:deliveryReplacementLabel(row)||'No aplica',funcionario:recipient?.nombre||row.recipientName||'No informado',documento:recipient?.documento||row.recipientDocument||'No informado',empresa:row.recipientCompany||recipient?.empresa||'No informada',area:recipient?.area||'No informada',turno:row.shiftKeeperName||row.shiftKeeperDocument||'Sin dato histórico',entrego:operator?.nombre||row.operatorName||operatorDocument||'No informado',destino:movementLocation(row),observaciones:[movementStateLabel(row),row.notes,loanReturnSummary(row),row.reversed===true||row.reversado===true?'REVERSADO':'',row.movementType==='REVERSIÓN'?'REVERSIÓN · Movimiento original: '+new Date(row.originalCreatedAt).toLocaleString('es-CO')+' · Saldo: '+row.balanceBefore+' · '+(row.stockDelta>0?'+ Cantidad reintegrada: ':'− Cantidad retirada: ')+row.quantity+' · Nuevo saldo: '+row.balanceAfter:'',row.reversalRequestedBy?'Reversión solicitada por: '+row.reversalRequestedBy:''].filter(Boolean).join(' · ')}}
+  function deliveryReportRow(row){const personal=data.personal||[],recipient=personal.find(person=>person.id===row.recipientId),operatorDocument=String(row.actorDocument||row.operatorDocument||''),operator=personal.find(person=>String(person.documento||'')===operatorDocument)||personal.find(person=>person.id===row.operatorId);return{fecha:recentMovementTime(row),elemento:movementItem(row),activo:movementAssetLabel(row),tipoEntrega:row.deliveryType||(row.assetId?'No especificado':''),cantidad:row.quantity||1,reposicion:deliveryReplacementLabel(row)||'No aplica',funcionario:recipient?.nombre||row.recipientName||'No informado',documento:recipient?.documento||row.recipientDocument||'No informado',empresa:row.exitKind==='warehouse'?(row.recipientCompany||'No aplica'):row.recipientCompany||recipient?.empresa||'No informada',area:recipient?.area||'No informada',turno:row.shiftKeeperName||row.shiftKeeperDocument||'Sin dato histórico',entrego:operator?.nombre||row.operatorName||operatorDocument||'No informado',destino:movementLocation(row),observaciones:[movementStateLabel(row),row.notes,loanReturnSummary(row),row.reversed===true||row.reversado===true?'REVERSADO':'',row.movementType==='REVERSIÓN'?'REVERSIÓN · Movimiento original: '+new Date(row.originalCreatedAt).toLocaleString('es-CO')+' · Saldo: '+row.balanceBefore+' · '+(row.stockDelta>0?'+ Cantidad reintegrada: ':'− Cantidad retirada: ')+row.quantity+' · Nuevo saldo: '+row.balanceAfter:'',row.reversalRequestedBy?'Reversión solicitada por: '+row.reversalRequestedBy:''].filter(Boolean).join(' · ')}}
   function incomeReportRow(row){
     const person=(data.personal||[]).find(person=>person.id===row.broughtById);
     return{...deliveryReportRow(row),tipoIngreso:incomePurpose(row),origen:row.originMine||'',funcionario:person?.nombre||row.broughtByName||'No informado',documento:person?.documento||row.broughtByDocument||'No informado',empresa:person?.empresa||'No informada',area:person?.area||'No informada'};
@@ -1682,10 +1778,10 @@ function matchesItemSearch(text,number,query){
   }
   wideQueries?.addEventListener('change',()=>{if($('#app')&&!$('#app').hidden)renderRecentQueries()});
   function renderRecentQueries(){if(currentView==='movementLedger'){refreshLedger();return}const deliveries=$('#recentDeliveriesList'),incomes=$('#recentIncomesList');if(!deliveries||!incomes)return;
-    if(['recentDeliveries','recentIncomes'].includes(currentView)&&!recentHistoryData(currentView==='recentIncomes'?'income':'delivery')){(currentView==='recentIncomes'?incomes:deliveries).replaceChildren();return;}
+    if(['recentDeliveries','recentIncomes'].includes(currentView)&&!recentHistoryData(currentView==='recentIncomes'?'income':'delivery',true)){(currentView==='recentIncomes'?incomes:deliveries).replaceChildren();return;}
     $('#recentDeliveriesCount').hidden=$('#recentIncomesCount').hidden=false;
     const directory=recentPeople(),people=directory.byId,peopleByDocument=directory.byDocument;
-    const deliveryRows=recentQueryRows('delivery',directory),incomeRows=recentQueryRows('income',directory),batchNotes=deliveryBatchNotes(deliveryRows);const deliveryRange=recentDateRange('delivery'),incomeRange=recentDateRange('income');$('#recentDeliveriesCount').textContent=deliveryRange.from&&deliveryRange.to&&deliveryRange.from>deliveryRange.to?'La fecha inicial debe ser anterior o igual a la fecha final.':`${deliveryRows.length} ${deliveryRows.length===1?'entrega':'entregas'} · ${recentFilterLabel('delivery')}`;deliveries.innerHTML=wideQueries?.matches&&deliveryRows.length?recentMovementTable('delivery',deliveryRows,directory,batchNotes):deliveryRows.map(row=>{const person=people.get(row.recipientId),operatorDocument=String(row.actorDocument||row.operatorDocument||''),operator=peopleByDocument.get(operatorDocument)||people.get(row.operatorId),operatorName=operator?.nombre||row.operatorName||operatorDocument||'No informado';return `<article${reversalAppearance(row)}><div><b>${row.movementType==='REVERSIÓN'?'REVERSIÓN · ':''}${esc(movementItem(row))}</b>${reversalStatus(row)}${row.movementType==='REVERSIÓN'?reversalBalance(row):!row.assetId&&Number.isFinite(Number(row.balanceBefore))&&Number.isFinite(Number(row.balanceAfter))?`<span><b>Saldo:</b> ${esc(row.balanceBefore)} · <b>− Cantidad entregada:</b> ${esc(row.quantity||0)} · <b>Nuevo saldo:</b> ${esc(row.balanceAfter)}</span>`:''}<span>${esc(recentMovementTime(row))}</span>${batchNotes.has(row.id)?`<span>${esc(batchNotes.get(row.id))}</span>`:''}${deliveryReplacementLabel(row)?`<span>Trae reposición: ${esc(deliveryReplacementLabel(row))}</span>`:''}${movementSyncStatus(row)}<span>${row.exitKind==='mine'?'Quién transporta':'Recibe'}: ${esc(person?.nombre||row.recipientName||'No informado')}</span><span>Documento: ${esc(person?.documento||row.recipientDocument||'No informado')}</span><span>Empresa: ${esc(row.recipientCompany||person?.empresa||'No informada')}</span><span>Área: ${esc(person?.area||'No informada')}</span>${reversalRequester(row)}${movementPeople(row,operatorName)}${row.assetLabel?`<span>Activo específico: ${esc(movementAssetLabel(row))}</span>`:''}${row.assetId||row.deliveryType?`<span>Tipo de entrega: ${esc(row.deliveryType||'No especificado')}</span>`:''}${row.destination?`<span>Destino: ${esc(movementLocation(row))}</span>`:''}${loanReturnSummary(row)?`<span>${esc(loanReturnSummary(row))}</span>`:''}</div></article>`}).join('')||'<p class="permission">No hay entregas que coincidan con el rango y los filtros seleccionados.</p>';$('#recentIncomesCount').textContent=incomeRange.from&&incomeRange.to&&incomeRange.from>incomeRange.to?'La fecha inicial debe ser anterior o igual a la fecha final.':`${incomeRows.length} ${incomeRows.length===1?'ingreso':'ingresos'} · ${recentFilterLabel('income')}`;incomes.innerHTML=wideQueries?.matches&&incomeRows.length?recentMovementTable('income',incomeRows,directory):incomeRows.map(row=>`<article${reversalAppearance(row)}><div><b>${row.movementType==='REVERSIÓN'?'REVERSIÓN · ':''}${esc(movementItem(row))}</b><span>${esc(recentMovementTime(row))} · Cantidad: ${esc(row.quantity||1)}</span>${reversalStatus(row)}${row.movementType==='REVERSIÓN'?reversalBalance(row)+reversalRequester(row):''}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}${row.assetLabel?`<span>${esc(movementAssetLabel(row))}</span>`:''}${row.incomeType?`<span>${esc(row.incomeType)} · Mina de origen: ${esc(row.originMine)}</span>`:''}${row.notes?`<span>Observaciones: ${esc(row.notes)}</span>`:''}</div></article>`).join('')||'<p class="permission">No hay ingresos que coincidan con el rango y los filtros seleccionados.</p>';
+    const deliveryRows=recentQueryRows('delivery',directory),incomeRows=recentQueryRows('income',directory),batchNotes=deliveryBatchNotes(deliveryRows);const deliveryRange=recentDateRange('delivery'),incomeRange=recentDateRange('income');$('#recentDeliveriesCount').textContent=deliveryRange.from&&deliveryRange.to&&deliveryRange.from>deliveryRange.to?'La fecha inicial debe ser anterior o igual a la fecha final.':`${deliveryRows.length} ${deliveryRows.length===1?'entrega':'entregas'} · ${recentFilterLabel('delivery')}`;deliveries.innerHTML=wideQueries?.matches&&deliveryRows.length?recentMovementTable('delivery',deliveryRows,directory,batchNotes):deliveryRows.map(row=>{const person=people.get(row.recipientId),operatorDocument=String(row.actorDocument||row.operatorDocument||''),operator=peopleByDocument.get(operatorDocument)||people.get(row.operatorId),operatorName=operator?.nombre||row.operatorName||operatorDocument||'No informado';return `<article${reversalAppearance(row)}><div><b>${row.movementType==='REVERSIÓN'?'REVERSIÓN · ':''}${esc(movementItem(row))}</b>${reversalStatus(row)}${row.movementType==='REVERSIÓN'?reversalBalance(row):!row.assetId&&Number.isFinite(Number(row.balanceBefore))&&Number.isFinite(Number(row.balanceAfter))?`<span><b>Saldo:</b> ${esc(row.balanceBefore)} · <b>− Cantidad entregada:</b> ${esc(row.quantity||0)} · <b>Nuevo saldo:</b> ${esc(row.balanceAfter)}</span>`:''}<span>${esc(recentMovementTime(row))}</span>${batchNotes.has(row.id)?`<span>${esc(batchNotes.get(row.id))}</span>`:''}${deliveryReplacementLabel(row)?`<span>Trae reposición: ${esc(deliveryReplacementLabel(row))}</span>`:''}${movementSyncStatus(row)}<span>${row.exitKind==='mine'?'Quién transporta':'Recibe'}: ${esc(person?.nombre||row.recipientName||'No informado')}</span><span>Documento: ${esc(person?.documento||row.recipientDocument||'No informado')}</span><span>Empresa: ${esc(row.exitKind==='warehouse'?(row.recipientCompany||'No aplica'):row.recipientCompany||person?.empresa||'No informada')}</span><span>Área: ${esc(person?.area||'No informada')}</span>${reversalRequester(row)}${movementPeople(row,operatorName)}${row.assetLabel?`<span>Activo específico: ${esc(movementAssetLabel(row))}</span>`:''}${row.assetId||row.deliveryType?`<span>Tipo de entrega: ${esc(row.deliveryType||'No especificado')}</span>`:''}${row.destination?`<span>Destino: ${esc(movementLocation(row))}</span>`:''}${loanReturnSummary(row)?`<span>${esc(loanReturnSummary(row))}</span>`:''}</div></article>`}).join('')||'<p class="permission">No hay entregas que coincidan con el rango y los filtros seleccionados.</p>';$('#recentIncomesCount').textContent=incomeRange.from&&incomeRange.to&&incomeRange.from>incomeRange.to?'La fecha inicial debe ser anterior o igual a la fecha final.':`${incomeRows.length} ${incomeRows.length===1?'ingreso':'ingresos'} · ${recentFilterLabel('income')}`;incomes.innerHTML=wideQueries?.matches&&incomeRows.length?recentMovementTable('income',incomeRows,directory):incomeRows.map(row=>`<article${reversalAppearance(row)}><div><b>${row.movementType==='REVERSIÓN'?'REVERSIÓN · ':''}${esc(movementItem(row))}</b><span>${esc(recentMovementTime(row))} · Cantidad: ${esc(row.quantity||1)}</span>${reversalStatus(row)}${row.movementType==='REVERSIÓN'?reversalBalance(row)+reversalRequester(row):''}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}${row.assetLabel?`<span>${esc(movementAssetLabel(row))}</span>`:''}${row.incomeType?`<span>${esc(row.incomeType)} · Mina de origen: ${esc(row.originMine)}</span>`:''}${row.notes?`<span>Observaciones: ${esc(row.notes)}</span>`:''}</div></article>`).join('')||'<p class="permission">No hay ingresos que coincidan con el rango y los filtros seleccionados.</p>';
     updateRecentSort('delivery');updateRecentSort('income');
   }
   function recentControls(kind){
@@ -1755,13 +1851,10 @@ function matchesItemSearch(text,number,query){
     }
     const from=host.querySelector('[data-from]').value,to=host.querySelector('[data-to]').value,note=$('#plazaHistoryStatus');
     if(from&&to&&from>to){note.hidden=false;note.textContent='Revisa el rango de fechas.';host.querySelector('.ledgerRows').hidden=true;return;}
-    const source=plazaHistoryData({series:['blendingIncomes','blendingDeliveries','warehouseQuantityHistory'],from,to},note,refreshLedger,'ledger');
+    const source=plazaHistoryData({series:['blendingIncomes','blendingDeliveries','warehouseQuantityHistory'],from,to},note,refreshLedger,'ledger',true);
     host.querySelector('.ledgerRows').hidden=!source;
-    if(source){
-      const ledger={...source};
-      for(const series of ['blendingIncomes','blendingDeliveries','warehouseQuantityHistory'])ledger[series]=(source[series]||[]).filter(movementUsable);
-      paintLedger(ledger);
-    }else host.querySelector('.ledgerPages').hidden=true;
+    if(source)paintLedger(source);
+    else host.querySelector('.ledgerPages').hidden=true;
   }
   function setupQueryMenu(){
     $('#movementReports').addEventListener('click',event=>{
@@ -1797,7 +1890,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     }).map(row=>({...row,queryType:row.movementType==='REVERSIÓN'?'REVERSIÓN':row.deliveryType||'ENTREGA'}))
       .sort((a,b)=>movementDate(b)-movementDate(a));
   }
-  function queryMovementCard(row){if(row.movementType==='REVERSIÓN')return `<article${reversalAppearance(row)}><div><b>REVERSIÓN · ${esc(movementItem(row))}</b><span>${esc(movementDate(row)?.toLocaleString('es-CO'))}</span>${reversalBalance(row)}${reversalStatus(row)}${reversalRequester(row)}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}</div></article>`;const person=queryPerson(row),name=row.queryType==='INGRESO'?(row.broughtByName||person?.nombre):(row.recipientName||person?.nombre),unit=findItem(row.itemId)?.unit||findItem(row.itemId)?.CI_UNIDAD_MEDIDA||'unidades';return `<article${reversalAppearance(row)}><div><b>${esc(row.queryType)} · ${esc(movementItem(row))}</b>${reversalStatus(row)}<span>${esc(movementDate(row)?.toLocaleString('es-CO'))} · Cantidad: ${esc(row.quantity??1)} ${esc(unit)}</span><span>${row.queryType==='INGRESO'?'Trae':row.exitKind==='mine'?'Quién transporta':'Recibe'}: ${esc(name||'No informado')} · Documento: ${esc(person?.documento||row.recipientDocument||row.broughtByDocument||'No informado')}</span>${!['INGRESO','DEVOLUCIÓN'].includes(row.queryType)?`<span>${row.exitKind==='mine'?'Empresa de quien transporta':'Empresa receptora'}: ${esc(String(row.recipientCompany||'').trim()||'Sin empresa registrada')}</span>`:''}${deliveryReplacementLabel(row)?`<span>Trae reposición: ${esc(deliveryReplacementLabel(row))}</span>`:''}${row.assetLabel?`<span>Activo: ${esc(movementAssetLabel(row))}</span>`:''}${row.destination?`<span>Destino: ${esc(movementLocation(row))}</span>`:''}${row.notes?`<span>Observaciones: ${esc(row.notes)}</span>`:''}${loanReturnSummary(row)?`<span>${esc(loanReturnSummary(row))}</span>`:''}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}</div></article>`}
+  function queryMovementCard(row){if(row.movementType==='REVERSIÓN')return `<article${reversalAppearance(row)}><div><b>REVERSIÓN · ${esc(movementItem(row))}</b><span>${esc(movementDate(row)?.toLocaleString('es-CO'))}</span>${reversalBalance(row)}${reversalStatus(row)}${reversalRequester(row)}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}</div></article>`;const person=queryPerson(row),name=row.queryType==='INGRESO'?(row.broughtByName||person?.nombre):(row.recipientName||person?.nombre),unit=findItem(row.itemId)?.unit||findItem(row.itemId)?.CI_UNIDAD_MEDIDA||'unidades';return `<article${reversalAppearance(row)}><div><b>${esc(row.queryType)} · ${esc(movementItem(row))}</b>${reversalStatus(row)}<span>${esc(movementDate(row)?.toLocaleString('es-CO'))} · Cantidad: ${esc(row.quantity??1)} ${esc(unit)}</span><span>${row.queryType==='INGRESO'?'Trae':row.exitKind==='mine'?'Quién transporta':'Recibe'}: ${esc(name||'No informado')} · Documento: ${esc(person?.documento||row.recipientDocument||row.broughtByDocument||'No informado')}</span>${(row.exitKind!=='warehouse'||row.recipientCompany)&&!['INGRESO','DEVOLUCIÓN'].includes(row.queryType)?`<span>${row.exitKind==='mine'?'Empresa de quien transporta':'Empresa receptora'}: ${esc(String(row.recipientCompany||'').trim()||'Sin empresa registrada')}</span>`:''}${deliveryReplacementLabel(row)?`<span>Trae reposición: ${esc(deliveryReplacementLabel(row))}</span>`:''}${row.assetLabel?`<span>Activo: ${esc(movementAssetLabel(row))}</span>`:''}${row.destination?`<span>Destino: ${esc(movementLocation(row))}</span>`:''}${row.notes?`<span>Observaciones: ${esc(row.notes)}</span>`:''}${loanReturnSummary(row)?`<span>${esc(loanReturnSummary(row))}</span>`:''}${movementPeopleFromPersonal(row)}${movementSyncStatus(row)}</div></article>`}
   function queryStock(item){if(!isFixedItem(item))return itemAvailability(item);return(data.assets||[]).filter(asset=>asset.isTestAsset!==true&&norm(asset.clase)===norm(itemName(item))&&!isRetired(asset)&&assetAvailableForDelivery(asset)).length}
   let stockGroup='',stockRootFilter='';
   const stockBalances=new Map();
@@ -1978,10 +2071,12 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
       let content=key==='number'?esc(value):query.html(value);
       if(key==='owner'&&external)content='<span class="assetExternalMine">'+content+'</span>';
       if(key==='label'){
+        const grinder=mode!=='picker'?window.SKAssetAccessories?.summary?.(asset):'';
         if(mode==='query')content='<button type="button" class="plazaAssetHighlight" aria-pressed="'+(highlightedQueryAsset===asset.id)+'">'+content+'</button>';
-        if(values.size)content+='<small>'+query.html('Tamaño '+values.size)+'</small>';
-        if(values.sizePending)content+=' <span class="skSizeReminder">Revisar tamaño</span>';
+        if(values.size&&!grinder)content+='<small>'+query.html('Tamaño '+values.size)+'</small>';
+        if(values.sizePending&&!grinder)content+=' <span class="skSizeReminder">Revisar tamaño</span>';
         if(asset.isTestAsset===true)content+=' <small>Prueba</small>';
+        if(grinder)content+=grinder;
         if(extra)content+='<small>'+query.html(extra)+'</small>';
       }
       if(key==='state'){
@@ -2084,6 +2179,7 @@ if(!$('#recentDeliveries')){const contacts=$('#contacts'),delivery=document.crea
     $('#plazaAssetSearch').addEventListener('input',filter);
     $('#plazaAssetState').addEventListener('change',filter);
     section.querySelector('tbody').addEventListener('click',event=>{
+      if(event.target.closest('details'))return;
       const row=event.target.closest('[data-plaza-query-asset]');
       if(!row)return;
       highlightedQueryAsset=highlightedQueryAsset===row.dataset.plazaQueryAsset?'':row.dataset.plazaQueryAsset;

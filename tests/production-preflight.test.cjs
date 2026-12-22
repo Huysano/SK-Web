@@ -33,6 +33,8 @@ function mechanics(){
 function warehousePreparation(){
  const context=vm.createContext({window:{},snapshot:{},flagged:value=>value===true||['true','si','sí','1','yes'].includes(String(value||'').trim().toLowerCase())});
  vm.runInContext(fs.readFileSync('asset-record-rules.js','utf8'),context);
+ vm.runInContext(fs.readFileSync('spare-groups.js','utf8'),context);
+ context.spareGroups=context.window.SKSpareGroups;context.satellite=false;context.scope='production';context.snapshot.settings={allowSpareDelivery:true};
  vm.runInContext(warehouse.slice(warehouse.indexOf(' function prepareWarehouseMovement('),warehouse.indexOf(' form.onsubmit=')),context);
  return context.prepareWarehouseMovement;
 }
@@ -146,4 +148,14 @@ test('warehouse detects an incomplete Plaza loan return while allowing ordinary 
  assert.throws(()=>prepareWarehouse(movement({kind:'transfer_out',sourceLoanId:'plaza-loan',quantity:2}),item,'2026-12-13',source),/devolverse completo/);
  assert.equal(prepareWarehouse(movement({kind:'transfer_out',sourceLoanId:'plaza-loan',quantity:5}),item,'2026-12-13',source).quantity,5);
  assert.equal(prepareWarehouse(movement({kind:'transfer_out',quantity:2}),item,'2026-12-13').quantity,2);
+});
+
+test('Bodega de Producción revisa permisos de los criterios antes de registrar entregas, ingresos o traslados',()=>{
+ const restricted={...item,allowedWarehouses:['plaza']};
+ for(const kind of ['income','delivery','transfer_out'])assert.throws(()=>prepareWarehouse(movement({kind}),restricted,'2026-12-13'),/Producción/);
+ assert.doesNotThrow(()=>prepareWarehouse(movement({kind:'delivery'}),{...item,allowedWarehouses:['production']},'2026-12-13'));
+ assert.throws(()=>prepareWarehouse(movement({kind:'transfer_out'}),{...item,allowedWarehouses:['production']},'2026-12-13'),/Plaza Blending/);
+ const source={kind:'transfer_in',sourceLoan:true,itemId:item.id,sourceDeliveryId:'original',quantity:5};
+ assert.equal(prepareWarehouse(movement({kind:'transfer_out',sourceLoanId:'original',quantity:5}),restricted,'2026-12-13',source).quantity,5);
+ assert.throws(()=>prepareWarehouse(movement({kind:'transfer_out',sourceLoanId:'otro',quantity:5}),restricted,'2026-12-13',source),/préstamo/);
 });

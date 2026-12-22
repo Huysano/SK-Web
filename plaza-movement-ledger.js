@@ -127,7 +127,10 @@
       find('.ledgerRows').innerHTML=rows.length?'<table><thead><tr>'+columns.map(c=>'<th scope="col" data-label="'+c+'">'+c+'</th>').join('')+'</tr></thead><tbody>'+rows.slice(first,limit).map(e=>{
         const r=e.row,d=delta(e);
         const qty=d===null?(r.assetId?esc(r.quantity??1):'—'):(d>0?'+':'')+number.format(d);
-        const note=e.legacy?'Consta en el registro original':e.reversed?'Reversado':r.syncState==='pending'?'Pendiente de sincronización':'';
+        const needsReview=r.syncRejected||r.syncError||['rejected','error'].includes(r.status)||['rejected','error'].includes(r.syncState);
+        const pending=r.pending||r.bridgePending||r.syncState==='pending'||r.status==='pending';
+        const unconfirmed=needsReview||pending||r._historyConfirmed===false;
+        const note=needsReview?'Requiere revisión'+(r.syncError?' · '+r.syncError:''):pending?'Pendiente de sincronización':unconfirmed?'Sin confirmar':e.legacy?'Consta en el registro original':e.reversed?'Reversado':'';
         const small=text=>text?'<small>'+esc(text)+'</small>':'';
         const isMovement=['income','delivery','returned'].includes(e.type);
         const recipientRole=e.type==='income'?'Trae':e.type==='returned'?'Devuelve':r.exitKind==='mine'?'Transporta':'Recibe';
@@ -135,7 +138,7 @@
         return '<tr data-type="'+e.type+'">'+cell(columns[0],esc(dateLabel(e.register)))+cell('Movimiento','<b>'+labels[e.type]+'</b>'+small(note))+cell('Elemento','<b>'+window.SKSpareGroups.itemBadges(e.criterion)+esc(e.item)+'</b>'+small(r.assetLabel))+
           cell(stockColumn,balances?stockSummary(r,qty):qty)+
           personCell('Persona del movimiento',isMovement&&recipient,recipientRole)+personCell('Bodeguero/a de turno',isMovement&&r.shiftKeeperName)+
-          cell('Registró / solicitó',esc(actor(e)))+(canReverse?cell('Acción',!e.reversed&&!r.assetId&&['income','delivery'].includes(e.type)&&norm(r.deliveryType)!=='prestamo'&&r.syncState!=='pending'?'<button type="button" data-reverse-id="'+esc(r.id)+'" data-source="'+e.source+'">Revertir</button>':''):'')+'</tr>';
+          cell('Registró / solicitó',esc(actor(e)))+(canReverse?cell('Acción',!e.reversed&&!r.assetId&&['income','delivery'].includes(e.type)&&norm(r.deliveryType)!=='prestamo'&&!unconfirmed?'<button type="button" data-reverse-id="'+esc(r.id)+'" data-source="'+e.source+'">Revertir</button>':''):'')+'</tr>';
       }).join('')+'</tbody></table>':'';
       find('.ledgerPages').hidden=rows.length<=size;find('[data-prev]').disabled=page===0;find('[data-next]').disabled=limit===rows.length;
     }

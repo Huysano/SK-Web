@@ -54,7 +54,27 @@
   });
   window.addEventListener('focus',()=>{installedThisSession=false;updateButton()});
   window.matchMedia('(display-mode: standalone)').addEventListener?.('change',updateButton);
-  async function updateApp(){if(!navigator.onLine)throw new Error('Sin conexión para actualizar la aplicación');const stamp=Date.now(),assets=['./index.html','./plaza.js','./local-data.js','./lz-string.js','./asset-returns.js','./plaza.css','./plaza-pending.css','./plaza-home.css','../app-update-icon.css?v=20261127-arranque','./plaza-collaborator.js','./install-ui.js','../asset-marking.js','./asset-not-found.js','./manifest.webmanifest'];await Promise.all(assets.map(path=>fetch(`${path}?update=${stamp}`,{cache:'no-store'}).then(response=>{if(!response.ok)throw new Error(`No se pudo actualizar ${path}`)})));const reg=registration||await register();if(reg){await reg.update();if(reg.waiting)reg.waiting.postMessage({type:'PLAZA_SKIP_WAITING'})}localStorage.setItem('skPlazaAppUpdatedAt',new Date().toISOString());setTimeout(()=>location.replace(`./?appUpdate=${stamp}`),650);return true}
+  async function requireCleanUpdate(){
+    if(!window.SKPrepareUpdate)throw new Error('Abre Plaza Blending e inicia sesión para sincronizar antes de actualizar.');
+    if(!await window.SKPrepareUpdate())throw new Error(document.querySelector('#syncStatus')?.textContent||'Sincroniza los cambios antes de actualizar Plaza Blending.');
+  }
+  async function updateApp(){
+    await requireCleanUpdate();
+    if(!navigator.onLine)throw new Error('Sin conexión para actualizar la aplicación.');
+    const stamp=Date.now(),assets=['./index.html','./plaza.js','./local-data.js','./lz-string.js','./asset-returns.js','./plaza.css','./plaza-pending.css','./plaza-home.css','../app-update-icon.css?v=20261127-arranque','./plaza-collaborator.js','./install-ui.js','../asset-marking.js','./asset-not-found.js','./manifest.webmanifest'];
+    await Promise.all(assets.map(async path=>{
+      const url=new URL(path,location.href);url.searchParams.set('update',String(stamp));
+      if(!(await fetch(url,{cache:'no-store'})).ok)throw new Error('No se pudo actualizar '+path);
+    }));
+    const reg=registration||await register();
+    if(reg)await reg.update();
+    if(!window.SKEntry?.activateUpdate||!await window.SKEntry.activateUpdate(reg))
+      throw new Error('Actualización aplazada. Termina y sincroniza los registros abiertos de Plaza Blending.');
+    await requireCleanUpdate();
+    localStorage.setItem('skPlazaAppUpdatedAt',new Date().toISOString());
+    location.replace('./?appUpdate='+stamp);
+    return true;
+  }
   const updateAppButton=document.querySelector('#plazaUpdateAppBtn');
   function setUpdateBusy(busy){
     updateAppButton.disabled=busy;

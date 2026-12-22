@@ -165,6 +165,9 @@ function normalizarResumen(r,warehouse,token){
  const origins=['YT28','YT29','Columna28','Columna29'];
  const items=r.items.map(f=>{
   const datos=campos(f,'itemId itemName unit group partNumber partCode');
+  if(Array.isArray(f.allowedWarehouses)){
+   datos.allowedWarehouses=f.allowedWarehouses.filter(id=>['plaza','production','desmin','obras','selectivos'].includes(id));
+  }
   comprobar(texto(datos.itemId)&&!ids.has(datos.itemId)&&[...origins,'','Otros repuestos'].includes(datos.group));
   comprobar(typeof f.fixed==='boolean'&&typeof f.epp==='boolean'&&objeto(f.balances));
   const balances={};
@@ -233,6 +236,12 @@ function normalizarResumen(r,warehouse,token){
     }
     ficha[k]=f[k]==null?'':cadena(f[k]).trim();
    }
+   // Proyectar sólo datos de la ficha. Se admiten accesorios descriptivos de las versiones antiguas.
+   const accesorios=Array.isArray(f.accessories)?f.accessories:[];
+   ficha.accessories=accesorios.map(r=>typeof r==='string'?r:r?.description??r?.descripcion)
+    .filter(v=>typeof v==='string'&&v.trim()&&(!token||!v.includes(token))).map(v=>v.trim());
+   ficha.hasAccessories=f.hasAccessories===true||f.hasAccessories===false?f.hasAccessories:null;
+   ficha.inalambrica=typeof f.inalambrica==='boolean'?f.inalambrica:null;
    return ficha;
   });
  }
@@ -1022,6 +1031,7 @@ return function crear({token,lectura,vigente,avance,validar}){
  return {
   opciones:()=>({bodegas:{...bodegas},tipos:{...tipos},series:Object.fromEntries(Object.entries(series).map(([k,v])=>[k,[...v]]))}),
   resumen:k=>tarea(()=>resumen(k)),
+  comparar:q=>movimientosPeriodoSK.consultar(q,{filtros,pagina,momento:modelo.momento,leer:historico}),
   periodo:q=>estadistica('periodo',q),
   detalle:q=>estadistica('detalle',q),
   nueva:q=>tarea(()=>nueva(q)),

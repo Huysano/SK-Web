@@ -111,7 +111,16 @@
   }
   function ready(){return initializing||(initializing=initialize())}
   function enqueue(work){const task=queue.then(work);queue=task.catch(()=>{});return task}
-  function read(){return enqueue(async()=>{await ready();const row=await getRow();if(!row)throw new Error('No se encontró la copia local. No se realizaron cambios.');revision=row.revision;return clone(row.data)})}
+  function read(inspectOnly=false){
+    return enqueue(async()=>{
+      await ready();
+      const row=await getRow();
+      if(!row)throw new Error('No se encontró la copia local. No se realizaron cambios.');
+      if(inspectOnly&&row.revision!==revision)throw new Error('Otra ventana de Plaza Blending cambió los datos. Sincroniza desde esa ventana antes de actualizar.');
+      if(!inspectOnly)revision=row.revision;
+      return clone(row.data);
+    });
+  }
   function write(data,patches){
     if(patches)return writeMovement(patches);
     // Capture before waiting: edits made later cannot change an in-flight transaction.
@@ -148,5 +157,5 @@
       revision=next;
     });
   }
-  window.SKPlazaLocal={read,write,engine:'indexeddb'};
+  window.SKPlazaLocal={read,peek:()=>read(true),write,engine:'indexeddb'};
 })();

@@ -168,6 +168,7 @@
   return resultado;
  }
  window.analisis=Object.freeze({
+  comparar:q=>usar('comparar',q),
   acceder,resumen:warehouse=>usar('resumen',warehouse),periodo:q=>usar('periodo',q),
   detalle:q=>usar('detalle',q),nueva:q=>usar('nueva',q),mover:paso=>usar('mover',paso),
   exportar:()=>usar('exportar'),salir:()=>cerrar(),

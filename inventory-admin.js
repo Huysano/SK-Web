@@ -19,7 +19,7 @@ function matchesItemSearch(text,number,query,code=''){
 const inventoryUnitValues=()=>{const units=window.SKFormOptions?.values('inventory.unit',['Unidad','Par','Rollo'])||['Unidad','Par','Rollo'];return units.some(unit=>norm(unit)===norm('Rollo'))?units:[...units,'Rollo']};
 const INVENTORY_UNITS={map:callback=>inventoryUnitValues().map(callback),find:callback=>inventoryUnitValues().find(callback)};
 const boolFields=['allowAccessories','isYtSpare','isFixedAsset','usesSerial','usesLength','usesModel','usesManufacturer','requiresInternalMark','isEpp','allowAssignment','allowLoan','allowTransfer','allowRemission','fractionable'];
-let catalogKind='common';
+let catalogKind='common',registerKind='common';
 const warehouseNames=Object.freeze({plaza:'Plaza Blending',production:'Producción',desmin:'DESMIN',obras:'Sostenimiento',selectivos:'Selectivos'});
 const warehouseIcons={plaza:'plaza/icon-volqueta.svg',production:'produccion/produccion-perforadora-512.png',
  desmin:'desmin/icon-192.png?v=20261212-114858',obras:'obras-civiles/icon-192.png?v=20261212-101602',selectivos:'selectivos/icon-192.png?v=20261212-182716'};
@@ -142,12 +142,29 @@ main .invWarehouseButtons button[aria-pressed="true"]{border-color:#f5bf3d}
 #inventoryItemForm .invSwitchRow input:checked+.invSwitchText{color:#14563b}
 #inventoryItemForm .invSwitchRow:has(input:focus-visible){outline:2px solid #145575;outline-offset:2px}
 #inventoryItemForm .invContainerUnit{grid-column:1/-1}
+#inventoryItemForm .invAllowedWarehouses{grid-column:1/-1;min-width:0;margin:0;padding:10px;border:1px solid #cbd5dd;border-radius:8px}
+.invAllowedWarehouses legend{font-weight:700}.invAllowedWarehouses p{margin:0 0 8px}.invAllowedWarehouses .invSwitchRow:has(input:disabled){opacity:.6}
 .invContainerUnit{display:block;margin:0 0 20px;padding:2px 14px 8px}.invContainerUnit[hidden]{display:none!important}.invInitialNote{font-size:.86rem;opacity:.75}.invBadge{font-size:.75rem;padding:3px 7px;border-radius:999px;background:rgba(0,0,0,.08)}#inventoryItemForm{align-content:start}
 #inventoryItems .invSpareFilters{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0;max-width:640px}#inventoryItems .invSpareFilters[hidden]{display:none}#inventoryItems .invSpareFilters button{min-width:0;padding:9px 10px;border:1px solid #b5c2cd;border-radius:6px;background:#edf4f9;color:#173d59;font-size:.9rem}#inventoryItems .invSpareFilters button[aria-pressed="true"]{background:#173d59;color:#fff;border-color:#173d59}#inventoryItems .invSpareFilters button:focus-visible{outline:3px solid #608db0;outline-offset:2px}@media(max-width:520px){#inventoryItems .invSpareFilters{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #inventoryItemForm .invActions{display:flex!important;align-items:center!important;justify-content:center!important;gap:8px!important;flex-wrap:wrap;height:auto!important;min-height:0!important}
 #inventoryItemForm .invActions>button{height:auto!important;min-height:44px!important;padding:10px 14px!important;align-self:center!important;flex:0 1 auto!important;margin:0!important}
 #inventoryItemForm .invActions>button[hidden],#inventoryItemStatus[hidden]{display:none!important}
 #inventoryItemForm>#inventoryItemStatus{position:static!important;margin:0;align-self:start}
+#inventoryItems .invCatalogHeader{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#inventoryItems #inventoryCatalogTitle{margin:0}
+#inventoryItems .invSearchBar{display:flex;align-items:stretch;gap:8px;flex-wrap:nowrap}
+#inventoryItems .invSearchBar input{flex:1 1 0;min-width:0;width:auto}
+#inventoryRegister,#inventoryBackToSearch{min-height:44px}
+#inventoryItems .invGrid{display:block}
+#inventoryItems #inventoryItemForm,#inventoryItems #inventoryItemList{width:100%}
+#inventoryItems[data-catalog-stage="search"] :is(#inventoryItemForm,.invCatalogTabs,.invWarehouseButtons,#inventoryCatalogHelp,#spareCatalogFilter,#inventoryBackToSearch),
+#inventoryItems:not([data-catalog-stage="search"]) :is(.invSearchBar,#inventoryItemList,#inventoryItemCount,#inventorySearchNotice),
+#inventoryItems:not([data-catalog-stage="edit"])>.invWarehouseButtons,
+#inventoryItems[data-catalog-stage="edit"] .invCatalogTabs,
+#inventoryItems #inventoryItemCount[hidden],#inventoryItems #inventoryItemList[hidden]{display:none!important}
+#inventoryItems:not([data-catalog-stage="search"]) .invCatalogHeader .invCatalogTabs{flex-basis:100%;justify-content:start}
+#inventoryItems #inventoryItemCount:not([hidden]){display:inline-block;margin:0 0 8px}
+#inventoryItems #inventorySearchNotice{margin:0 0 8px}
 @media(max-width:760px){#inventoryItemForm .invActions>button{flex:1 1 100%!important;width:100%!important}}.invDanger{background:#fff;border:1px solid #a33;color:#922}@media(max-width:760px){#inventoryItems .invGrid{grid-template-columns:1fr}#inventoryItemList,#inventoryItemForm{grid-column:1}.invContainerUnit{padding-left:11px;padding-right:11px}}`;document.head.append(s)}
 const sw=(name,label,attributes='')=>`<label class="invSwitchRow"><span>${label}</span><input name="${name}" type="checkbox" ${attributes}><span class="invSwitchText" aria-hidden="true">No</span></label>`;
 function syncSwitchText(root=document){root.querySelectorAll('.invSwitchRow input[type="checkbox"]').forEach(i=>{const t=i.parentElement.querySelector('.invSwitchText');if(t)t.textContent=i.checked?'Sí':'No'})}
@@ -274,10 +291,10 @@ function requireCriteria(){
  if(!canManage())throw new Error(criteriaDenied);
  window.SKAdminAuth.requireActive?.();
 }
-function mount(){if(!canManage())return;if(document.querySelector('#inventoryItems'))return;injectStyle();const main=document.querySelector('main');if(!main)return;const sec=document.createElement('section');sec.id='inventoryItems';sec.className='view';sec.innerHTML=`<div class="sectionHead invCatalogHeader"><h2 id="inventoryCatalogTitle">Elementos de inventario</h2>
+function mount(){if(!canManage())return;if(document.querySelector('#inventoryItems'))return;injectStyle();const main=document.querySelector('main');if(!main)return;const sec=document.createElement('section');sec.id='inventoryItems';sec.className='view';sec.dataset.catalogStage='search';sec.innerHTML=`<div class="sectionHead invCatalogHeader"><h2 id="inventoryCatalogTitle">Criterios de inventario</h2><button type="button" id="inventoryBackToSearch">Volver a buscar</button>
 <div class="invToolbar invCatalogTabs" role="group" aria-label="Tipo de criterio de inventario"><button type="button" data-catalog-kind="common" aria-pressed="true">ELEMENTOS COMUNES</button><button type="button" data-catalog-kind="spare" aria-pressed="false">CRITERIOS YT/COLUMNA</button><button type="button" id="inventoryHelpToggle" class="invCatalogInfo" aria-label="Información sobre los criterios de inventario" aria-expanded="false" aria-controls="inventoryCatalogHelp">i</button></div></div>
 <div class="invWarehouseButtons" role="group" aria-label="Editar cantidades por bodega">${warehouseOptions()}</div>
-<p id="inventoryCatalogHelp" class="hint" hidden>Elige primero Elemento común o Repuesto YT o Columna. Los repuestos quedan disponibles en Plaza Blending y en Consumo de Producción según su tipo. En Plaza Blending se agrupan automáticamente; cada ítem conserva su existencia.</p><div id="spareCatalogFilter" class="invSpareFilters" role="group" aria-label="Tipo de repuesto" hidden><button type="button" data-spare-filter="YT 29" aria-pressed="false">YT29</button><button type="button" data-spare-filter="YT 28" aria-pressed="false">YT28</button><button type="button" data-spare-filter="Columna 29" aria-pressed="false">COLUMNA 29</button><button type="button" data-spare-filter="Columna 28" aria-pressed="false">COLUMNA 28</button></div><div class="invToolbar"><input id="inventoryItemSearch" type="search" aria-label="Buscar elemento" placeholder="Buscar elemento…" autocomplete="off"><span id="inventoryItemCount" class="invBadge"></span></div><div class="invGrid"><div id="inventoryItemList" class="invList"></div><form id="inventoryItemForm" novalidate><input type="hidden" name="id"><div class="invFormHeading"><h3 id="inventoryFormTitle">Datos del elemento</h3><button type="button" id="newInventoryItem">Limpiar formulario</button></div><p id="inventoryValidationSummary" class="invValidationSummary" role="alert" hidden></p><input name="itemKind" type="hidden" value="common"><input name="isYtSpare" type="checkbox" hidden><input type="hidden" name="spareEquipment" value="YT 29" disabled>
+<p id="inventoryCatalogHelp" class="hint" hidden>Elige primero Elemento común o Repuesto YT o Columna. Los repuestos quedan disponibles en Plaza Blending y en Consumo de Producción según su tipo. En Plaza Blending se agrupan automáticamente; cada ítem conserva su existencia.</p><div id="spareCatalogFilter" class="invSpareFilters" role="group" aria-label="Tipo de repuesto" hidden><button type="button" data-spare-filter="YT 29" aria-pressed="false">YT29</button><button type="button" data-spare-filter="YT 28" aria-pressed="false">YT28</button><button type="button" data-spare-filter="Columna 29" aria-pressed="false">COLUMNA 29</button><button type="button" data-spare-filter="Columna 28" aria-pressed="false">COLUMNA 28</button></div><div class="invToolbar invSearchBar"><input id="inventoryItemSearch" type="search" aria-label="Buscar elemento o repuesto" placeholder="Buscar elemento o repuesto…" autocomplete="off" aria-controls="inventoryItemList"><button type="button" id="inventoryRegister">Registrar</button></div><p id="inventorySearchNotice" role="status" hidden></p><span id="inventoryItemCount" class="invBadge" role="status" hidden></span><div class="invGrid"><div id="inventoryItemList" class="invList" hidden></div><form id="inventoryItemForm" novalidate><input type="hidden" name="id"><div class="invFormHeading"><h3 id="inventoryFormTitle">Datos del elemento</h3><button type="button" id="newInventoryItem">Limpiar formulario</button></div><p id="inventoryValidationSummary" class="invValidationSummary" role="alert" hidden></p><input name="itemKind" type="hidden" value="common"><input name="isYtSpare" type="checkbox" hidden><input type="hidden" name="spareEquipment" value="YT 29" disabled>
 <div class="invPerms invClassification">${sw('isFixedAsset','ES ACTIVO FIJO','aria-controls="inventoryRequiredInfo"')}${sw('isEpp','ES EPP')}</div>
 <div id="inventoryRequiredInfo" role="group" aria-labelledby="inventoryRequiredHeading" hidden><h3 id="inventoryRequiredHeading">Información requerida</h3><div class="invPerms"><div id="inventoryAssetSwitches">${sw('allowAccessories','Permite registrar accesorios')}${sw('usesSerial','Serial')}${sw('usesLength','Largo (ft)')}${sw('usesModel','Modelo')}${sw('usesManufacturer','Fabricante / marca comercial')}${sw('requiresInternalMark','Marca interna')}</div>${sw('usesSize','Tamaño','aria-controls="inventorySizeFields"')}</div>
 <div id="inventorySizeFields" class="invPerms" hidden><label>Unidad del tamaño<select name="unidadTamano" disabled><option value="">Seleccionar…</option><option value="in">Pulgadas (″)</option><option value="ft">Pies (ft)</option></select></label>
@@ -292,29 +309,31 @@ function mount(){if(!canManage())return;if(document.querySelector('#inventoryIte
 <label class="invSpareApplication" hidden>Ubicación o aplicación<textarea name="spareApplication" rows="1" placeholder="Opcional. Ej.: Va con el pin de ajuste del cabezal" disabled></textarea></label>
 <div class="invReferenceField"><label>Enlace a imagen o ficha técnica (opcional)<input name="referenceUrl" type="url" placeholder="https://…" autocomplete="off"></label>
 <button type="button" id="inventoryReferenceOpen" aria-label="Ver imagen o ficha técnica en otra pestaña" disabled>VER</button></div>
+<fieldset class="invAllowedWarehouses"><legend>Bodegas</legend><p>Selecciona dónde se puede recibir, entregar o asignar este elemento. Si no eliges ninguna, quedan bloqueados los nuevos movimientos.</p><div class="invPerms">${Object.entries(warehouseNames).map(([id,label])=>sw('warehouse-'+id,label,'data-criterion-warehouse="'+id+'" checked')).join('')}</div></fieldset>
 <h3>¿Qué operaciones permite?</h3><div class="invPerms">${sw('allowAssignment','Asignaciones','checked')}${sw('allowLoan','Préstamos')}${sw('allowTransfer','Traslados','checked')}${sw('allowRemission','Remisiones','checked')}${sw('fractionable','Permite entrega fraccionada')}<label class="invContainerUnit" hidden>Unidad contenedora<input name="containerUnit" placeholder="Rollo, carrete, galón…" disabled></label></div><div class="invActions"><button type="submit" id="inventoryItemSave">Guardar elemento</button><button type="button" id="inventoryItemDeactivate" class="invDanger" hidden>Retirar elemento</button><button type="button" id="inventoryItemCancel" class="adminFormCancel">CANCELAR</button></div><p id="inventoryItemStatus" class="status" hidden></p></form></div>`;main.append(sec);bind();syncSwitchText(sec);syncFractionableField(sec);syncFixedAssetFields(sec);syncSpareFields(sec.querySelector("form"));render()}
 let renderVersion=0;
 async function render(){if(!canManage())return;
  const form=document.querySelector('#inventoryItemForm');
  if(!form||typeof all!=='function'||typeof db==='undefined'||!db)return;
  const count=document.querySelector('#inventoryItemCount'),list=document.querySelector('#inventoryItemList');
- const scope=catalogKind==='spare'?currentSpareType():catalogKind;
- if(list&&list.dataset.scope!==scope){
-  list.dataset.scope=scope;list.textContent='';if(count)count.textContent='';
+ const q=norm(document.querySelector('#inventoryItemSearch')?.value),version=++renderVersion;
+ if(!q||document.querySelector('#inventoryItems').dataset.catalogStage!=='search'){
+  list.hidden=count.hidden=true;list.textContent='';count.textContent='';return;
  }
- const version=++renderVersion,[criteria,assets]=await Promise.all([all('inventoryCriteria'),catalogKind==='common'?all('assets'):[]]);if(version!==renderVersion||!canManage())return;
- const q=norm(document.querySelector('#inventoryItemSearch')?.value),active=criteria.filter(x=>!x.deleted&&x.active!==false&&(catalogKind==='spare'?x.isYtSpare:!x.isYtSpare)&&(catalogKind!=='spare'||x.spareEquipment===currentSpareType()));
+ const [criteria,assets]=await Promise.all([all('inventoryCriteria'),all('assets')]);
+ if(version!==renderVersion||!canManage())return;
+ const active=criteria.filter(x=>!x.deleted&&x.active!==false&&x.recordType!=='formOptions'&&x.id!=='SYSTEM-FORM-OPTIONS-V1');
+ list.hidden=count.hidden=false;
  const registeredNames=new Set(active.flatMap(x=>[itemName(x),itemSecondary(x),itemTertiary(x)].map(norm).filter(Boolean))),registeredIds=new Set(active.map(x=>x.id)),classes=new Map();
- for(const asset of catalogKind==='spare'?[]:assets){
+ for(const asset of assets){
   if(asset.deleted)continue;
   const name=String(asset.clase||'').trim(),key=norm(name);
   if(!key||registeredNames.has(key)||registeredIds.has(asset.criteriaId)||q&&!key.includes(q))continue;
   if(!classes.has(key))classes.set(key,name);
  }
- const ordered=catalogKind==='spare'?window.SKSpareGroups.parts(active,currentSpareType()):active;
- const rows=ordered.filter(item=>matchesCatalogItem(item,q)).map(item=>({name:item.isYtSpare?window.SKSpareGroups.recordName(item):itemName(item),item}));
+ const rows=active.filter(item=>matchesCatalogItem(item,q)).map(item=>({name:item.isYtSpare?window.SKSpareGroups.recordName(item):itemName(item),item}));
  for(const name of classes.values())rows.push({name});
- if(catalogKind==='common')rows.sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'}));
+ rows.sort((a,b)=>a.name.localeCompare(b.name,'es',{numeric:true,sensitivity:'base'}));
  if(count)count.textContent=(q?`${rows.length} coincidencia${rows.length===1?'':'s'}`:`${rows.length} elementos`)+(classes.size?` · ${classes.size} sin criterio`:'');
  if(list)list.innerHTML=rows.map(({name,item})=>{
   if(!item)return `<button type="button" class="invItem invMissingCriterion" data-inv-class="${esc(name)}"><span><b>${window.SKSpareGroups.itemBadges({isFixedAsset:true})}${esc(name)}</b><small>Solo en Activos fijos · Sin criterio de inventario</small></span><span class="invMissingAction">Crear criterio</span></button>`;
@@ -333,7 +352,8 @@ function syncResultSelection(form){
  });
 }
 function createClassCriterion(name,fromCatalog=false){if(!canManage())return;
- if(!fromCatalog)reset();
+ if(!fromCatalog){catalogKind='common';reset();}
+ setCatalogStage('create');
  const form=document.querySelector('#inventoryItemForm');form.dataset.sourceClass=name;syncResultSelection(form);form.elements.name.value=name;form.elements.isFixedAsset.checked=true;syncSwitchText(form);syncFixedAssetFields(form);
  const status=document.querySelector('#inventoryItemStatus');status.hidden=false;
  if(fromCatalog){
@@ -400,19 +420,58 @@ function syncSpareFilterButtons(){
 }
 function selectSpareType(type){if(!canManage())return;
  if(saving||!window.SKSpareGroups.types.includes(type)||type===currentSpareType())return;
- const form=document.querySelector('#inventoryItemForm');form.elements.spareEquipment.value=type;document.querySelector('#inventoryItemSearch').value='';syncSpareFields(form);render();
+ const form=document.querySelector('#inventoryItemForm');form.elements.spareEquipment.value=type;syncSpareFields(form);render();
 }
-function openKind(kind){if(!canManage())return;catalogKind=kind==='spare'?'spare':'common';mount();const spare=catalogKind==='spare',sec=document.querySelector('#inventoryItems');sec.dataset.catalogKind=catalogKind;document.querySelector('#inventoryCatalogTitle').textContent=spare?'CRITERIOS YT/COLUMNA':'Elementos de inventario';document.querySelector('#inventoryFormTitle').textContent=spare?'Datos del repuesto':'Datos del elemento';document.querySelector('#spareCatalogFilter').hidden=!spare;syncSpareFilterButtons();document.querySelector('#inventoryItemSearch').value='';sec.querySelectorAll('[data-catalog-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.catalogKind===catalogKind)));reset();render();window.dispatchEvent(new Event('skweb-inventory-kind'));}
+function setCatalogStage(stage){
+ const sec=document.querySelector('#inventoryItems');
+ sec.dataset.catalogStage=stage;
+ sec.dataset.catalogKind=catalogKind;
+ document.querySelector('#inventoryCatalogTitle').textContent=stage==='search'?'Criterios de inventario':stage==='create'?'Registrar criterio':'Editar criterio';
+ document.querySelector('#spareCatalogFilter').hidden=catalogKind!=='spare';
+ sec.querySelectorAll('[data-catalog-kind]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.catalogKind===catalogKind)));
+ document.querySelector('#inventorySearchNotice').hidden=true;
+ document.querySelector('#inventoryCatalogHelp').hidden=true;
+ document.querySelector('#inventoryHelpToggle').setAttribute?.('aria-expanded','false');
+}
+function openSearch(clear=true,kind='common'){
+ if(!canManage()||saving)return;
+ mount();reset();setCatalogStage('search');
+ const search=document.querySelector('#inventoryItemSearch');
+ if(clear){search.value='';registerKind=kind==='spare'?'spare':'common';}
+ render();
+ search.focus?.();
+}
+function openKind(kind){
+ if(!canManage()||saving)return;
+ catalogKind=kind==='spare'?'spare':'common';
+ mount();reset();setCatalogStage('create');syncSpareFilterButtons();render();
+ const form=document.querySelector('#inventoryItemForm');
+ (catalogKind==='spare'?form.elements.spareItemName:form.elements.name).focus?.();
+}
 // Algunos criterios de activos anteriores a la app conservan las banderas del catálogo importado.
 const legacyAssetFlags={usesSerial:'CI_USA_SERIAL',usesLength:'CI_USA_LARGO',usesModel:'CI_USA_MODELO',usesManufacturer:'CI_USA_FABRICANTE',requiresInternalMark:'CI_REQUIERE_MARCA_INTERNA'};
+function syncWarehouseFields(form,item){
+ const controls=form.querySelectorAll('[data-criterion-warehouse]');
+ if(!controls.length)return;
+ const category={isEpp:form.elements.isEpp.checked,isYtSpare:form.elements.isYtSpare.checked};
+ const permitted=window.SKSpareGroups.warehouseIds(category);
+ for(const input of controls){
+  const id=input.dataset.criterionWarehouse;
+  if(item!==undefined)input.dataset.choice=String(item.allowedWarehouses===undefined||Array.isArray(item.allowedWarehouses)&&item.allowedWarehouses.includes(id));
+  input.disabled=!permitted.includes(id);
+  input.checked=!input.disabled&&input.dataset.choice!=='false';
+ }
+ syncSwitchText(form);
+}
 function storedFlag(item,key){
+ if(key==='isEpp')return quantityFlag(item.isEpp??item.esEpp??item.esEPP??item.CI_ES_EPP);
  if(key==='isFixedAsset')return fixedCriterion(item);
  if(defaultEnabledOperations.has(key))return item[key]!==false;
  return quantityFlag(item[key]??item[legacyAssetFlags[key]]);
 }
 let editVersion=0,lastSavedItemId='';
-function reset(){lastSavedItemId='';editVersion++;const f=document.querySelector('#inventoryItemForm'),type=currentSpareType();clearValidation(f);delete f.elements.unit.dataset.fixedUnit;delete f.elements.unit.dataset.nonFixedUnit;f.reset();loadSizeFields(f);syncReferenceButton(f);f.elements.spareEquipment.value=type;f.elements.id.value='';delete f.dataset.sourceClass;f.elements.isFixedAsset.disabled=false;syncResultSelection(f);f.elements.isYtSpare.checked=catalogKind==='spare';if(catalogKind==='spare')f.elements.unit.value='Unidad';f.elements.allowAssignment.checked=true;f.elements.allowLoan.checked=false;f.elements.allowTransfer.checked=true;f.elements.allowRemission.checked=true;syncSwitchText(f);syncFractionableField(f);syncFixedAssetFields(f);syncSpareFields(f);document.querySelector('#inventoryItemSave').textContent='Guardar elemento';document.querySelector('#inventoryItemDeactivate').hidden=true;document.querySelector('#inventoryItemStatus').hidden=true}
-async function edit(id){if(!canManage())return;const version=++editVersion;const criteria=await all('inventoryCriteria'),x=criteria.find(r=>r.id===id);if(!x||version!==editVersion||!canManage())return;const f=document.querySelector('#inventoryItemForm');clearValidation(f);delete f.elements.unit.dataset.fixedUnit;delete f.elements.unit.dataset.nonFixedUnit;for(const [n,v] of Object.entries({id:x.id,name:itemName(x),unit:itemUnit(x),secondaryName:itemSecondary(x),tertiaryName:itemTertiary(x),referenceUrl:x.referenceUrl||'',spareEquipment:x.spareEquipment||"YT 29",spareItemNumber:x.spareItemNumber||"",spareItemName:x.spareItemName||"",sparePartCode:x.sparePartCode||"",spareApplication:x.spareApplication||""}))if(f.elements[n])f.elements[n].value=v;loadSizeFields(f,x);syncReferenceButton(f);delete f.dataset.sourceClass;f.elements.isFixedAsset.disabled=false;syncResultSelection(f);boolFields.forEach(n=>f.elements[n].checked=storedFlag(x,n));syncSwitchText(f);syncFractionableField(f);syncFixedAssetFields(f);syncSpareFields(f);if(f.elements.fractionable.checked)f.elements.containerUnit.value=x.containerUnit||'';document.querySelector('#inventoryItemSave').textContent='Guardar cambios';document.querySelector('#inventoryItemDeactivate').hidden=false;document.querySelector('#inventoryItemDeactivate').textContent=x.isYtSpare?'Eliminar repuesto':'Retirar elemento';await render();if(version===editVersion)f.scrollIntoView({behavior:'smooth',block:'start'})}
+function reset(){lastSavedItemId='';editVersion++;const f=document.querySelector('#inventoryItemForm'),type=currentSpareType();clearValidation(f);delete f.elements.unit.dataset.fixedUnit;delete f.elements.unit.dataset.nonFixedUnit;f.reset();loadSizeFields(f);syncReferenceButton(f);f.elements.spareEquipment.value=type;f.elements.id.value='';delete f.dataset.sourceClass;f.elements.isFixedAsset.disabled=false;syncResultSelection(f);f.elements.isYtSpare.checked=catalogKind==='spare';if(catalogKind==='spare')f.elements.unit.value='Unidad';f.elements.allowAssignment.checked=true;f.elements.allowLoan.checked=false;f.elements.allowTransfer.checked=true;f.elements.allowRemission.checked=true;syncSwitchText(f);syncFractionableField(f);syncFixedAssetFields(f);syncSpareFields(f);syncWarehouseFields(f,{});document.querySelector('#inventoryItemSave').textContent='Guardar elemento';document.querySelector('#inventoryItemDeactivate').hidden=true;document.querySelector('#inventoryItemStatus').hidden=true}
+async function edit(id){if(!canManage())return;const version=++editVersion;const criteria=await all('inventoryCriteria'),x=criteria.find(r=>r.id===id);if(!x||x.deleted||x.active===false||version!==editVersion||!canManage())return;catalogKind=x.isYtSpare?'spare':'common';setCatalogStage('edit');const f=document.querySelector('#inventoryItemForm');clearValidation(f);delete f.elements.unit.dataset.fixedUnit;delete f.elements.unit.dataset.nonFixedUnit;for(const [n,v] of Object.entries({id:x.id,name:itemName(x),unit:itemUnit(x),secondaryName:itemSecondary(x),tertiaryName:itemTertiary(x),referenceUrl:x.referenceUrl||'',spareEquipment:x.spareEquipment||"YT 29",spareItemNumber:x.spareItemNumber||"",spareItemName:x.spareItemName||"",sparePartCode:x.sparePartCode||"",spareApplication:x.spareApplication||""}))if(f.elements[n])f.elements[n].value=v;loadSizeFields(f,x);syncReferenceButton(f);delete f.dataset.sourceClass;f.elements.isFixedAsset.disabled=false;syncResultSelection(f);boolFields.forEach(n=>f.elements[n].checked=storedFlag(x,n));syncSwitchText(f);syncFractionableField(f);syncFixedAssetFields(f);syncSpareFields(f);syncWarehouseFields(f,x);if(f.elements.fractionable.checked)f.elements.containerUnit.value=x.containerUnit||'';document.querySelector('#inventoryItemSave').textContent='Guardar cambios';document.querySelector('#inventoryItemDeactivate').hidden=false;document.querySelector('#inventoryItemDeactivate').textContent=x.isYtSpare?'Eliminar repuesto':'Retirar elemento';await render();if(version===editVersion)f.scrollIntoView({behavior:'smooth',block:'start'})}
 let saving=false;
 async function save(e){
  e.preventDefault();if(!canManage())return;if(saving)return;
@@ -438,6 +497,8 @@ async function save(e){
  const t=new Date().toISOString(),item=id?criteria.find(x=>x.id===id):{id:uuid(),createdAt:t};
  if(!item)throw new Error('No se encontró el criterio que estás editando. Vuelve a seleccionarlo.');
  if(!canEditSize(f)&&(f.dataset.sizeEdited||quantityFlag(item.usesSize??item.CI_USA_TAMANO)&&fixedCriterion(item)!==f.elements.isFixedAsset.checked))throw new Error(sizeUpdateMessage);
+ const warehouseControls=[...f.querySelectorAll('[data-criterion-warehouse]')];
+ if(warehouseControls.length)item.allowedWarehouses=warehouseControls.filter(input=>input.checked&&!input.disabled).map(input=>input.dataset.criterionWarehouse);
  Object.assign(item,{allowAccessories:f.elements.isFixedAsset.checked&&f.elements.allowAccessories.checked,deliveryWarehouse:f.elements.isYtSpare.checked?'Producción':'',isYtSpare:f.elements.isYtSpare.checked,spareEquipment:f.elements.isYtSpare.checked?f.elements.spareEquipment.value:"",spareItemNumber:f.elements.isYtSpare.checked?f.elements.spareItemNumber.value.trim():"",spareItemName:f.elements.isYtSpare.checked?f.elements.spareItemName.value.trim():"",sparePartCode:f.elements.isYtSpare.checked?f.elements.sparePartCode.value.trim():"",spareApplication:f.elements.isYtSpare.checked?f.elements.spareApplication.value.trim():"",name,unit,secondaryName,tertiaryName,referenceUrl:f.elements.referenceUrl.value.trim(),containerUnit:f.elements.fractionable.checked?f.elements.containerUnit.value.trim():'',isFixedAsset:f.elements.isFixedAsset.checked,usesSerial:f.elements.usesSerial.checked,usesLength:f.elements.usesLength.checked,usesModel:f.elements.usesModel.checked,usesManufacturer:f.elements.usesManufacturer.checked,requiresInternalMark:f.elements.requiresInternalMark.checked,isEpp:f.elements.isEpp.checked,allowAssignment:f.elements.allowAssignment.checked,allowLoan:f.elements.allowLoan.checked,allowTransfer:f.elements.allowTransfer.checked,allowRemission:f.elements.allowRemission.checked,fractionable:f.elements.fractionable.checked,active:true,deleted:false,updatedAt:t,syncState:'pending'});
 
  if(canEditSize(f)){
@@ -455,8 +516,10 @@ async function save(e){
  else await put('inventoryCriteria',item);
  committed=true;
  document.querySelector('#inventoryItemSearch').value='';
- reset();lastSavedItemId=item.id;status.hidden=false;
+ reset();setCatalogStage('search');lastSavedItemId=item.id;status.hidden=false;
  status.textContent=(creatingClass?`Criterio de «${name}» guardado en este dispositivo.`:id?'Cambios guardados en este dispositivo.':'Elemento guardado en este dispositivo.')+' Pendiente de sincronizar; se enviará al tener conexión.';
+ const notice=document.querySelector('#inventorySearchNotice');notice.textContent=status.textContent;notice.hidden=false;
+ document.querySelector('#inventoryItemSearch').focus?.();
  window.dispatchEvent(new Event('skweb-inventory-refresh'));
  window.skSyncApi?.schedule?.(300);
  await render();
@@ -481,7 +544,7 @@ async function deactivate(){if(!canManage())return;
   const t=new Date().toISOString();await put('inventoryCriteria',{...item,active:false,deleted:true,deactivatedAt:t,updatedAt:t,syncState:'pending'});
   for(const stock of (await all('inventoryStock')).filter(row=>row.itemId===id))await put('inventoryStock',{...stock,active:false,updatedAt:t,syncState:'pending'});
  }
- reset();await render();window.skSyncApi?.schedule?.(300);window.dispatchEvent(new Event('skweb-inventory-refresh'));window.dispatchEvent(new Event('skweb-consumption-changed'));await refresh();
+ reset();setCatalogStage('search');await render();window.skSyncApi?.schedule?.(300);window.dispatchEvent(new Event('skweb-inventory-refresh'));window.dispatchEvent(new Event('skweb-consumption-changed'));await refresh();
 }
 
 function syncReferenceButton(form){
@@ -491,6 +554,11 @@ function syncReferenceButton(form){
 }
 function bind(){
  const criterionForm=document.querySelector('#inventoryItemForm');
+ criterionForm.addEventListener('change',event=>{
+  const input=event.target;
+  if(input.dataset.criterionWarehouse)input.dataset.choice=String(input.checked);
+  if(input.name==='isEpp'||input.name==='isYtSpare')syncWarehouseFields(criterionForm);
+ });
  criterionForm.addEventListener('change',event=>{
   if(!['usesSize','unidadTamano','tamano'].includes(event.target.name)||!canEditSize(criterionForm))return;
   criterionForm.dataset.sizeEdited='1';
@@ -530,7 +598,10 @@ function bind(){
   help.hidden=!help.hidden;
   helpButton.setAttribute('aria-expanded',String(!help.hidden));
  });
- document.querySelectorAll('[data-catalog-kind]').forEach(b=>b.addEventListener('click',()=>openKind(b.dataset.catalogKind)));document.querySelector('#spareCatalogFilter').addEventListener('click',event=>{const button=event.target.closest('[data-spare-filter]');if(!button)return;selectSpareType(button.dataset.spareFilter)});const search=document.querySelector('#inventoryItemSearch');function searchCatalog(){lastSavedItemId='';return render()}search.addEventListener('input',searchCatalog);search.addEventListener('search',searchCatalog);document.querySelector('#inventoryItemList').addEventListener('click',e=>{const b=e.target.closest('[data-inv-id]');if(b)edit(b.dataset.invId);else{const missing=e.target.closest('[data-inv-class]');if(missing)createClassCriterion(missing.dataset.invClass)}});document.querySelector('#newInventoryItem').addEventListener('click',reset);document.querySelector('#inventoryItemCancel').addEventListener('click',reset);document.querySelector('#inventoryItemForm').addEventListener('change',e=>{if(e.target.name==='itemKind'){openKind(e.target.value);return}if(e.target.matches('.invSwitchRow input'))syncSwitchText(e.target.parentElement);if(e.target.name==='fractionable')syncFractionableField(e.currentTarget);if(e.target.name==='isFixedAsset')syncFixedAssetFields(e.currentTarget);if(['isYtSpare','spareItemNumber','spareItemName'].includes(e.target.name))syncSpareFields(e.currentTarget)});document.querySelector('#inventoryItemForm').addEventListener('input',e=>{if(['spareItemNumber','spareItemName'].includes(e.target.name))syncSpareFields(e.currentTarget)});document.querySelector('#inventoryItemForm').addEventListener('submit',save);document.querySelector('#inventoryItemDeactivate').addEventListener('click',deactivate);window.addEventListener('skweb-inventory-refresh',render);window.addEventListener('skweb-synced',render);window.addEventListener('skweb-options-applied',()=>syncFixedAssetFields());bindValidation(document.querySelector('#inventoryItemForm'))}
+ document.querySelectorAll('[data-catalog-kind]').forEach(b=>b.addEventListener('click',()=>openKind(b.dataset.catalogKind)));document.querySelector('#spareCatalogFilter').addEventListener('click',event=>{const button=event.target.closest('[data-spare-filter]');if(!button)return;selectSpareType(button.dataset.spareFilter)});const search=document.querySelector('#inventoryItemSearch');function searchCatalog(){lastSavedItemId='';++editVersion;document.querySelector('#inventorySearchNotice').hidden=true;return render()}search.addEventListener('input',searchCatalog);search.addEventListener('search',searchCatalog);document.querySelector('#inventoryItemList').addEventListener('click',e=>{const b=e.target.closest('[data-inv-id]');if(b)edit(b.dataset.invId);else{const missing=e.target.closest('[data-inv-class]');if(missing)createClassCriterion(missing.dataset.invClass)}});document.querySelector('#inventoryRegister').addEventListener('click',()=>openKind(registerKind));
+ document.querySelector('#newInventoryItem').addEventListener('click',()=>openKind(catalogKind));
+ document.querySelector('#inventoryBackToSearch').addEventListener('click',()=>openSearch(false));
+ document.querySelector('#inventoryItemCancel').addEventListener('click',()=>openSearch(false));document.querySelector('#inventoryItemForm').addEventListener('change',e=>{if(e.target.name==='itemKind'){openKind(e.target.value);return}if(e.target.matches('.invSwitchRow input'))syncSwitchText(e.target.parentElement);if(e.target.name==='fractionable')syncFractionableField(e.currentTarget);if(e.target.name==='isFixedAsset')syncFixedAssetFields(e.currentTarget);if(['isYtSpare','spareItemNumber','spareItemName'].includes(e.target.name))syncSpareFields(e.currentTarget)});document.querySelector('#inventoryItemForm').addEventListener('input',e=>{if(['spareItemNumber','spareItemName'].includes(e.target.name))syncSpareFields(e.currentTarget)});document.querySelector('#inventoryItemForm').addEventListener('submit',save);document.querySelector('#inventoryItemDeactivate').addEventListener('click',deactivate);window.addEventListener('skweb-inventory-refresh',render);window.addEventListener('skweb-synced',render);window.addEventListener('skweb-options-applied',()=>syncFixedAssetFields());bindValidation(document.querySelector('#inventoryItemForm'))}
 const quantityFlag=value=>value===true||['true','si','1','yes'].includes(norm(value));
 const fixedCriterion=item=>quantityFlag(item?.isFixedAsset??item?.esActivoFijo??item?.fixedAsset??item?.CI_ES_A_FIJO);
 const stockRevision=stock=>stock?.updatedAt||stock?.createdAt||'';
@@ -541,6 +612,10 @@ function isQuantityCriterion(item){
 function quantityRestriction(item,stock,warehouse){
  if(warehouse!=='plaza'&&quantityFlag(item.isEpp))return 'EPP · Se maneja en Plaza Blending.';
  if(isSatellite(warehouse)&&quantityFlag(item.isYtSpare))return 'Este repuesto solo se maneja en Plaza Blending y Producción.';
+ if(item.allowedWarehouses!==undefined){
+  const restriction=window.SKSpareGroups.warehouseRestriction(item,warehouse);
+  if(restriction)return restriction;
+ }
  if(!fixedCriterion(item)&&(stock?.deleted||stock?.active===false))return 'Existencia retirada de esta bodega.';
  return '';
 }
@@ -624,7 +699,7 @@ function stockColumns(catalog,assets,history,ids){
    for(const alias of [item.name,itemSecondary(item),itemTertiary(item)]){
     const name=norm(alias);if(name&&!fixedByName.has(name))fixedByName.set(name,item);
    }
-   for(const id of ids)if(!quantityRestriction(item,null,id))item.assetsByWarehouse[id]=[];
+   for(const id of ids)if(Array.isArray(item.allowedWarehouses)||!quantityRestriction(item,null,id))item.assetsByWarehouse[id]=[];
   }
   items.push(item);
  }
@@ -650,7 +725,15 @@ function stockColumn(items,warehouse,stocks,adjustments){
  for(const item of items){
   const stock=byId.get(item.id);
   // Ausente = no aplica. null = falta confirmar el saldo. El cero es un saldo válido.
-  if(quantityRestriction(item,stock,warehouse)){delete item.quantities[warehouse];continue}
+  if(quantityRestriction(item,stock,warehouse)){
+   delete item.quantities[warehouse];
+   // Cambiar el criterio no traslada el saldo ni la custodia existentes.
+   if(Array.isArray(item.allowedWarehouses)&&!item.allowedWarehouses.includes(warehouse)){
+    const current=item.assetsByWarehouse[warehouse]?.length??Number(stock?.quantity);
+    if(!stock?.deleted&&Number.isFinite(current)&&current!==0)item.quantities[warehouse]=current;
+   }
+   continue;
+  }
   const zeroKnown=known&&!(warehouse==='production'&&item.isYtSpare===true);
   const raw=item.assetsByWarehouse[warehouse]?.length??pending.get(item.id)??stock?.quantity??(zeroKnown?0:null);
   const value=typeof raw==='string'&&raw.trim()?Number(raw):raw;
@@ -1174,6 +1257,6 @@ window.addEventListener('skadmin-permissions',()=>{
  ++renderVersion;++editVersion;++quantityViewVersion;lastSavedItemId='';
  for(const id of ['inventoryItems','inventoryQuantities'])document.getElementById(id)?.remove();
 });
-window.SKInventoryAdmin={mount,warehouseNames,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity,stockForQuery,stockMatrixForQuery};window.addEventListener('load',()=>setTimeout(mount,120));
+window.SKInventoryAdmin={mount,openSearch,warehouseNames,render,openKind,openNewClass,openQuantities,syncQuantities,fixedCriterion,availableFixedQuantity,stockForQuery,stockMatrixForQuery};window.addEventListener('load',()=>setTimeout(mount,120));
 })();
 

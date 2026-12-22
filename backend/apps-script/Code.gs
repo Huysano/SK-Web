@@ -1433,6 +1433,29 @@ function completePendingAssetMarks_(cloud){
 }
 
 // Registro de activos
+function assetOptionalFlag_(value){
+ if(value===true||value===1||/^(?:s[ií]|true|yes|1)$/i.test(String(value??'').trim()))return true;
+ if(value===false||value===0||/^(?:no|false|0)$/i.test(String(value??'').trim()))return false;
+ return null;
+}
+function assetEquipmentDetails_(asset){
+ const descriptions=(Array.isArray(asset.accessories)?asset.accessories:Array.isArray(asset.accesorios)?asset.accesorios:[])
+  .map(value=>typeof value==='string'?value:value?.description??value?.descripcion)
+  .filter(value=>typeof value==='string'&&value.trim()).map(value=>({description:value.trim()}));
+ const grinder=/^pulidoras?\b/.test(cargoNorm_(asset.clase));
+ const cordlessField=['inalambrica','inalámbrica','esInalambrica','isCordless','cordless'].find(key=>Object.prototype.hasOwnProperty.call(asset,key));
+ const cordless=grinder&&cordlessField?assetOptionalFlag_(asset[cordlessField]):null;
+ const flagged=assetOptionalFlag_(asset.hasAccessories??asset.tieneAccesorios);
+ const result={hasAccessories:descriptions.length?true:flagged,accessories:descriptions};
+ if(grinder)result.inalambrica=cordless;
+ return result;
+}
+function preserveAssetEquipmentDetails_(row,stored){
+ if(!stored)return;
+ for(const key of ['inalambrica','inalámbrica','esInalambrica','isCordless','cordless','tamano','tamaño','size','sizeInches','tamanoPulgadas','tamañoPulgadas','unidadTamano','unidadTamaño','tamanoUnidad','tamañoUnidad','sizeUnit','hasAccessories','accessories','accesorios','tieneAccesorios']){
+  if(!(key in row)&&key in stored)row[key]=stored[key];
+ }
+}
 function assistantAssetFingerprint_(row,includeAccessories=true,includeSerialStatus=true){
  const fields=['id','clase','numeroYT','numeroClase','modelo','fabricante','serial','estadoVisor','largo','marcada','mina','fechaIngreso','fechaNovedad','horaNovedad','descripcionNovedad','documentoResponsable','nombreResponsable','documentoBodeguero','nombreBodeguero','ubicacion','estado','disponibleEntrega','asignadaId','observaciones','marcaAnterior','numeroMarcaActual','createdAt','deleted'];
  if(row.classNumberPolicy==='auto-v1'){for(const field of ['numeroYT','numeroClase']){const index=fields.indexOf(field);if(index>=0)fields.splice(index,1)}}
@@ -1514,6 +1537,7 @@ function prepareAdminNovelties_(incoming,cloud,auth){
  const patches=new Map(),accepted=[],assetIds=new Set();
  for(const row of assets){
   const old=assetMap.get(row.id);
+  preserveAssetEquipmentDetails_(row,old);
   protectAssetCustody_(row,old,cloud);
   if(row.assetDetailsOnly){if(old)rules.preserveLastNovelty(row,old);delete row.assetDetailsOnly;}
   if(old&&dated.some(event=>!event.datedNovelty&&event.assetId===row.id&&event.updatedAt===row.updatedAt)){
@@ -1542,7 +1566,8 @@ function prepareAdminNovelties_(incoming,cloud,auth){
   assetIds.add(row.id);
   const previous=assetMap.get(row.id);
   if(!previous){const created=prepareAssistantAsset_(row,cloud,assetMap,auth);assetMap.set(row.id,created);patches.set(row.id,created);return;}
-  if(row.markRequest!=='existing-v1'&&stamp_(row)<=stamp_(previous)&&previous.registeredBy===auth.username&&previous.registrationFingerprint){
+  if(row.markRequest!=='existing-v1'&&stamp_(row)<=stamp_(previous)&&previous.registeredBy===auth.username&&previous.registrationFingerprint&&
+     ['inalambrica','inalámbrica','esInalambrica','isCordless','cordless','tamano','tamaño','size','sizeInches','tamanoPulgadas','tamañoPulgadas','unidadTamano','unidadTamaño','tamanoUnidad','tamañoUnidad','sizeUnit'].every(key=>row[key]===previous[key])){
    const sameAccessories=JSON.stringify([previous.hasAccessories??null,previous.accessories||[]])===JSON.stringify([row.hasAccessories??null,row.accessories||[]]);
    const sameSerialStatus=String(previous.serialStatus||'')===String(row.serialStatus||'');
    if(previous.registrationFingerprint===assistantAssetFingerprint_(row)||(sameAccessories&&previous.registrationFingerprint===assistantAssetFingerprint_(row,false))||(sameSerialStatus&&(previous.registrationFingerprint===assistantAssetFingerprint_(row,true,false)||(sameAccessories&&previous.registrationFingerprint===assistantAssetFingerprint_(row,false,false)))))return;
@@ -1661,7 +1686,14 @@ function cargoCatalog_(cloud){
  const rows=Array.isArray(cloud.inventoryCriteria)?cloud.inventoryCriteria:[],record=rows.find(row=>row&&row.id==='SYSTEM-FORM-OPTIONS-V1')||rows.find(row=>row&&row.recordType==='formOptions'),supplied=record&&record.options&&record.options['personal.role'];
  return{record:record,values:Array.isArray(supplied)?supplied:['Operador minero','Operador de seguridad','Escolta','Machinero','Supervisor','No informado']};
 }
+function inventoryMaster_(auth){
+ return auth?.role==='owner'&&auth.principal===true&&auth.username==='admin';
+}
+function requireOptionCatalogMaster_(auth){
+ if(!inventoryMaster_(auth))throw new Error('Solo el administrador maestro puede administrar el catálogo de opciones.');
+}
 function adminCargoSearch_(q,auth){
+ requireOptionCatalogMaster_(auth);
  const value=String(q.query||'').trim().replace(/\s+/g,' ');if(!value||value.length>120)throw new Error('Escribe un cargo de hasta 120 caracteres');
  const id=findFile_(),catalog=cargoCatalog_(id?readFile_(id):{}),matches=catalog.values.filter(item=>cargoNorm_(item).includes(cargoNorm_(value)));
  let searchToken='';
@@ -1669,6 +1701,7 @@ function adminCargoSearch_(q,auth){
  return json_({ok:true,value:value,matches:matches,searchToken:searchToken});
 }
 function adminCargoAdd_(q,auth){
+ requireOptionCatalogMaster_(auth);
  const token=String(q.searchToken||'');if(!/^[a-f0-9-]{36}$/i.test(token))throw new Error('Primero busca el cargo que quieres agregar');
  const lock=LockService.getScriptLock();lock.waitLock(30000);
  try{
@@ -1860,6 +1893,9 @@ function adminSync_(incoming,since,auth,productionVersions,historyClient){
   const id=findFile_(),cloud=id?readFile_(id,lock):{},baseUpdatedAt=cloud.updatedAt||'',changes={},recovered=completePendingAssetMarks_(cloud);
   if(typeof historyRequireClient_==='function')historyRequireClient_(cloud,{operationalHistoryV1:historyClient});
   const submitted=incoming||{};
+  for(const row of Array.isArray(submitted.inventoryCriteria)?submitted.inventoryCriteria:[]){
+   if(row?.syncState==='pending'&&(row.id==='SYSTEM-FORM-OPTIONS-V1'||row.recordType==='formOptions'||(cloud.inventoryCriteria||[]).some(old=>old?.id===row.id&&old.recordType==='formOptions')))requireOptionCatalogMaster_(auth);
+  }
   if(submitted.assets?.some(row=>row?.isTestAsset===true&&row.syncState==='pending')&&!testAssetLifecycleReady_(cloud))
    throw new Error('Actualiza los módulos de historial de la central antes de sincronizar activos de prueba.');
   incoming=pendingAfterTestClosure_(submitted,cloud.closedTestAssets);
@@ -1923,7 +1959,12 @@ function adminSync_(incoming,since,auth,productionVersions,historyClient){
     String(a.numeroClase||'').localeCompare(String(b.numeroClase||''),'es',{numeric:true}));
   ytRegistrations.forEach(assignNumber);
   const criterionRows=new Map((cloud.inventoryCriteria||[]).map(row=>[row.id,row]));
-  for(const row of changes.inventoryCriteria||[])criterionRows.set(row.id,choose_(row,criterionRows.get(row.id)));
+  for(const row of changes.inventoryCriteria||[]){
+   const old=criterionRows.get(row.id);
+   preserveCriterionWarehouses_(row,old,auth);
+   criterionRows.set(row.id,choose_(row,old));
+  }
+  checkAdminCriterionWarehouses_(changes,cloud,criterionRows);
 
   if(changes.assets){
    const known=new Map((cloud.assets||[]).map(row=>[row.id,row]));
@@ -2468,7 +2509,8 @@ function validatePlazaExit_(row,name,cloud,asset,criteriaById,auth){
  if(row.exitKind==='warehouse'){
   const target=satellite||PROD_;
   if(row.destinationWarehouseId!==target.id||!item||row.deliveryType!=='TRASLADO A BODEGAS')throw new Error('Traslado a bodega no válido.');
-  if(!warehouseAccepts_(item,target))throw new Error(target.label+' no recibe este elemento.');
+  if(warehouseTransfersDisabled_(item)||!warehouseAccepts_(item,target))throw new Error('Este elemento no permite el traslado a '+target.label+'.');
+  delete row.recipientCompany;
   const settings=productionWarehouseSettings_(target);
   if(!settings.enabled||String(row.createdAt)<settings.transferStartAt)throw new Error(target.label+' no está habilitada para la fecha del traslado.');
   if(fixed!==Boolean(row.assetId)||fixed&&(!asset||Number(row.quantity)!==1)||(!truthy_(item.fractionable)||item.isYtSpare)&&!Number.isSafeInteger(Number(row.quantity)))throw new Error('Cantidad o activo no válido para '+target.label+'.');
@@ -2575,7 +2617,7 @@ function applyPlazaChanges_(cloud,incoming,auth){
       const asset=warehouseAssetServerFields_(stampActor_(input,auth)),initial=initialReceipts.get(input.id);
       // Sólo el alta autorizada en SK Web puede declarar un activo de prueba.
       delete asset.isTestAsset;
-      const criterion=criteriaById.get(asset.criteriaId);
+      const criterion=criteriaById.get(asset.criteriaId);requireCriterionWarehouse_(criterion,'plaza');
       if(!criterion||!truthy_(criterion.isFixedAsset??criterion.esActivoFijo??criterion.CI_ES_A_FIJO))throw new Error('La clase seleccionada no está configurada como activo fijo');
       // Los clientes anteriores podían enviar «Sandra K» en la ficha de un traslado.
       if(initial?.originMine&&initial.incomeType&&repairIncomeClass_(asset.clase)&&
@@ -2677,6 +2719,13 @@ function applyPlazaChanges_(cloud,incoming,auth){
           const current=stock.get(row.itemId)||{id:'stock-'+row.itemId,itemId:row.itemId,quantity:0},balanceBefore=Number(current.quantity)||0,next=balanceBefore+(name==='blendingIncomes'||isReturn?qty:-qty);row.balanceBefore=balanceBefore;row.balanceAfter=next;
           if(next<0)throw new Error('La cantidad ingresada supera la disponibilidad');
           plazaBalanceStamp_(current,row);current.quantity=next;current.updatedAt=new Date().toISOString();stock.set(row.itemId,current);
+        }
+        if(!isReturn&&!(name==='blendingIncomes'&&row.assetId&&row.loanId)){
+          const asset=row.assetId&&activeAssetsById.get(row.assetId);
+          const item=criteriaById.get(row.itemId)||(cloud.inventoryCriteria||[]).find(entry=>entry.id===row.itemId);
+          const assetItems=asset?(asset.criteriaId?[(cloud.inventoryCriteria||[]).find(entry=>entry.id===asset.criteriaId)]:
+            Array.from(criteriaById.values()).filter(entry=>truthy_(entry.isFixedAsset??entry.esActivoFijo??entry.CI_ES_A_FIJO)&&cargoNorm_(entry.name||entry.nombre||entry.CI_ELEMENTO)===cargoNorm_(asset.clase))):[];
+          checkPlazaCriterionWarehouses_(row,name,item,...assetItems);
         }
         row.syncState='synced';if(name==='blendingDeliveries')workingDeliveries.push(row);else workingIncomes.push(row);return row;
       }).filter(Boolean);
@@ -2909,6 +2958,7 @@ function productionSync_(q){
   const mechanicUnavailable=new Set([...(central.closedTestAssets||[]),...(central.assets||[]).filter(row=>row.isTestAsset===true)].map(row=>row.id));
   const assets=(central.assets||[]).filter(row=>!row.deleted&&!mechanicUnavailable.has(row.id)&&/^(yt|columna)/i.test(String(row.clase||'')));
   const parts=central.parts||[],criteria=central.inventoryCriteria||[];
+  const restrictedParts=new Set(criteria.filter(item=>!item.deleted&&item.active!==false&&!criterionWarehouseAllows_(item,'production')).map(item=>item.id));
   const partAliases=new Map();
   for(const origin of ['YT28','YT29','Columna28','Columna29'])
    for(const part of productionCatalog_(parts,criteria,origin).values())
@@ -2941,6 +2991,8 @@ function productionSync_(q){
    }
    if(existingIncome||['initial','adjustment'].includes(row.kind))
     throw new Error('Los inventarios y ajustes de saldo se registran en SK Web con un administrador.');
+   const blocked=partAliases.get(row.origen+'|'+row.partId)?.aliases.find(id=>restrictedParts.has(id));
+   if(blocked)throw new Error('El criterio del repuesto no permite movimientos en Producción.');
    if(row.kind==='income'){
     if(!['admin','assistant'].includes(user.role))throw new Error('Tu rol no permite este ingreso.');
     const part=partAliases.get(row.origen+'|'+row.partId);
@@ -3267,10 +3319,72 @@ function productionWarehouseAppend_(data,row){
  const saved={...row,revision:data.warehouseRevision};
  (data.warehouseMovements||(data.warehouseMovements=[])).push(saved);return saved;
 }
-function productionWarehouseEpp_(item){return truthy_(item?.isEpp)}
+function productionWarehouseEpp_(item){return truthy_(item?.isEpp??item?.esEpp??item?.esEPP??item?.CI_ES_EPP)}
+function warehouseTransfersDisabled_(item){return ['false','no','0'].includes(cargoNorm_(String(item?.allowTransfer??'')))}
 function productionWarehouseLocation_(location){
  const value=cargoNorm_(location);
  return ['produccion','inventario de produccion','bodega de produccion'].includes(value)||/^bodega de produccion\s*[-–—]?\s*(?:n\.?|nivel)\s*4$/.test(value);
+}
+// El catálogo y los saldos incluyen los criterios históricos. Esta regla se aplica al registrar operaciones nuevas.
+const CRITERION_WAREHOUSES_={plaza:'Plaza Blending',production:'Producción',desmin:'DESMIN',obras:'Sostenimiento',selectivos:'Selectivos'};
+function criterionWarehouseTypeAllows_(item,id){
+ return Object.prototype.hasOwnProperty.call(CRITERION_WAREHOUSES_,id)&&
+  (id==='plaza'||!productionWarehouseEpp_(item))&&
+  (id==='plaza'||id==='production'||!truthy_(item?.isYtSpare));
+}
+function criterionWarehouseAllows_(item,id){
+ return criterionWarehouseTypeAllows_(item,id)&&(!Object.prototype.hasOwnProperty.call(item||{},'allowedWarehouses')||
+  Array.isArray(item.allowedWarehouses)&&item.allowedWarehouses.includes(id));
+}
+function requireCriterionWarehouse_(item,id){
+ if(!criterionWarehouseAllows_(item,id))throw new Error('El criterio no permite movimientos en '+(CRITERION_WAREHOUSES_[id]||'esta bodega')+'. Revisa Bodegas en Criterios de inventario.');
+}
+function preserveCriterionWarehouses_(row,old,auth){
+ if(!Object.prototype.hasOwnProperty.call(row,'allowedWarehouses')){
+  if(old&&Object.prototype.hasOwnProperty.call(old,'allowedWarehouses'))row.allowedWarehouses=old.allowedWarehouses;
+  return;
+ }
+ if(!Array.isArray(row.allowedWarehouses)||row.allowedWarehouses.some(id=>typeof id!=='string'||!Object.prototype.hasOwnProperty.call(CRITERION_WAREHOUSES_,id)))
+  throw new Error('Selecciona bodegas válidas en Criterios de inventario.');
+ const selected=Object.keys(CRITERION_WAREHOUSES_).filter(id=>row.allowedWarehouses.includes(id)&&criterionWarehouseTypeAllows_(row,id));
+ if(JSON.stringify(old?.allowedWarehouses)!==JSON.stringify(selected)&&!inventoryMaster_(auth))
+  throw new Error('Solo el administrador maestro puede modificar Bodegas en Criterios de inventario.');
+ row.allowedWarehouses=selected;
+}
+function checkPlazaCriterionWarehouses_(row,name,...items){
+ for(const criterion of new Set(items.filter(Boolean))){
+  requireCriterionWarehouse_(criterion,'plaza');
+  if(name==='blendingIncomes'&&(row.sourceWarehouseId||row.receivedFromProduction))
+   requireCriterionWarehouse_(criterion,row.sourceWarehouseId||'production');
+  if(name!=='blendingDeliveries')continue;
+  const target=row.destinationWarehouseId||(!row.exitKind&&productionWarehouseDestination_(row)?PROD_.id:'');
+  if(target)requireCriterionWarehouse_(criterion,target);
+ }
+}
+function checkAdminCriterionWarehouses_(changes,cloud,criteria){
+ const series=['incomes','consumptions','blendingIncomes','blendingDeliveries'];
+ if(!series.some(name=>changes[name]?.length))return;
+ const partCriteria=new Map();
+ for(const criterion of criteria.values()){
+  if(criterion.productionPartId&&!criterion.deleted&&criterion.active!==false){
+   if(!partCriteria.has(criterion.productionPartId))partCriteria.set(criterion.productionPartId,[]);
+   partCriteria.get(criterion.productionPartId).push(criterion);
+  }
+ }
+ for(const name of series){
+  if(!changes[name]?.length)continue;
+  const existing=new Set((cloud[name]||[]).map(row=>row.id));
+  for(const row of changes[name]){
+   if(existing.has(row.id)||row.deleted)continue;
+   const asset=row.assetId&&(cloud.assets||[]).find(entry=>entry.id===row.assetId);
+   const items=new Set([criteria.get(row.itemId),criteria.get(row.partId),criteria.get(asset?.criteriaId),...(partCriteria.get(row.partId)||[])].filter(Boolean));
+   if(name==='blendingDeliveries'&&row.movementType==='DEVOLUCIÓN'&&[...items].some(item=>!criterionWarehouseAllows_(item,'plaza'))){
+    applyPlazaLoanReturn_({...row},asset&&{...asset},cloud.blendingDeliveries||[],cloud,{});
+    continue;
+   }
+   for(const item of items)checkPlazaCriterionWarehouses_(row,name,item);
+  }
+ }
 }
 function warehouseAccepts_(item,target){
  return !productionWarehouseEpp_(item)&&(target===PROD_||(!truthy_(item.isYtSpare)&&item.recordType!=='formOptions'&&item.id!=='SYSTEM-FORM-OPTIONS-V1'));
@@ -3502,7 +3616,7 @@ function warehouseCustodyFields_(asset,report){
  return out;
 }
 function warehouseAssetSizeFields_(asset){
- return asset.tamano!=null&&asset.unidadTamano?{tamano:asset.tamano,unidadTamano:asset.unidadTamano}:{};
+ return Object.fromEntries(['tamano','tamaño','size','sizeInches','tamanoPulgadas','tamañoPulgadas','unidadTamano','unidadTamaño','tamanoUnidad','tamañoUnidad','sizeUnit'].filter(key=>asset[key]!=null&&['string','number'].includes(typeof asset[key])).map(key=>[key,asset[key]]));
 }
 function warehouseNewAssetSize_(input,item){
  if(input.tamano===undefined&&input.unidadTamano===undefined)return {};
@@ -3529,7 +3643,7 @@ function warehouseAssetDirectory_(central,assets,book={},target=null,report=asse
    asset={...asset,areaInicial:initialCustodyArea_(asset),asignadaId:known?row.personId||'':'',nombreResponsable:known?row.personName||'':'',documentoResponsable:known?row.personDocument||receiver?.documento||'':'',areaAsignada:known?receiver?.area||'':''};
   }
   const person=asset.asignadaId&&people.get(asset.asignadaId);
-  return {id:asset.id,...(asset.isTestAsset===true?{isTestAsset:true}:{}),clase:asset.clase,numeroClase:asset.numeroClase||asset.numeroYT||'',serial:asset.serial||'',modelo:asset.modelo||'',...warehouseAssetSizeFields_(asset),
+  return {id:asset.id,...(asset.isTestAsset===true?{isTestAsset:true}:{}),clase:asset.clase,numeroClase:asset.numeroClase||asset.numeroYT||'',serial:asset.serial||'',modelo:asset.modelo||'',...assetEquipmentDetails_(asset),...warehouseAssetSizeFields_(asset),
    marcaActual:asset.marcaActual||asset.nuevaMarca||'',marcaInterna:asset.marcaInterna||'',marcaAnterior:asset.marcaAnterior||asset.marcaPrevia||'',fabricante:asset.fabricante||asset.marcaComercial||'',
    mina:asset.mina||asset.minaOrigen||'',minaOrigen:asset.minaOrigen||'',...warehouseCustodyFields_(asset,report),areaAsignada:asset.areaAsignada||person?.area||'',estado:asset.estado||'',
    nombreResponsable:asset.nombreResponsable||person?.nombre||'',documentoResponsable:asset.documentoResponsable||person?.documento||'',
@@ -3703,6 +3817,16 @@ function productionWarehouseApply_(data,central,request,user,actor,withShift,tar
   if(sourceLoan){
    if(quantity!==sourceLoan.quantity)throw new Error('El préstamo de Plaza debe devolverse completo.');
    if((data.warehouseMovements||[]).some(row=>row.sourceLoanId===sourceLoan.sourceDeliveryId)||(central.blendingDeliveries||[]).some(row=>!row.deleted&&row.movementType==='DEVOLUCIÓN'&&row.loanId===sourceLoan.sourceDeliveryId))throw new Error('El préstamo de Plaza ya fue devuelto.');
+  }
+ }
+ if(request.kind!=='return'&&!sourceLoan&&!incomeLoan){
+  const assetItem=asset?.criteriaId&&asset.criteriaId!==item.id?(central.inventoryCriteria||[]).find(entry=>entry.id===asset.criteriaId):null;
+  for(const criterion of [item,assetItem].filter(Boolean)){
+   requireCriterionWarehouse_(criterion,target.id);
+   if(request.kind==='transfer_out')requireCriterionWarehouse_(criterion,'plaza');
+  }
+  if(request.kind==='transfer_out'){
+   if(warehouseTransfersDisabled_(item))throw new Error('Este elemento no permite traslados dentro de mina según Criterios de inventario.');
   }
  }
  const destination=String(request.destination||'').trim().slice(0,160);
@@ -3906,13 +4030,20 @@ function productionWarehouseSync_(q,target=PROD_){
   const reset=cursor>revision||cursor<historyBaseRevision||!!data.historyState&&Number(q.historyEpoch)!==data.historyState.epoch;
   const rows=(data.warehouseMovements||[]).filter(row=>row.revision>(reset?historyBaseRevision:cursor));
   const pinnedRows=reset?(data.warehouseMovements||[]).filter(row=>row.revision<=historyBaseRevision):[];
-  const criteria=(central.inventoryCriteria||[]).filter(row=>!row.deleted&&row.active!==false&&warehouseAccepts_(row,target));
+  const activeCriteria=(central.inventoryCriteria||[]).filter(row=>row.id&&!row.deleted&&row.active!==false&&row.recordType!=='formOptions'&&row.id!=='SYSTEM-FORM-OPTIONS-V1');
+ const criteria=activeCriteria.filter(row=>warehouseAccepts_(row,target));
   const classes=target!==PROD_?new Set(criteria.filter(item=>item.isFixedAsset).map(item=>cargoNorm_(item.name))):null;
   const lastByAsset=new Map();let assetRevision=0;
   for(const row of data.warehouseMovements||[])if(row.assetId){assetRevision=row.revision||0;if(row.status!=='rejected')lastByAsset.set(row.assetId,row);}
   const allowRetired=isAssetMaster_(user);
-  const catalogRevision=(allowRetired?'asset-directory-master-v2|':'asset-directory-v2|')+(target!==PROD_?target.id+'-v1|':'warehouse-assets-v2|turno1|')+'custody-v2|chainsaw-consumption-v1|asset-size-v1|'+(central.updatedAt||'')+'|'+assetRevision;
+  const catalogRevision=(allowRetired?'asset-directory-master-v2|':'asset-directory-v2|')+(target!==PROD_?target.id+'-v1|':'warehouse-assets-v2|turno1|')+'custody-v2|chainsaw-consumption-v1|asset-size-v1|transfer-catalog-v2|'+(central.updatedAt||'')+'|'+assetRevision+'|ficha-equipos-v1';
   const catalogChanged=q.catalogRevision!==catalogRevision;
+ const transferRestricted=catalogChanged?activeCriteria.filter(row=>!warehouseAccepts_(row,target)).map(row=>({
+  id:row.id,name:row.name||row.nombre||row.elemento||row.CI_ELEMENTO,secondaryName:row.secondaryName,tertiaryName:row.tertiaryName,
+  ...(Array.isArray(row.allowedWarehouses)?{allowedWarehouses:row.allowedWarehouses}:{}),
+  isEpp:productionWarehouseEpp_(row),isYtSpare:truthy_(row.isYtSpare),isFixedAsset:truthy_(row.isFixedAsset),
+  spareEquipment:row.spareEquipment,spareItemNumber:row.spareItemNumber,spareItemName:row.spareItemName,sparePartCode:row.sparePartCode
+ })):[];
   const fixedCounts=new Map(),assets=catalogChanged?[]:null;
   const report=catalogChanged?assetReportLookup_(central):null;
   const ingressPolicy=warehouseAssetIngressPolicy_(central,data,target),allAssets=createAssetHistory().lossProfiles(central,central.assets||[]).map(asset=>({...asset,...ingressPolicy(asset)}));
@@ -3921,10 +4052,10 @@ function productionWarehouseSync_(q,target=PROD_){
    const inWarehouse=productionWarehouseHoldsAsset_(row,lastByAsset.get(row.id),target,allowRetired),canIssue=productionWarehouseCanIssue_(row,row.estado,allowRetired);
    const key=cargoNorm_(row.clase);
    if(inWarehouse&&canIssue&&row.isTestAsset!==true&&!productionWarehouseRetired_(row))fixedCounts.set(key,(fixedCounts.get(key)||0)+1);
-   if(catalogChanged)assets.push({id:row.id,...(row.isTestAsset===true?{isTestAsset:true}:{}),clase:row.clase,mina:row.mina||row.minaOrigen||'',minaOrigen:row.minaOrigen||'',...warehouseCustodyFields_(row,report),marcaActual:row.marcaActual||row.nuevaMarca,marcaInterna:row.marcaInterna,marcaAnterior:row.marcaAnterior,numeroClase:row.numeroClase||row.numeroYT,serial:row.serial,...warehouseAssetSizeFields_(row),estado:row.estado,updatedAt:row.updatedAt,inWarehouse,canIssue,requiresWarehouseIncome:row.requiresWarehouseIncome,warehouseIncomeRequiredAt:row.warehouseIncomeRequiredAt,warehouseIncomeReason:row.warehouseIncomeReason,warehouseRequiresPlazaReturn:row.warehouseRequiresPlazaReturn,repairStartedAt:row.repairStartedAt});
+   if(catalogChanged)assets.push({id:row.id,...assetEquipmentDetails_(row),...(row.isTestAsset===true?{isTestAsset:true}:{}),clase:row.clase,mina:row.mina||row.minaOrigen||'',minaOrigen:row.minaOrigen||'',...warehouseCustodyFields_(row,report),marcaActual:row.marcaActual||row.nuevaMarca,marcaInterna:row.marcaInterna,marcaAnterior:row.marcaAnterior,numeroClase:row.numeroClase||row.numeroYT,serial:row.serial,...warehouseAssetSizeFields_(row),estado:row.estado,updatedAt:row.updatedAt,inWarehouse,canIssue,requiresWarehouseIncome:row.requiresWarehouseIncome,warehouseIncomeRequiredAt:row.warehouseIncomeRequiredAt,warehouseIncomeReason:row.warehouseIncomeReason,warehouseRequiresPlazaReturn:row.warehouseRequiresPlazaReturn,repairStartedAt:row.repairStartedAt});
   }
   const balances=criteria.map(item=>({itemId:item.id,quantity:item.isFixedAsset===true?(fixedCounts.get(cargoNorm_(item.name))||0):productionWarehouseBalance_(data,item,central,target)}));
-  return json_({ok:true,protocol:target.id+'-warehouse-v1',sessionPrincipal:user.principal===true,shiftKeeperV1:true,capabilities:{warehouseAssetSizeV1:true,chainsawChainConsumptionV1:true,operationalHistoryV1:typeof historyQuery_==='function',assetDirectoryV1:true,assetAvailabilityV1:true,assetCustodyV1:true,...(target.id==='obras'?{warehouseDeliveryTimeV1:true}:{})},...(data.historyState?{historyState:data.historyState}:{}),...(data.historyState||warehouseCleanupRevision?{historyBaseRevision,pinnedRows,confirmationRows}:{}),...(warehouseCleanupRevision?{warehouseCleanupRevision}:{}),...(closedTestAssetIds.length?{closedTestAssetIds}:{}),reset,cursor:revision,rows,receipts,balances,settings:productionWarehouseSettings_(target),roles:productionRoles_(user),catalogRevision,...(catalogChanged?{catalog:{criteria,personal:(central.personal||[]).filter(row=>!row.deleted&&row.active!==false).map(row=>({id:row.id,nombre:row.nombre,documento:row.documento,empresa:row.empresa})),assets,assetDirectory:warehouseAssetDirectory_(central,allAssets,data,target,report)}}:{}),syncedAt:new Date().toISOString()});
+  return json_({ok:true,protocol:target.id+'-warehouse-v1',sessionPrincipal:user.principal===true,shiftKeeperV1:true,capabilities:{warehouseAssetSizeV1:true,chainsawChainConsumptionV1:true,operationalHistoryV1:typeof historyQuery_==='function',assetDirectoryV1:true,assetAvailabilityV1:true,assetCustodyV1:true,...(target.id==='obras'?{warehouseDeliveryTimeV1:true}:{})},...(data.historyState?{historyState:data.historyState}:{}),...(data.historyState||warehouseCleanupRevision?{historyBaseRevision,pinnedRows,confirmationRows}:{}),...(warehouseCleanupRevision?{warehouseCleanupRevision}:{}),...(closedTestAssetIds.length?{closedTestAssetIds}:{}),reset,cursor:revision,rows,receipts,balances,settings:productionWarehouseSettings_(target),roles:productionRoles_(user),catalogRevision,...(catalogChanged?{catalog:{criteria,transferRestricted,personal:(central.personal||[]).filter(row=>!row.deleted&&row.active!==false).map(row=>({id:row.id,nombre:row.nombre,documento:row.documento,empresa:row.empresa})),assets,assetDirectory:warehouseAssetDirectory_(central,allAssets,data,target,report)}}:{}),syncedAt:new Date().toISOString()});
  }finally{lock.releaseLock()}
 }
 

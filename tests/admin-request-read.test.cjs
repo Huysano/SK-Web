@@ -39,7 +39,9 @@ const save=token=>({action:'adminFormatsSaveV1',token,id:'FMT-newfixture00000001
 test('lista de formatos y búsqueda de cargos leen el contenido central una sola vez por petición autenticada',()=>{
  for(const kind of ['owner','admin','assistant','sk2'])for(const request of [list,search]){
   const s=setup(),result=s.route(request(s.token(kind)));
-  assert.equal(result.ok,true,kind);assert.equal(s.reads.length,1,kind+' '+request.name);
+  const permitted=request===list||kind==='sk2';
+  assert.equal(result.ok,permitted,kind);if(!permitted)assert.match(result.error,/administrador maestro/);
+  assert.equal(s.reads.length,1,kind+' '+request.name);
   assert.equal(s.reads[0].held,false);assert.equal(s.context(),null);assert.equal(s.writes,0);assert.equal(s.bridgeReads.length,0);
  }
 });

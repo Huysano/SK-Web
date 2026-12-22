@@ -13,7 +13,7 @@ function client(){
  const ctx=vm.createContext({Blob,console,crypto:require('node:crypto').webcrypto,document:{querySelectorAll:()=>[],querySelector:key=>{if(!nodes.has(key))nodes.set(key,{value:'',hidden:false,textContent:'',addEventListener(){}});return nodes.get(key)}},alert:message=>alerts.push(message),window:{SKEntry:entry,alert:message=>alerts.push(message)},sessionStorage:{getItem:()=>null},localStorage:{getItem:key=>storage.get(key)||null,setItem:(key,value)=>storage.set(key,value)},setTimeout(){},clearTimeout(){}});
  const start=read('plaza/plaza.js').split('  injectItemSearchStyle();setupDeliveryForm();')[0];
  vm.runInContext(read('spare-groups.js'),ctx);vm.runInContext(read('asset-record-rules.js'),ctx);vm.runInContext(read('asset-history.js'),ctx);
- vm.runInContext(start+`\nmovementShift=()=>({});validateDeliveryRecipient=()=>true;renderRecentQueries=()=>{};updatePendingBadge=()=>{};discardDeliveryForm=()=>{};sync=()=>{};clearItemSearch=form=>{form.elements.itemId.value=''};updateDeliveryFields=()=>updateDeliveryReplacementField(findItem($('#deliveryForm').elements.itemId.value));downloadBlob=(blob,name)=>window.lastDownload={blob,name};window.audit={mode:value=>{deliveryMode=value},catalog:deliveryCatalog,get:()=>data,set:value=>{data=value},draft:()=>deliveryDraft,prepare:rows=>{deliveryDraft=rows},update:()=>updateDeliveryFields(),pick:selectDeliveryItem,capture:currentDeliveryItem,add:addDeliveryItem,save:()=>saveDeliveryBatch($('#deliveryForm')),label:deliveryReplacementLabel,report:deliveryReportRow,card:queryMovementCard,excel:exportDeliveriesExcel,pdf:exportDeliveriesPdf};})();`,ctx);
+ vm.runInContext(start+`\nmovementShift=()=>({});validateDeliveryRecipient=()=>true;renderRecentQueries=()=>{};updatePendingBadge=()=>{};discardDeliveryForm=()=>{};sync=()=>{};clearItemSearch=form=>{form.elements.itemId.value=''};updateDeliveryFields=()=>updateDeliveryReplacementField(findItem($('#deliveryForm').elements.itemId.value));downloadBlob=(blob,name)=>window.lastDownload={blob,name};window.audit={mode:(value,target='production')=>{deliveryMode=value;warehouseId=target},income:validateIncomeBatch,catalog:deliveryCatalog,picker:deliveryPickerItems,get:()=>data,set:value=>{data=value},draft:()=>deliveryDraft,prepare:rows=>{deliveryDraft=rows},update:()=>updateDeliveryFields(),pick:selectDeliveryItem,capture:currentDeliveryItem,add:addDeliveryItem,save:()=>saveDeliveryBatch($('#deliveryForm')),label:deliveryReplacementLabel,report:deliveryReportRow,card:queryMovementCard,excel:exportDeliveriesExcel,pdf:exportDeliveriesPdf};})();`,ctx);
  ctx.window.SKPlazaLocal={write:async next=>storage.set('skPlazaData',JSON.stringify(next))};
  const api=ctx.window.audit;api.set(seed());
  return {api,ctx,form,field,inputs,storage,alerts,select(id){form.elements.itemId.value=id;api.update()},answer(value){inputs.forEach(input=>input.checked=input.value===value)}};
@@ -107,4 +107,42 @@ test('elegir un elemento crea la tarjeta y libera el selector antes de completar
  assert.equal(await c.api.save(),true);
  const saved=JSON.parse(c.storage.get('skPlazaData'));
  assert.deepEqual(saved.blendingDeliveries.map(row=>[row.itemId,row.quantity,row.balanceAfter]),[['gloves',3,7],['tool',1,9]]);
+});
+
+test('En traslados, el EPP se ve en el buscador sin poder seleccionarse ni descontar existencias',async()=>{
+ const c=client();c.api.mode('warehouse');const original=clone(c.api.get());
+ assert.ok(c.api.picker().some(item=>item.id==='gloves'));
+ assert.ok(!c.api.catalog().some(item=>item.id==='gloves'));
+ c.api.prepare([{itemId:'gloves',quantity:1,exitKind:'warehouse',destinationWarehouseId:'production',deliveryType:'TRASLADO A BODEGAS'}]);
+ c.form.elements.recipientCompany.value='';
+ assert.equal(await c.api.save(),false);
+ assert.deepEqual(clone(c.api.get()),original);
+});
+
+test('Un traslado de bodega se guarda sin empresa receptora y conserva el responsable y los saldos',async()=>{
+ const c=client();c.api.mode('warehouse');c.form.elements.recipientCompany.value='';
+ c.api.prepare([{itemId:'tool',quantity:2,exitKind:'warehouse',destinationWarehouseId:'production',deliveryType:'TRASLADO A BODEGAS'}]);
+ assert.equal(await c.api.save(),true,c.alerts.join(' '));
+ const movement=c.api.get().blendingDeliveries[0];
+ assert.equal(movement.recipientId,'person');assert.equal(movement.balanceBefore,10);assert.equal(movement.balanceAfter,8);
+ assert.equal(Object.hasOwn(movement,'recipientCompany'),false);
+ assert.equal(c.api.report(movement).empresa,'No aplica');
+});
+
+test('La bodega autorizada controla ingresos y entregas, y ambos extremos de un traslado al trabajar offline',async()=>{
+ const c=client(),tool=c.api.get().inventoryCriteria.find(item=>item.id==='tool');
+ tool.allowedWarehouses=['plaza','production'];
+ c.api.mode('warehouse','desmin');
+ assert.ok(c.api.picker().some(item=>item.id==='tool'));assert.ok(!c.api.catalog().some(item=>item.id==='tool'));
+ c.api.mode('warehouse','production');assert.ok(c.api.catalog().some(item=>item.id==='tool'));
+ assert.doesNotThrow(()=>c.api.income([{itemId:'tool',quantity:1}]));
+ tool.allowedWarehouses=['production'];
+ assert.throws(()=>c.api.income([{itemId:'tool',quantity:1}]),/Plaza Blending/);
+ for(const mode of ['warehouse','assignment']){
+  c.api.mode(mode);assert.ok(!c.api.catalog().some(item=>item.id==='tool'));
+  c.api.prepare([{itemId:'tool',quantity:2,...(mode==='warehouse'?{exitKind:'warehouse',destinationWarehouseId:'production',deliveryType:'TRASLADO A BODEGAS'}:{exitKind:'delivery'})}]);
+  assert.equal(await c.api.save(),false);
+ }
+ assert.equal(c.api.get().blendingDeliveries.length,0);assert.equal(c.api.get().inventoryStock.find(row=>row.itemId==='tool').quantity,10);
+ delete tool.allowedWarehouses;c.api.mode('warehouse','desmin');assert.ok(c.api.catalog().some(item=>item.id==='tool'));
 });

@@ -6,16 +6,19 @@
  const n=v=>numero.format(v);
  let perfil,bodega,result,aplicados,ocupado=false,version=0,modo='resumen',retry;
  const panel=window.crearResumenSK(tipo=>cambiar('equipos',tipo),consultarBodega);
+ const comparacion=window.crearComparacionSK();
+ let corteComparar=null;
  function modoVista(m,tipo=''){
   modo=m;
-  document.querySelector('.recarga').hidden=m==='historico';
-  $('historia').hidden=m!=='historico';$('general').hidden=m==='historico';$('exportar').hidden=m!=='historico';
-  $('titulo').textContent=m==='equipos'?'YT y columnas':perfil?.bodegas[bodega]||'';
-  for(const [k,v] of Object.entries({verResumen:'resumen',verHistorico:'historico',verEquipos:'equipos'}))$(k).setAttribute('aria-pressed',String(v===m));
-  if(m!=='historico')panel.modo(m,tipo);
+  document.querySelector('.recarga').hidden=m==='historico'||m==='comparacion';
+  $('historia').hidden=m!=='historico';$('general').hidden=m==='historico'||m==='comparacion';$('comparacion').hidden=m!=='comparacion';$('exportar').hidden=m!=='historico';
+  $('titulo').textContent=m==='equipos'?'YT y columnas':m==='comparacion'?'Entregas vs. ingresos · '+(perfil?.bodegas[bodega]||''):perfil?.bodegas[bodega]||'';
+  for(const [k,v] of Object.entries({verResumen:'resumen',verComparacion:'comparacion',verHistorico:'historico',verEquipos:'equipos'}))$(k).setAttribute('aria-pressed',String(v===m));
+  if(m==='comparacion'){if(corteComparar&&corteComparar.warehouse===bodega)comparacion.mostrar(corteComparar);}
+  else {comparacion.ocultar();if(m!=='historico')panel.modo(m,tipo);}
  }
  function cargar(){consultarBodega(bodega);}
- function consultarBodega(elegida){
+ function consultarBodega(elegida,inicio=false){
   if(ocupado||!perfil||!Object.hasOwn(perfil.bodegas,elegida))return;
   void ejecutar(elegida==='all'?'Consultando saldos, entregas y consumos de todas las bodegas…':'Consultando saldos y movimientos de '+perfil.bodegas[elegida]+'…',async()=>{
    const datos=await api.resumen(elegida);
@@ -23,19 +26,31 @@
    return ()=>{
     // Conservar la vista y sus filtros hasta que la nueva consulta haya terminado bien.
     const cambio=elegida!==bodega;
+    if(inicio)restablecer();
+    corteComparar=datos;
     panel.recibir(datos,perfil.bodegas);
     if(cambio)activarBodega(elegida);
+    if(inicio)modoVista('resumen');else if(modo==='comparacion')modoVista(modo);
     aviso();
    };
-  },()=>consultarBodega(elegida));
+  },()=>consultarBodega(elegida,inicio));
  }
  function cambiar(m,tipo=''){
   if(!perfil||ocupado||(modo===m&&m!=='equipos'))return;
   retry=null;aviso();modoVista(m,tipo);
-  if(m==='historico'){if(!result)buscar();else estado();}
+  if(m==='historico')buscar();
   else if(!panel.listo())cargar();
  }
- $('verResumen').onclick=()=>cambiar('resumen');
+ function restablecer(){
+  comparacion.limpiar();panel.limpiar();$('filtros').reset();$('tipo').value='';$('limite').value='50';limpiarResultados();
+ }
+ $('verResumen').onclick=()=>{
+  if(!perfil||ocupado)return;
+  const inicial=perfil.bodegas.all?'all':'central';
+  if(!corteComparar||corteComparar.warehouse!==inicial||bodega!==inicial)return consultarBodega(inicial,true);
+  restablecer();aviso();retry=null;modoVista('resumen');panel.recibir(corteComparar,perfil.bodegas);estado();
+ };
+ $('verComparacion').onclick=()=>cambiar('comparacion');
  $('verHistorico').onclick=()=>cambiar('historico');
  $('verEquipos').onclick=()=>cambiar('equipos');
  $('recargar').onclick=cargar;
@@ -82,6 +97,7 @@
   cerrarDetalle();
  }
  function salir(m=''){
+  comparacion.limpiar();corteComparar=null;
   version++;perfil=null;panel.limpiar();retry=null;bodega='';ocupado=false;
   $('panel').hidden=true;$('acceso').hidden=false;
   $('nombre').textContent='';$('rol').textContent='';$('titulo').textContent='';
@@ -156,6 +172,7 @@
  }
  function elegir(id){
   if(ocupado||!perfil)return;
+  if(modo==='comparacion'&&id!==bodega){consultarBodega(id);return;}
   if(id===bodega&&(modo==='historico'?result:panel.listo())){
    if(modo==='equipos')cambiar('resumen');
    return;

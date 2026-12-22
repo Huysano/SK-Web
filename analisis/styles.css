@@ -463,3 +463,15 @@ html{overflow-y:scroll}
 #movimientosActivo{display:flex;justify-content:flex-end;margin:0 18px 18px}
 
 #identidadActivo .tiempoSinFecha{font-size:1.38rem;line-height:1;font-weight:650;color:#315969}
+
+#comparacion{padding:16px;min-width:0;align-self:start;width:100%;box-sizing:border-box}
+#comparacion .filtrosComparar{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+#comparacion label{display:grid;gap:4px;min-width:0}
+#comparacion .scrollR{max-height:58vh;overflow:auto}
+#comparacion table{width:100%;min-width:0;border-collapse:collapse}
+#comparacion :is(th,td){padding:8px;text-align:left}
+#comparacion :is(th,td):nth-last-child(-n+2){text-align:right;font-variant-numeric:tabular-nums}
+#comparacion td small,#totalComparar{display:block}
+#comparacion .nota,#avisoComparar,#totalComparar{margin:8px 0}
+#avisoComparar:empty{display:none}
+@media(max-width:600px){#comparacion{padding:9px}#comparacion .filtrosComparar{display:grid;grid-template-columns:1fr 1fr;gap:6px}#comparacion input,#comparacion select{width:100%;min-width:0}#comparacion :is(th,td){padding:6px 3px}#comparacion th{font-size:.82rem}}

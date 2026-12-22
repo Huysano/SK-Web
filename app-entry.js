@@ -125,5 +125,49 @@
   return {allows,onlineSessionValid,check,signedIn,signedOut,synced,reject,requireActive,loginMessage,notice:()=>sessionStorage.getItem(notice)?loginMessage:''};
  }
  const rejected=message=>/sesi[oó]n.*(?:venci[oó]|vencida|no v[aá]lida|revocada)|inicia sesi[oó]n|(?:cuenta|equipo).*no tiene acceso/i.test(String(message||''));
- window.SKEntry={sessionPolicy,rejected};
+ // Activar una versión con la sesión abierta requiere confirmar primero la cola del módulo.
+ async function activateUpdate(registration){
+  const worker=registration?.waiting||registration?.installing;
+  if(!worker)return true;
+  if(!await waitForWorker(worker,['installed','activating','activated']))return false;
+  if(worker.state==='activated')return true;
+  if(!await window.SKPrepareUpdate?.())return false;
+  if(worker.state==='installed'){
+   const approved=await new Promise(resolve=>{
+    const channel=new MessageChannel();
+    const finish=value=>{clearTimeout(timer);channel.port1.close();resolve(value)};
+    const timer=setTimeout(()=>finish(worker.state==='activated'),4000);
+    channel.port1.onmessage=event=>finish(event.data===true);
+    try{worker.postMessage({type:'SK_APPLY_SYNCED_UPDATE'},[channel.port2])}
+    catch{finish(false)}
+   });
+   if(!approved)return false;
+  }
+  return waitForWorker(worker,['activated']);
+ }
+ function waitForWorker(worker,states){
+  return new Promise(resolve=>{
+   const finish=value=>{clearTimeout(timer);worker.removeEventListener('statechange',inspect);resolve(value)};
+   const inspect=()=>{if(states.includes(worker.state))finish(true);else if(worker.state==='redundant')finish(false)};
+   const timer=setTimeout(()=>finish(false),45000);
+   worker.addEventListener('statechange',inspect);inspect();
+  });
+ }
+ window.SKEntry={sessionPolicy,rejected,activateUpdate};
+ if(typeof navigator!=='undefined'&&navigator.serviceWorker?.ready){
+  navigator.serviceWorker.ready.then(registration=>{
+   if(registration.scope!==new URL('./',location.href).href)return;
+   let applying=false;
+   const consider=async()=>{
+    if(applying||!navigator.serviceWorker.controller||!registration.waiting||!window.SKPrepareUpdate)return;
+    applying=true;
+    try{await activateUpdate(registration)}catch(error){console.warn('Actualización aplazada:',error.message)}
+    finally{applying=false}
+   };
+   const observe=()=>registration.installing?.addEventListener('statechange',consider);
+   registration.addEventListener('updatefound',observe);
+   for(const event of ['online','focus','skweb-synced','skplaza-synced'])window.addEventListener(event,consider);
+   observe();void consider();
+  }).catch(()=>{});
+ }
 })();

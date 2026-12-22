@@ -81,7 +81,15 @@
   }
   for(const id of ids){
    const cell=row.insertCell();
-   if(Object.hasOwn(item.quantities,id))amount(cell,item.quantities[id]);
+   if(Object.hasOwn(item.quantities,id)){
+    amount(cell,item.quantities[id]);
+    if(Array.isArray(item.allowedWarehouses)&&!item.allowedWarehouses.includes(id)){
+     const note=document.createElement('span');
+     note.className='stockProhibited';note.setAttribute('role','img');
+     note.title='Saldo existente. Esta bodega ya no está habilitada en Criterios de inventario.';
+     note.setAttribute('aria-label',note.title);cell.append(' ',note);
+    }
+   }
    else notApplicable(cell,id);
   }
   amount(row.insertCell(),item.total);

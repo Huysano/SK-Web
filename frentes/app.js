@@ -378,22 +378,18 @@ async function waitForReportOperations(s){
     await Promise.allSettled([savingReport,running]);
   }
 }
-function waitForActivation(worker){
-  return new Promise((resolve,reject)=>{
-    const finish=error=>{
-      clearTimeout(timer);
-      worker.removeEventListener('statechange',check);
-      if(error)reject(error);else resolve();
-    };
-    const check=()=>{
-      if(worker.state==='activated')finish();
-      else if(worker.state==='redundant')finish(new Error('No se instaló la actualización.'));
-    };
-    const timer=setTimeout(()=>finish(new Error('La instalación está tardando más de lo esperado. Vuelve a intentarlo.')),30000);
-    worker.addEventListener('statechange',check);
-    check();
-  });
-}
+window.SKPrepareUpdate=async()=>{
+  const active=session;
+  if(!active)return false;
+  await waitForReportOperations(active);
+  const outstanding=async()=>(await access(owner(active))).reports.some(row=>row.status==='pending'||row.status==='review');
+  if(session!==active)return false;
+  if(await outstanding()){
+    await sync();
+    if(session!==active||await outstanding())return false;
+  }
+  return session===active&&!savingReport;
+};
 $('updateLabor').onclick=async event=>{
   const button=event.currentTarget,s=session;
   if(!s||button.disabled)return;
@@ -402,6 +398,7 @@ $('updateLabor').onclick=async event=>{
   try{
     await waitForReportOperations(s);
     if(session!==s)return;
+    if(!await window.SKPrepareUpdate())return message('notice','La actualización espera a que tus reportes estén confirmados.');
     message('notice','Buscando la versión más reciente de Labor…');
     const url=new URL(location.href);
     url.searchParams.set('_appUpdate',Date.now());
@@ -410,14 +407,13 @@ $('updateLabor').onclick=async event=>{
     const registration=await registerWorker();
     if(registration){
       if(!registration.installing&&!registration.waiting)await registration.update();
-      const worker=registration.installing||registration.waiting||registration.active;
-      if(!worker)throw new Error('No se pudo preparar la actualización.');
-      await waitForActivation(worker);
+      if(!await window.SKEntry.activateUpdate(registration))return message('notice','Actualización aplazada. Revisa los pendientes y cierra otras pestañas de Labor.');
     }
     await waitForReportOperations(s);
     if(session!==s)return;
     if(!navigator.onLine)return message('notice','Conéctate a internet para actualizar Labor.');
     if(f.fecha.validity.customError)return message('notice','Revisa la fecha del reporte antes de actualizar Labor.');
+    if(!await window.SKPrepareUpdate())return message('notice','Quedan reportes pendientes de confirmación.');
     try{keepUpdateDraft(s,url.searchParams.get('_appUpdate'));}
     catch{return message('notice','No se pudo conservar el formulario. Labor sigue abierta con tus datos.');}
     location.replace(url.href);

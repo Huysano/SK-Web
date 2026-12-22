@@ -6,7 +6,11 @@ function analisisCorteWeb_(central,libros,list,items){
   company:String(p.empresa||''),position:String(p.cargo||'')
  })):null;
  const catalogo=new Map((central.inventoryCriteria||[]).filter(Boolean).map(i=>[i.id,i]));
- for(const i of items)if(i.group&&catalogo.get(i.itemId)?.productionPartId)i.productionPartId=String(catalogo.get(i.itemId).productionPartId);
+ for(const i of items){
+  const criterio=catalogo.get(i.itemId);
+  if(i.group&&criterio?.productionPartId)i.productionPartId=String(criterio.productionPartId);
+  if(Array.isArray(criterio?.allowedWarehouses))i.allowedWarehouses=criterio.allowedWarehouses;
+ }
  const pruebas=new Set([...(central.closedTestAssets||[]),...(central.assets||[]).filter(a=>a?.isTestAsset)].map(a=>a?.id).filter(Boolean));
  const campos=new Set(('id line syncEventId eventId itemId itemName criterionId partId nombreRepuesto partName assetId assetLabel isFixedAsset quantity cantidad unit unidad origen origin destino '+
  'kind deliveryType movementType exitKind incomeType destination destinationWarehouseId destinationMine destinationArea '+

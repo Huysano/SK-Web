@@ -94,16 +94,9 @@ function apply(){
 }
 async function load(){const raw=window.SKPlaza?plazaRecord():await adminRecord();config=normalized(raw);apply();return config}
 const manageCriteria=()=>window.SKAdminAuth?.canManageCriteria?.()===true;
-const availableKey=key=>manageCriteria()||!['asset.class','inventory.unit'].includes(key);
-function allowedModules(name){
- return Object.fromEntries(Object.entries(catalogIndex[name]||{}).flatMap(([title,fields])=>{
-  if(typeof fields==='string')return manageCriteria()?[[title,fields]]:[];
-  const allowed=fields.filter(availableKey);
-  return allowed.length?[[title,allowed]]:[];
- }));
-}
+function allowedModules(name){return manageCriteria()?catalogIndex[name]||{}:{}}
 async function changeOption(key,previous,value){
-  if(!window.SKAdminAuth?.isAdmin()||!availableKey(key)||!Object.hasOwn(defaults,key))throw new Error('Solo el administrador puede modificar los catálogos.');
+  if(!manageCriteria()||!Object.hasOwn(defaults,key))throw new Error('Solo el administrador maestro puede modificar los catálogos de opciones.');
   if(key==='acta.motive'&&norm(value)==='no se registro')throw new Error('Este motivo está reservado para actas no elaboradas.');
   value=catalogValue(key,value);
   const record=await new Promise((resolve,reject)=>{
@@ -112,7 +105,7 @@ async function changeOption(key,previous,value){
     const read=table.getAll();
     read.onsuccess=()=>{
       const old=read.result.find(row=>row.id===RECORD_ID||row.recordType==='formOptions');
-      if(!window.SKAdminAuth?.isAdmin()||!availableKey(key)||(old?.syncState==='pending'&&old._skPendingUnits&&!manageCriteria())){
+      if(!manageCriteria()){
         failure=new Error('Se requiere el administrador maestro para este cambio de inventario.');tx.abort();return;
       }
       const options={...old?.options,...normalized(old)},current=options[key],index=current.indexOf(previous);
@@ -135,16 +128,16 @@ async function changeOption(key,previous,value){
   config=normalized(record);apply();window.dispatchEvent(new Event('skweb-local-change'));window.skSyncApi?.schedule?.(300);
 }
 function mountAdmin(){
-  if(window.SKPlaza||document.querySelector('#optionCatalog'))return;
+  if(!manageCriteria()||window.SKPlaza||document.querySelector('#optionCatalog'))return;
   const main=document.querySelector('main');if(!main)return;
   const section=document.createElement('section');section.id='optionCatalog';section.className='view';
   section.innerHTML=`<div class="sectionHead"><h2>Catálogos de opciones</h2></div><p id="catalogHint" class="hint"></p><div class="catalogLayout">
     <div id="catalogNavigation" hidden>
       <fieldset><legend>Aplicación</legend><div id="catalogApps" class="catalogChoices"></div></fieldset>
       <fieldset id="catalogModuleBox" hidden><legend>Módulo</legend><div id="catalogModules" class="catalogChoices"></div></fieldset>
-    </div><label id="catalogField" hidden>CAMPO<select id="catalogGroup"></select></label><form id="catalogAdd" hidden><label><span id="catalogValueLabel">NUEVA OPCIÓN</span><input name="value" autocomplete="off" required></label><button type="submit">AGREGAR OPCIÓN</button></form><form id="catalogCargoSearch" hidden><label>BUSCAR CARGO<input name="query" type="search" autocomplete="off" maxlength="120" placeholder="Escribe el cargo que necesitas" required></label><button type="submit">BUSCAR</button></form><p id="catalogStatus" class="hint" role="status" aria-live="polite"></p><button id="catalogCargoAdd" type="button" hidden></button><div id="catalogList" class="catalogList"></div></div>`;
+    </div><label id="catalogField" hidden>CAMPO<select id="catalogGroup"></select></label><form id="catalogAdd" hidden><label><span id="catalogValueLabel">NUEVA OPCIÓN</span><input name="value" autocomplete="off" required></label><button type="submit">AGREGAR OPCIÓN</button></form><div id="catalogList" class="catalogList"></div></div>`;
   main.append(section);
-  const style=document.createElement('style');style.textContent='.catalogLayout{display:grid;gap:14px}.catalogLayout [hidden]{display:none!important}.catalogLayout>label{max-width:620px}.catalogLayout form{grid-template-columns:minmax(0,1fr) auto;align-items:end}.catalogLayout form button{grid-column:auto}.catalogList{display:grid;gap:8px}.catalogOption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;background:#fff;border:1px solid #dbe2e8;border-radius:9px;overflow-wrap:anywhere}.catalogOption button{background:#fff;color:#922;border:1px solid #c99}#catalogCargoAdd{justify-self:start;max-width:100%;min-height:48px;padding:12px 18px;background:#173d59;color:#fff;border:0;border-radius:9px;font:inherit;font-weight:800;white-space:normal;overflow-wrap:anywhere}@media(max-width:720px){.catalogLayout form{grid-template-columns:1fr}.catalogLayout form button{grid-column:1}}';
+  const style=document.createElement('style');style.textContent='.catalogLayout{display:grid;gap:14px}.catalogLayout [hidden]{display:none!important}.catalogLayout>label{max-width:620px}.catalogLayout form{grid-template-columns:minmax(0,1fr) auto;align-items:end}.catalogLayout form button{grid-column:auto}.catalogList{display:grid;gap:8px}.catalogOption{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 13px;background:#fff;border:1px solid #dbe2e8;border-radius:9px;overflow-wrap:anywhere}.catalogOption button{background:#fff;color:#922;border:1px solid #c99}@media(max-width:720px){.catalogLayout form{grid-template-columns:1fr}.catalogLayout form button{grid-column:1}}';
   style.textContent+=`
     #catalogNavigation{display:grid;gap:12px}
     #catalogNavigation fieldset{margin:0;padding:0;min-width:0;border:0}
@@ -155,8 +148,8 @@ function mountAdmin(){
     .catalogOption>span{flex:1;min-width:0}.catalogOptionActions{display:flex;gap:6px;flex-wrap:wrap}
     .catalogOption button[data-edit-option]{color:#173d59;border-color:#a8bcc9}
     @media(max-width:480px){.catalogChoices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.catalogChoices button{padding:8px}.catalogOption{flex-wrap:wrap}}
-  `;document.head.append(style);
-  const group=section.querySelector('#catalogGroup'),list=section.querySelector('#catalogList'),addForm=section.querySelector('#catalogAdd'),searchForm=section.querySelector('#catalogCargoSearch'),query=searchForm.elements.query,addCargo=section.querySelector('#catalogCargoAdd'),status=section.querySelector('#catalogStatus');
+  `;section.prepend(style);
+  const group=section.querySelector('#catalogGroup'),list=section.querySelector('#catalogList'),addForm=section.querySelector('#catalogAdd');
   const navigation=section.querySelector('#catalogNavigation'),apps=section.querySelector('#catalogApps'),modules=section.querySelector('#catalogModules');
   const choiceButtons=names=>names.map(name=>`<button type="button" data-choice="${esc(name)}" aria-pressed="false">${esc(name)}</button>`).join('');
   const drawApps=()=>{apps.innerHTML=choiceButtons(Object.keys(catalogIndex).filter(name=>Object.keys(allowedModules(name)).length))};
@@ -175,23 +168,19 @@ function mountAdmin(){
   }
   apps.addEventListener('click',event=>{
     const button=event.target.closest('[data-choice]');
-    if(!button||!window.SKAdminAuth?.isAdmin())return;
+    if(!button||!manageCriteria())return;
     selectApp(button.dataset.choice);draw();
   });
   modules.addEventListener('click',event=>{
     const button=event.target.closest('[data-choice]');
-    if(!button||!window.SKAdminAuth?.isAdmin())return;
+    if(!button||!manageCriteria())return;
     const fields=allowedModules(appName)[button.dataset.choice];if(!fields)return;
     for(const item of modules.children)item.setAttribute('aria-pressed',String(item===button));
-    if(typeof fields==='string'){if(!manageCriteria())return;
-      window.SKInventoryAdmin.openKind(fields);window.SKAdminNav.go('inventoryItems');return;
+    if(typeof fields==='string'){
+      window.SKAdminNav.go('inventoryItems',{criterionKind:fields});return;
     }
     setFields(fields);draw();
   });
-  let searchToken='',searchedValue='',matches=[],busy=false,role='';
-  const assistant=()=>window.SKAdminAuth?.ready()&&!window.SKAdminAuth.isAdmin();
-  const invalidateSearch=()=>{searchToken='';searchedValue='';matches=[];addCargo.hidden=true;list.replaceChildren();status.textContent='Busca el cargo antes de agregarlo.'};
-  const setBusy=value=>{busy=value;query.disabled=value;searchForm.querySelector('button').disabled=value;addCargo.disabled=value};
   let classListVersion=0;
   async function drawClasses(){if(!manageCriteria())return;
     const version=++classListVersion;
@@ -205,59 +194,27 @@ function mountAdmin(){
   }
   const draw=()=>{
     ++classListVersion;
-    const owner=window.SKAdminAuth?.isAdmin(),nextRole=manageCriteria()?'owner':owner?'admin':assistant()?'assistant':'';
-    if(role!==nextRole){role=nextRole;drawApps();invalidateSearch();query.value='';selectApp('');if(assistant())setFields(['personal.role'])}
+    if(!manageCriteria()){section.hidden=true;return;}
+    section.hidden=false;
     const fieldSelected=Boolean(group.value);
-    navigation.hidden=!owner;section.querySelector('#catalogField').hidden=!fieldSelected;
-    group.disabled=!owner;addForm.hidden=!owner||!fieldSelected;searchForm.hidden=!assistant();
-    section.querySelector('h2').textContent=owner?'Catálogos de opciones':'Catálogo de cargos';
-    const hint=section.querySelector('#catalogHint');
-    hint.hidden=owner&&!fieldSelected;
-    hint.textContent=owner?'Los cambios se aplican a los registros nuevos. Los anteriores conservan el valor guardado.':'Puedes agregar cargos después de buscarlos, si no hay coincidencias. La búsqueda requiere conexión. Los cargos existentes solo los puede modificar el administrador.';
-    if(owner){
-      addCargo.hidden=true;status.textContent='';
-      const isClass=group.value==='asset.class';
-      section.querySelector('#catalogValueLabel').textContent=isClass?'NUEVA CLASE':'NUEVA OPCIÓN';
-      addForm.querySelector('button').textContent=isClass?'AGREGAR CLASE':'AGREGAR OPCIÓN';
-      if(isClass){
-        hint.textContent='Escribe el nombre de la clase y continúa a Criterios de inventario para configurarla y guardarla.';
-        drawClasses();return;
-      }
-      list.innerHTML=!fieldSelected?'':values(group.value).map(value=>`<div class="catalogOption"><span>${esc(optionLabel(group.value,value))}</span><div class="catalogOptionActions">${group.value==='acta.motive'?`<button type="button" data-edit-option="${esc(value)}">EDITAR</button>`:''}<button type="button" data-remove-option="${esc(value)}">RETIRAR</button></div></div>`).join('')||'<p class="hint">Este campo no tiene opciones activas.</p>';
+    navigation.hidden=false;section.querySelector('#catalogField').hidden=!fieldSelected;
+    addForm.hidden=!fieldSelected;
+    const hint=section.querySelector('#catalogHint');hint.hidden=!fieldSelected;
+    hint.textContent='Los cambios se aplican a los registros nuevos. Los anteriores conservan el valor guardado.';
+    const isClass=group.value==='asset.class';
+    section.querySelector('#catalogValueLabel').textContent=isClass?'NUEVA CLASE':'NUEVA OPCIÓN';
+    addForm.querySelector('button').textContent=isClass?'AGREGAR CLASE':'AGREGAR OPCIÓN';
+    if(isClass){
+      hint.textContent='Escribe el nombre de la clase y continúa a Criterios de inventario para configurarla y guardarla.';
+      drawClasses();return;
     }
-    else{list.innerHTML=matches.map(value=>`<div class="catalogOption"><span>${esc(value)}</span></div>`).join('');addCargo.hidden=!assistant()||!searchToken||busy}
+    list.innerHTML=!fieldSelected?'':values(group.value).map(value=>`<div class="catalogOption"><span>${esc(optionLabel(group.value,value))}</span><div class="catalogOptionActions">${group.value==='acta.motive'?`<button type="button" data-edit-option="${esc(value)}">EDITAR</button>`:''}<button type="button" data-remove-option="${esc(value)}">RETIRAR</button></div></div>`).join('')||'<p class="hint">Este campo no tiene opciones activas.</p>';
   };
   group.addEventListener('change',()=>{addForm.reset();draw()});
-  query.addEventListener('input',invalidateSearch);
-  searchForm.addEventListener('submit',async event=>{
-    event.preventDefault();if(!assistant()||busy)return;
-    const value=clean(query.value);invalidateSearch();if(!value)return;
-    setBusy(true);status.textContent='Buscando en el catálogo…';
-    try{
-      const result=await window.SKAdminAuth.request('adminCargoSearch',{query:value});
-      if(!assistant()||clean(query.value)!==value)return;
-      matches=result.matches||[];searchedValue=result.value;searchToken=matches.length?'':result.searchToken||'';
-      status.textContent=matches.length?'Estos cargos ya están disponibles. Si necesitas otro, escribe su nombre completo y vuelve a buscar.':searchToken?'No se encontraron coincidencias. Puedes agregar el cargo buscado.':'No fue posible confirmar la búsqueda. Intenta de nuevo.';
-      addCargo.textContent=`AGREGAR CARGO: ${searchedValue||value}`;
-    }catch(error){status.textContent='No se pudo consultar el catálogo. '+error.message}
-    finally{setBusy(false);draw()}
-  });
-  addCargo.addEventListener('click',async()=>{
-    if(!assistant()||busy||!searchToken||norm(query.value)!==norm(searchedValue))return;
-    const ticket=searchToken;setBusy(true);addCargo.hidden=true;status.textContent='Guardando cargo…';
-    let saved=false;
-    try{
-      const result=await window.SKAdminAuth.request('adminCargoAdd',{searchToken:ticket});saved=true;searchToken='';
-      await put('inventoryCriteria',result.record);config=normalized(result.record);apply();matches=[result.value];
-      status.textContent=`Cargo agregado: ${result.value}. Ya está disponible en los formularios.`;
-      window.skSyncApi?.schedule?.(300);
-    }catch(error){searchToken='';status.textContent=saved?'El cargo se guardó en el catálogo central. Sincroniza para actualizar los formularios.':'No se pudo agregar el cargo. '+error.message+' Vuelve a buscar antes de agregar.';if(saved)window.skSyncApi?.schedule?.(300)}
-    finally{setBusy(false);draw()}
-  });
   addForm.addEventListener('submit',async event=>{
-    event.preventDefault();if(!window.SKAdminAuth?.isAdmin())return;
+    event.preventDefault();if(!manageCriteria())return;
     const form=event.currentTarget,value=clean(form.elements.value.value),key=group.value;
-    if(!value||!key||!availableKey(key)||form.inert)return;
+    if(!value||!key||form.inert)return;
     form.inert=true;
     try{
       if(key==='asset.class')await window.SKInventoryAdmin.openNewClass(value);
@@ -267,7 +224,7 @@ function mountAdmin(){
     }catch(error){alert(error.message)}finally{form.inert=false}
   });
   list.addEventListener('click',async event=>{
-    const button=event.target.closest('[data-remove-option],[data-edit-option]');if(!button||!window.SKAdminAuth?.isAdmin())return;
+    const button=event.target.closest('[data-remove-option],[data-edit-option]');if(!button||!manageCriteria())return;
     const key=group.value,previous=button.dataset.editOption??button.dataset.removeOption;
     let value=null;
     if(button.hasAttribute('data-edit-option')){
@@ -276,16 +233,20 @@ function mountAdmin(){
     }else if(!confirm(`¿Retirar “${optionLabel(key,previous)}” de las opciones disponibles?\n\nLos registros históricos conservarán este valor.`))return;
     try{await changeOption(key,previous,value);draw()}catch(error){alert(error.message)}
   });
-  const refreshClasses=()=>{if(group.value==='asset.class'&&manageCriteria())drawClasses()};
-  window.addEventListener('skweb-db-ready',refreshClasses);
-  window.addEventListener('skweb-inventory-refresh',refreshClasses);
-  window.SKFormOptions.render=draw;window.addEventListener('skadmin-permissions',draw);draw();
+  window.SKFormOptions.render=draw;
+  drawApps();selectApp('');draw();
 }
 window.SKFormOptions={values,optionLabel,catalogValue,allowedPersonalAreas,validPersonalArea,load,apply,mountAdmin,labels,defaults};
 if(document.currentScript?.hasAttribute?.('data-options-only'))return;
+window.addEventListener('skadmin-permissions',()=>{
+ if(manageCriteria()){mountAdmin();return;}
+ const section=document.querySelector('#optionCatalog');if(section)section.remove();
+ delete window.SKFormOptions.render;
+});
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',()=>{mountAdmin();load().then(()=>window.SKFormOptions.render?.())},{once:true});else{mountAdmin();load().then(()=>window.SKFormOptions.render?.())}
 window.addEventListener('load',()=>setTimeout(()=>load().then(()=>window.SKFormOptions.render?.()),500),{once:true});
-window.addEventListener('skweb-db-ready',load);
+window.addEventListener('skweb-db-ready',()=>load().then(()=>window.SKFormOptions.render?.()));
+window.addEventListener('skweb-inventory-refresh',()=>window.SKFormOptions.render?.());
 window.addEventListener('skweb-synced',()=>load().then(()=>window.SKFormOptions.render?.()));
 window.addEventListener('skplaza-synced',load);
 })();

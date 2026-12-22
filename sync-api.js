@@ -506,6 +506,21 @@
   function resumeSync(){if(!document.hidden&&!activePromise)schedule(300)}
   let readyToken='';
   function accessReady(){const next=window.SKAdminAuth?.ready?.()?window.SKAdminAuth.token():'';if(next!==readyToken){readyToken=next;if(next)resumeSync()}}
+  window.SKPrepareUpdate=async()=>{
+    const auth=window.SKAdminAuth;
+    if(!auth?.ready?.()||!db)return false;
+    const token=auth.token();
+    const pending=async()=>{
+      const rows=await Promise.all(pendingStores.map(typeof storedRows==='function'?storedRows:all));
+      return rows.some(list=>list.some(row=>row?.syncState==='pending'))||(await readAdjustments()).length>0;
+    };
+    if(activePromise)await activePromise;
+    if(changingRecord||discarding||auth.token()!==token)return false;
+    if(await pending()){
+      if(!await sync({silent:true})||await pending())return false;
+    }
+    return auth.ready()&&auth.token()===token&&!changingRecord&&!discarding;
+  };
   window.skSyncApi={configured,testAssetLifecycleAvailable,sync,schedule,pendingRecords,discardPending,actaDeletionBlock,deleteActa,saveArchiveDate,editNovelty};
   document.addEventListener?.('visibilitychange',resumeSync);
   for(const event of ['pageshow','focus'])window.addEventListener(event,resumeSync);

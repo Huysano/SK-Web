@@ -40,15 +40,18 @@ function resetPart(){q('#incomePartSearch').value='';q('#incomePart').innerHTML=
 function findParts(){
  const origin=q('#incomeInventory').value,type=origin.startsWith('Columna')?'Columna':'YT',term=norm(q('#incomePartSearch').value);
  partHits=parts.filter(p=>((p.isInventoryCriterion&&!p.isYtSpare)||window.SKSpareCatalog.filter([p],type,origin).length)&&(!term||norm(`${p.numero||''} ${p.nombre}`).includes(term))).sort(itemCompare).slice(0,50);
- const live=q('#incomePartLive');live.innerHTML=partHits.map((p,i)=>`<button type="button" data-income-part="${i}">${window.SKSpareGroups.itemBadges(p)}${p.numero?`${esc(p.numero)} - `:''}${esc(p.nombre)}</button>`).join('')||(term?'<div class="noSuggestion">Sin coincidencias</div>':'');live.classList.toggle('open',!!partHits.length||!!term);
+ const live=q('#incomePartLive');live.innerHTML=partHits.map((p,i)=>`<button type="button" data-income-part="${i}">${window.SKSpareGroups.warehouseRestriction(p,'plaza')?'<span aria-label="Operación no permitida">⊘ </span>':''}${window.SKSpareGroups.itemBadges(p)}${p.numero?`${esc(p.numero)} - `:''}${esc(p.nombre)}</button>`).join('')||(term?'<div class="noSuggestion">Sin coincidencias</div>':'');live.classList.toggle('open',!!partHits.length||!!term);
 }
-function choosePart(p){q('#incomePartSearch').value=p.numero?`${p.numero} - ${p.nombre}`:p.nombre;q('#incomePart').innerHTML=`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`;q('#incomePart').value=p.id;q('#incomePartNo').value=p.numero||'';q('#incomePartName').value=p.nombre||'';q('#incomePartLive').classList.remove('open');syncItemFields(p)}
+function choosePart(p){const reason=window.SKSpareGroups.warehouseRestriction(p,'plaza');if(reason){window.SKSpareGroups.showRestriction(p.nombre,reason);return}q('#incomePartSearch').value=p.numero?`${p.numero} - ${p.nombre}`:p.nombre;q('#incomePart').innerHTML=`<option value="${esc(p.id)}">${esc(p.nombre)}</option>`;q('#incomePart').value=p.id;q('#incomePartNo').value=p.numero||'';q('#incomePartName').value=p.nombre||'';q('#incomePartLive').classList.remove('open');syncItemFields(p)}
 async function saveIncome(e){
  e.preventDefault();const form=e.currentTarget;if(form.inert)return;
  const x=Object.fromEntries(new FormData(form).entries()),part=parts.find(p=>p.id===x.partId),person=people.find(p=>p.id===x.responsableId),fixed=!!part?.isFixedAsset,qty=fixed?1:Number(x.cantidad);
  if(!part)return alert('Selecciona el elemento.');if(!fixed&&!(qty>0))return alert('Cantidad mínima no válida');if(!x.responsableId)return alert('Selecciona quién trae el elemento.');if(part.usesModel&&!String(x.modelo||'').trim())return alert('Ingresa el modelo requerido por el criterio.');if(part.usesSerial&&!String(x.serial||'').trim())return alert('Ingresa el serial requerido por el criterio.');
  const button=form.querySelector('[type=submit]');button.disabled=true;form.inert=true;
  try{
+ await loadLists();const latest=parts.find(row=>row.id===part.id);
+ if(!latest)throw new Error('El elemento ya no está disponible en el catálogo.');
+ const reason=window.SKSpareGroups.warehouseRestriction(latest,'plaza');if(reason)throw new Error(reason);
  const stamp=new Date();await put('incomes',{...mark(),...x,cantidad:qty,manejaCantidad:!fixed,isFixedAsset:fixed,itemId:part.criterionId||(part.isInventoryCriterion?part.id:''),noItem:part.numero||'',nombreRepuesto:part.nombre,unidad:part.unit||part.unidad||'',responsableNombre:person?.nombre||'',fechaLocal:fmt(x.fechaISO),horaLocal:stamp.toLocaleTimeString('es-CO')});
  form.reset();q('#incomeDate').value=localISO(new Date());q('#incomeResponsible').value='';
  form.elements.cantidad.value=1;resetPart();await render();alert('Ingreso registrado correctamente.');

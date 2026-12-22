@@ -55,11 +55,11 @@ test('criterio sin serial permite identidad interna sin exigir serial ni marca a
  assert.equal(window.SKAssetRules.hasIdentity({serial:'SN-1'},{usesSerial:true}),true);
 });
 
-function adminPermissions(role,{validated=true,token=true}={}){
+function adminPermissions(role,{validated=true,token=true,principal=false,username='test'}={}){
  const authWindow={SKAssetHistory:require('../asset-history.js'),SKEntry:entry,addEventListener(){}},storage={getItem:()=>null,removeItem(){}};
- const source=fs.readFileSync(path.join(__dirname,'../admin-auth.js'),'utf8').replace('window.SKAdminAuth={',"window.setTestSession=(role,checked,hasToken)=>{user={role,username:'test',name:'Prueba'};validated=checked;token=hasToken?'test':''};window.SKAdminAuth={");
+ const source=fs.readFileSync(path.join(__dirname,'../admin-auth.js'),'utf8').replace('window.SKAdminAuth={',"window.setTestSession=(role,checked,hasToken,principal,username)=>{user={role,username,principal,name:'Prueba'};validated=checked;token=hasToken?'test':''};window.SKAdminAuth={");
  vm.runInNewContext(source,{window:authWindow,document:{querySelector:()=>null,addEventListener(){}},sessionStorage:storage,localStorage:storage});
- authWindow.setTestSession(role,validated,token);return authWindow.SKAdminAuth;
+ authWindow.setTestSession(role,validated,token,principal,username);return authWindow.SKAdminAuth;
 }
 test('principal, administrador y auxiliar comparten edición de activos con sesión válida',async()=>{
  for(const role of ['owner','admin','assistant']){
@@ -84,13 +84,25 @@ test('la ficha dada de baja permite salir, bloquea cambios y recupera los contro
 });
 test('Administrador abre los módulos administrativos sin convertirse en la cuenta principal',()=>{
  const admin=adminPermissions('admin');assert.equal(admin.isAdmin(),true);assert.equal(admin.isOwner(),false);
- for(const view of ['inventoryItems','importData','incomes','optionCatalog','plazaAccess'])assert.equal(admin.canView(view),true,view);
+ for(const view of ['importData','incomes','plazaAccess'])assert.equal(admin.canView(view),true,view);
  assert.equal(adminPermissions('assistant').isAdmin(),false);assert.equal(adminPermissions('owner').isAdmin(),true);
  for(const options of [{validated:false},{token:false}])assert.equal(adminPermissions('admin',options).isAdmin(),false);
  // Both the initial page and injected auth styles must show management to this role.
  for(const file of ['index.html','admin-auth.js']){
   const css=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
   assert.doesNotMatch(css,/body:not\(\[data-admin-role="owner"\]\)(?!:not\(\[data-admin-role="admin"\]\))/);
+ }
+});
+test('solo el titular admin puede abrir el catálogo y guardar sus opciones pendientes',()=>{
+ const master=adminPermissions('owner',{principal:true,username:'admin'});
+ const others=[adminPermissions('owner'),adminPermissions('owner',{username:'admin'}),
+  adminPermissions('owner',{principal:true}),adminPermissions('admin'),adminPermissions('assistant'),
+  adminPermissions('owner',{principal:true,username:'admin',validated:false})];
+ const record={id:'SYSTEM-FORM-OPTIONS-V1',recordType:'formOptions',syncState:'pending',_skPendingUnits:true};
+ for(const auth of [master,...others]){
+  const enabled=auth===master;
+  for(const view of ['optionCatalog','inventoryItems','inventoryQuantities'])assert.equal(auth.canView(view),enabled,view);
+  assert.equal(auth.canWriteInventory('inventoryCriteria',record),enabled);
  }
 });
 test('el permiso de activos no cambia el rol ni abre otros módulos; sesiones incompletas no editan',()=>{

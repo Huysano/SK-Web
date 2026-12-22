@@ -44,7 +44,11 @@ async function syncDataOnly(){
   setAdminSyncState('error',error.message);
  }
 }
-async function setupUpdates(){if(!('serviceWorker'in navigator))return;try{const reg=await navigator.serviceWorker.register('./sw.js?v=20260917-8',{updateViaCache:'none'});await reg.update();if(reg.waiting)reg.waiting.postMessage({type:'SKWEB_SKIP_WAITING'});reg.addEventListener('updatefound',()=>{const w=reg.installing;if(w)w.addEventListener('statechange',()=>{if(w.state==='installed'&&navigator.serviceWorker.controller)w.postMessage({type:'SKWEB_SKIP_WAITING'})})})}catch(e){console.error(e)}}
+async function setupUpdates(){
+ if(!('serviceWorker'in navigator))return;
+ try{await navigator.serviceWorker.register('./sw.js?v=20260917-8',{updateViaCache:'none'})}
+ catch(error){console.error(error)}
+}
 window.addEventListener('load',()=>{protectStorage();showAdminLastSync();document.querySelector('#updateAppBtn')?.addEventListener('click',syncDataOnly);document.querySelectorAll('#nav [data-view]').forEach(b=>{if(b.dataset.view!=='home')b.hidden=true});document.querySelector('#nav')?.addEventListener('click',e=>{const b=e.target.closest('[data-view]');if(!b)return;e.preventDefault();show(b.dataset.view)},true);document.querySelector('.homeAccessBtn[data-home-view="queries"]')?.addEventListener('click',()=>{if(window.SKAdminNav?.openQueryMenu)window.SKAdminNav.openQueryMenu();else show('queries')});document.querySelector('.homeAccessRegister')?.addEventListener('click',openRegisterMenu);document.addEventListener('keydown',e=>{if(e.key==='Escape')closeRegisterMenu()});window.addEventListener('skweb-local-change',()=>paintAdminSync());window.addEventListener('skweb-inventory-refresh',()=>paintAdminSync());setTimeout(()=>paintAdminSync(),900);setupUpdates()});
 })();
 

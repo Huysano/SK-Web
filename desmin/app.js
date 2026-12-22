@@ -133,14 +133,24 @@ login.onsubmit=async event=>{
  finally{byId('enter').disabled=false}
 };
 byId('logout').onclick=()=>closeSession(false);
+window.SKPrepareUpdate=async()=>{
+ const active=session;
+ if(!active||!window.SKProductionWarehouse?.prepareUpdate)return false;
+ try{return await window.SKProductionWarehouse.prepareUpdate(active)&&active===session}
+ catch{return false}
+};
 byId('updateProduction').onclick=async event=>{
  const button=event.currentTarget;
  if(!navigator.onLine){status('Conéctate a internet para actualizar '+warehouseApp.name+'.');return}
- if(!window.SKProductionWarehouse.leaveCurrent())return;
+ const active=session,postponed=()=>status('Actualización aplazada. Revisa los movimientos pendientes y termina el formulario abierto.');
  button.disabled=true;button.setAttribute('aria-busy','true');
  try{
+  if(!await window.SKPrepareUpdate()||session!==active)return postponed();
   const registration=await navigator.serviceWorker?.getRegistration(location.href);
-  if(registration?.scope===new URL('./',location.href).href)await registration.update();
+  const own=registration?.scope===new URL('./',location.href).href?registration:undefined;
+  await own?.update();
+  if(session!==active||!await window.SKPrepareUpdate()||session!==active)return postponed();
+  if(!await window.SKEntry.activateUpdate(own)||session!==active)return postponed();
   location.reload();
  }catch{status('No se pudo actualizar '+warehouseApp.name+'. Inténtalo de nuevo con conexión.')}
  finally{button.disabled=false;button.removeAttribute('aria-busy')}

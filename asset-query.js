@@ -262,7 +262,7 @@
     field('Fabricante',a.fabricante||a.marcaComercial),
     field('Marca actual',(singleMark?a.nuevaMarca:canonical.marcaActual)||(a.marcaInternaNoRegistra?'No registra':'')),
     singleMark?(previousMark?field('MARCA ANTERIOR',previousMark):''):field('No. de marca actual',canonical.numeroMarcaActual)+field('Nueva marca',a.nuevaMarca)+field('Marca anterior',a.marcaPrevia),
-    size?field('Tamaño',size):'',
+    size&&!window.SKAssetAccessories?.grinderInfo?.(a)?field('Tamaño',size):'',
     column||text(a.largo)?field('Largo (ft)',a.largo):'',
     selfRescuer||text(a.estadoVisor)?field('Color del visor',a.estadoVisor):'',
     field('¿Marcada físicamente?',a.marcada),field('Mina propietaria',clean(a.mina)||a.minaOrigen),field('Asignada a',window.SKAssetRules.custody(a).initial||'Sin registro'),
@@ -270,6 +270,7 @@
     '<div class="assetArrivalAge"><dt>Desde que llegó</dt><dd>'+ageLabel+
      (retired&&!unknown?'<small>El cálculo llega hasta hoy. Para evaluar la baja, compara las fechas de ingreso y de baja.</small>':'')+'</dd></div>'
    ].join(''))}
+   ${window.SKAssetAccessories?.summary?.(a)||''}
    ${group('Última novedad / estado actual',[
     field('Ubicación',window.SKAssetRules.custody(a,projection.events).location,true),field('Estado',stateText),field('Disponible para operación',a.disponibleEntrega),
     field('Fecha de novedad',date(latest?.date)),field('Hora de novedad',latest?.time),
@@ -283,7 +284,7 @@
     field('Documento',assigned.document),field('Área del funcionario',assigned.area),field('Cargo',assigned.cargo)
    ].join(''))}
    ${group('Información adicional',field('Número de clase (#)',canonical.numeroClase||a.orden)+field('Observaciones',window.SKAssetRules.observations(a,projection.events),true))}
-   ${a.hasAccessories!=null||(Array.isArray(a.accessories)&&a.accessories.length)?group('Accesorios',field('¿Trae accesorios?',a.hasAccessories===false?'No':a.hasAccessories===true||a.accessories?.length?'Sí':'Sin especificar')+((Array.isArray(a.accessories)?a.accessories:[]).map((row,index)=>field('Accesorio '+(index+1),typeof row==='string'?row:row.description,true)).join(''))):''}
+   ${!window.SKAssetAccessories?.grinderInfo?.(a)&&(a.hasAccessories!=null||(Array.isArray(a.accessories)&&a.accessories.length))?group('Accesorios',field('¿Trae accesorios?',a.hasAccessories===false?'No':a.hasAccessories===true||a.accessories?.length?'Sí':'Sin especificar')+((Array.isArray(a.accessories)?a.accessories:[]).map((row,index)=>field('Accesorio '+(index+1),typeof row==='string'?row:row.description,true)).join(''))):''}
    <section class="assetHistory" id="assetQueryHistory" aria-label="Historial del activo"></section>
    ${identity.equipment?'<details id="assetProductionMovements"><summary>Movimientos y repuestos de Producción</summary><div></div></details>':''}
   </article>`;

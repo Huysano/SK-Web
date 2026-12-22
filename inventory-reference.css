@@ -90,6 +90,13 @@ a.inventoryReferenceLink{display:inline-block;padding:.25rem .4rem;color:#165775
 }
 :is(.itemSearchMenu,#warehouseForm .itemSearchMenu) button[data-item-id]:disabled{opacity:1}
 
+#transferRestrictionDialog{width:min(90vw,26rem);box-sizing:border-box;border:1px solid #9eabb4;border-radius:12px;padding:1.2rem;color:#193e56}
+#transferRestrictionDialog::backdrop{background:rgb(20 35 48 / 45%)}
+#transferRestrictionDialog h3,#transferRestrictionDialog p{margin:0 0 .85rem}
+#transferRestrictionDialog form{display:flex;justify-content:flex-end}
+#transferRestrictionDialog button{width:auto;padding:.55rem 1rem}
+:is(.itemSearchMenu,#warehouseForm .itemSearchMenu) button[data-transfer-restriction]{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center}
+.itemSearchMenu .transferProhibited{color:#994437;font-size:1.3rem;font-weight:700}
 @container inventory-results (max-width:390px){
   :is(.itemSearchMenu,#warehouseForm .itemSearchMenu) button[data-item-id],
   #workspace .spareResults button{

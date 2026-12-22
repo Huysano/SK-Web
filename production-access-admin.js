@@ -514,6 +514,14 @@ document.addEventListener('click',event=>{
 function permissions(){
  mount();
  const allowed=auth()?.isAdmin();
+ if(allowed&&location.hash==='#adminUserManagement'){
+  const panel=document.getElementById('adminUserManagement');
+  if(panel){
+   panel.open=true;
+   panel.querySelector('summary')?.focus();
+   history.replaceState(history.state,'',location.pathname+location.search);
+  }
+ }
  if(!allowed&&dialog?.open)dialog.close();
  for(const id of ['productionUsersBtn','desminUsersBtn','obrasUsersBtn','selectivosUsersBtn','analisisUsersBtn']){
   const button=document.getElementById(id);if(!button)continue;

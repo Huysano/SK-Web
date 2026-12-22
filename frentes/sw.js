@@ -1,11 +1,12 @@
-const VERSION='20261213-100906';
+const VERSION='20261221-185850';
+if(typeof importScripts==='function')importScripts('../update-worker.js');
 const CACHE='sk-frentes-'+VERSION;
 const scope=self.registration.scope;
 const indexUrl=new URL('./index.html?v='+VERSION,scope).href;
 const shell=['../login.css?v=20261213-100906','../branding/logo-sk.webp','../branding/armadillo-inicio.webp','../desmin/logo-desmin.webp?v=20261212-114858','../record-text-limits.js?v=texto150-20261204-092549','../app-update-icon.css?v=20261127-version-visible',
-  '../app-entry.js?v=20261217-150303',indexUrl,'./app.js?v='+VERSION,'./store.js?v='+VERSION,'./app.css?v='+VERSION,
+  '../app-entry.js?v=20261221-185850',indexUrl,'./app.js?v='+VERSION,'./store.js?v='+VERSION,'./app.css?v='+VERSION,
   './manifest.webmanifest','../sync-config.js','../date-calendar.js?v=4','../date-calendar.css?v=4',
-  '../form-option-catalog.js','./labor.svg','./labor-180.png','./labor-192.png','./labor-512.png'
+  '../form-option-catalog.js?v=20261221-185850','./labor.svg','./labor-180.png','./labor-192.png','./labor-512.png'
 ];
 const urls=new Set(shell.map(path=>new URL(path,scope).href));
 
@@ -14,7 +15,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
   await cache.addAll([...urls].map(url=>new Request(url,{cache:'reload'})));
   const installedHtml=await (await cache.match(indexUrl)).text();
   if(!installedHtml.includes('data-labor-version="'+VERSION+'"'))throw new Error('La descarga de Labor contiene otra versión del formulario.');
-  await self.skipWaiting();
+
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   const keys=await caches.keys();

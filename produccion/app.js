@@ -90,7 +90,7 @@ async function changeState(document,update){
   let next;
   read.onsuccess=()=>{
    next=read.result||{};
-   if(update)try{sessionPolicy.requireActive(writer);next=update(next);store.put(next,document)}
+   if(update)try{sessionPolicy.requireActive(writer);next=update(next);store.put(next,document);changeState.revision=(changeState.revision||0)+1}
    catch(error){reject(error);tx.abort()}
   };
   tx.oncomplete=()=>resolve(next);tx.onabort=()=>reject(tx.error||new Error('No se pudo guardar en este dispositivo'));
@@ -309,7 +309,7 @@ function paintStockView({form:stockForm,panel,kind}){
  const incomeFields=stockForm.elements;
  const rows=catalog(),origin=incomeFields.origen.value;
  const options=window.SKSpareCatalog.filter(rows,origin.replace(/\d+$/,''),origin);
- const part=options.find(row=>row.id===incomeFields.partId.value);
+ const part=options.find(row=>row.id===incomeFields.partId.value&&!window.SKSpareGroups.warehouseRestriction(row,'production'));
  if(!part)incomeFields.partId.value='';
  const partKey=origin+'|'+(part?.id||'');
  if(stockForm.dataset.stockPartKey&&stockForm.dataset.stockPartKey!==partKey){
@@ -344,6 +344,7 @@ async function saveStock(event,{form:stockForm,kind}){
  if(!Array.isArray(state.incomes)){tell('Sincroniza una vez para descargar el inventario antes de guardar.',true);return;}
  const {origen,partId,fechaISO,cantidad}=stockForm.elements;
  const part=window.SKSpareCatalog.filter(catalog(),origen.value.replace(/\d+$/,''),origen.value).find(row=>row.id===partId.value);
+ if(part?.allowedWarehouses!==undefined&&window.SKSpareGroups.warehouseRestriction(part,'production')){tell(window.SKSpareGroups.warehouseRestriction(part,'production'),true);return;}
  if(!part){tell('Selecciona un repuesto de la lista.',true);return;}
  if(cantidad.value===''){tell('Escribe la cantidad que deseas guardar.',true);return;}
  const date=readDate(fechaISO),quantity=Number(cantidad.value);
@@ -355,7 +356,7 @@ async function saveStock(event,{form:stockForm,kind}){
   window.SKRecordLimits?.check(record);
   const fresh=await changeState(active.user.document,current=>{
    const available=window.SKSpareCatalog.merge(current.parts||[],current.inventoryCriteria||[]);
-   if(!window.SKSpareCatalog.filter(available,record.origen.replace(/\d+$/,''),record.origen).some(row=>row.id===record.partId))
+   if(!window.SKSpareCatalog.filter(available,record.origen.replace(/\d+$/,''),record.origen).some(row=>row.id===record.partId&&(row.allowedWarehouses===undefined||!window.SKSpareGroups.warehouseRestriction(row,'production'))))
     throw new Error('El repuesto ya no está disponible en este inventario. Selecciónalo de nuevo.');
    const pending=current.pending||[];
    return {...current,pending:[...pending,record]};
@@ -475,7 +476,12 @@ function paintPartCards(container,rows,origin,query,choose){
    }else quantity.textContent='Existencia: '+amount;
    button.append(quantity);
   }
-  button.onclick=()=>{if(!saving)choose(row)};
+  const restriction=window.SKSpareGroups.warehouseRestriction(row,'production');
+  if(restriction){
+   const icon=document.createElement('span');icon.className='transferProhibited';icon.textContent='⊘';icon.setAttribute('aria-hidden','true');button.append(icon);
+   button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',partLabel(row)+' · Operación no permitida');
+   button.onclick=()=>window.SKSparePicker.showTransferRestriction(partLabel(row),restriction);
+  }else button.onclick=()=>{if(!saving)choose(row)};
   if(container===partCards)return consumptionOption(button,row);
   return window.SKInventoryReference.searchResult(button,row.referenceUrl,partLabel(row));
  }));
@@ -809,14 +815,14 @@ function scheduleSync(delay=1500){
  if(!session||!navigator.onLine||!canSync())return;
  syncTimer=setTimeout(()=>sync(),Math.max(delay,retryAfter-Date.now()));
 }
-async function sync(){
+async function sync(mechanicsOnly=false){
  if(sync.promise){
   const active=session,owner=sync.owner;syncRequested=true;
   const result=await sync.promise;
-  return session===active&&active&&owner!==active?sync():result;
+  return session===active&&active&&(owner!==active||mechanicsOnly&&!sync.mechanicsOnly)?sync(mechanicsOnly):result;
  }
  clearTimeout(syncTimer);
- const active=session,task=performSync();sync.promise=task;sync.owner=active;
+ const active=session,task=performSync(mechanicsOnly);sync.promise=task;sync.owner=active;sync.mechanicsOnly=mechanicsOnly;
  try{return await task;}
  finally{
   if(sync.promise===task)sync.promise=null;
@@ -826,13 +832,14 @@ async function sync(){
   }else retryAfter=0;
  }
 }
-async function performSync(){
+async function performSync(mechanicsOnly=false){
  if(!session||!sessionPolicy.check())return {ok:false,error:'Inicia sesión para sincronizar.'};
  if(!navigator.onLine){syncFailed=true;syncConnectionFailed=true;paintSync();return {ok:false,error:'Sin conexión. Los registros siguen guardados.'};}
  if(!canSync()){syncFailed=true;paintSync();const error='Inicia sesión con internet para renovar la sincronización. Tus registros siguen guardados.';status(error,true);return {ok:false,error};}
- if(window.SKProductionWarehouse&&(window.SKProductionWarehouse.module==='warehouse'||!window.SKProductionWarehouse.permits(session.user,'mechanic')))return window.SKProductionWarehouse.sync();
+ if(mechanicsOnly&&!window.SKProductionWarehouse?.permits(session.user,'mechanic'))return {ok:false};
+ if(!mechanicsOnly&&window.SKProductionWarehouse&&(window.SKProductionWarehouse.module==='warehouse'||!window.SKProductionWarehouse.permits(session.user,'mechanic')))return window.SKProductionWarehouse.sync();
  const warehouse=window.SKProductionWarehouse;
- const syncBoth=warehouse&&!warehouse.module&&warehouse.permits(session.user,'warehouse');
+ const syncBoth=!mechanicsOnly&&warehouse&&!warehouse.module&&warehouse.permits(session.user,'warehouse');
  const active=session,document=active.user.document;let syncError='',countAttempted=false,again;
  syncing=true;syncFailed=false;syncConnectionFailed=false;lastSyncAttempt=Date.now();paintSync();
  try{
@@ -1232,6 +1239,7 @@ function prepareConsumptionRows(lines,shared,snapshot,actor){
   if(row.tipoEquipo!==type||!/^(?:YT|Columna)(?:28|29)$/.test(origin)||!origin.startsWith(type))
    throw new Error('Todos los repuestos deben corresponder al tipo de equipo seleccionado.');
   const part=window.SKSpareCatalog.filter(catalog,type,origin).find(part=>part.id===row.partId||part.criterionId===row.partId);
+  if(part?.allowedWarehouses!==undefined&&window.SKSpareGroups.warehouseRestriction(part,'production'))throw new Error(window.SKSpareGroups.warehouseRestriction(part,'production'));
   if(!part)throw new Error('Un repuesto ya no está disponible en este inventario. Retíralo y selecciónalo de nuevo.');
   const key=origin+'|'+part.id;
   if(seen.has(key))throw new Error('El repuesto ya está agregado. Aumenta la cantidad en el renglón existente.');
@@ -1397,24 +1405,62 @@ if(!redirectLegacyInvitation()){
 const workerRegistration=navigator.serviceWorker?.register('sw.js',{updateViaCache:'none'})
  .catch(error=>console.error(error));
 
+for(const date of [fields.fechaISO,incomeForm.elements.fechaISO]){
+ date.addEventListener('input',()=>{date.dataset.updateEdited='1'});
+}
+function hasMechanicDraft(){
+ const income=incomeForm.elements;
+ const dateChanged=input=>input.dataset.updateEdited==='1'&&input.value!==displayDate(today());
+ return Boolean(draft.length||fields.assetId.value||manualShift||dateChanged(fields.fechaISO)||
+  session?.user.role!=='mechanic'&&fields.responsableId.value||income.cantidad.value||income.partId.value||
+  income.search.value.trim()||dateChanged(income.fechaISO)||byId('incomeEditDialog').open);
+}
+function mechanicQueueSize(local){
+ return (local.pending?.length||0)+(local.countQueue?.length||0)+(local.incomeChanges?.length||0);
+}
+async function prepareProductionUpdate(){
+ const active=session,warehouse=window.SKProductionWarehouse;
+ if(!active||!warehouse?.prepareUpdate)return false;
+ try{
+  while(saving&&session===active)await new Promise(resolve=>setTimeout(resolve,40));
+  if(sync.promise)await sync.promise;
+  if(session!==active||hasMechanicDraft())return false;
+  const account=active.user.document;
+  let remaining=mechanicQueueSize(await changeState(account));
+  while(remaining&&session===active&&warehouse.permits(active.user,'mechanic')&&canSync()&&navigator.onLine){
+   await sync(true);
+   if(session!==active)return false;
+   const count=mechanicQueueSize(await changeState(account));
+   if(count>=remaining)break;
+   remaining=count;
+  }
+  if(session!==active||!await warehouse.prepareUpdate(active))return false;
+  const revision=changeState.revision,warehouseRevision=warehouse.updateRevision;
+  const [final,warehouseReady]=await Promise.all([changeState(account),warehouse.prepareUpdate(active,false)]);
+  return warehouseReady&&!warehouse.updateBusy&&warehouseRevision===warehouse.updateRevision&&session===active&&revision===changeState.revision&&
+   !saving&&!sync.promise&&!hasMechanicDraft()&&!mechanicQueueSize(final);
+ }catch{return false}
+}
+window.SKPrepareUpdate=prepareProductionUpdate;
+
 byId('updateProduction').onclick=async event=>{
  const button=event.currentTarget;
- if(saving||syncing)return status('Espera a que termine el guardado o la sincronización.');
- if(draft.length)return status('Guarda o quita los repuestos seleccionados antes de actualizar.');
+ const active=session;
  button.disabled=true;
  button.setAttribute('aria-busy','true');
- status('Buscando la versión más reciente de Producción…');
+ const postponed=()=>status('Actualización aplazada. Revisa los registros pendientes y termina los formularios abiertos.');
  try{
+  status('Comprobando los registros de Mecánica y Bodega…');
+  if(!await window.SKPrepareUpdate()||session!==active)return postponed();
+  status('Buscando la versión más reciente de Producción…');
   const url=new URL(location.href);
   url.searchParams.set('_appUpdate',Date.now());
   const response=await fetch(url,{cache:'no-store'});
   if(!response.ok)throw new Error('No se pudo abrir Producción.');
   const registration=await workerRegistration;
   await registration?.update();
-  if(saving||syncing||draft.length){
-   status('Versión comprobada. Termina el registro y vuelve a pulsar Actualizar app.');
-   return;
-  }
+  if(session!==active||!await window.SKPrepareUpdate()||session!==active)return postponed();
+  if(!await window.SKEntry.activateUpdate(registration)||session!==active)return postponed();
   location.replace(url.href);
  }catch{
   status('No se pudo actualizar Producción. Revisa la conexión y vuelve a intentarlo.');

@@ -228,7 +228,7 @@ function renderSelectedAsset(card,item,asset){
   ['Marca interna',!mark&&asset.marcaInternaNoRegistra&&'No registra'],
   ['Marca anterior',previous!==mark&&previous],
   ['Largo (ft)',fields.largo&&asset.largo],
-  ['Tamaño',sizeSummary],
+  ['Tamaño',window.SKAssetAccessories?.grinderInfo?.(asset)?'':sizeSummary],
   ['Mina propietaria',custody.owner||'—'],
   ['Asignada a',custody.initial||'—'],
   ['Ubicación',custody.location||'—'],
@@ -247,6 +247,8 @@ function renderSelectedAsset(card,item,asset){
   pair.append(term,description);
   details.append(pair);
  }
+ const features=window.SKAssetAccessories?.summary?.(asset);
+ if(features)details.insertAdjacentHTML('beforeend','<div><dt>Pulidora</dt><dd>'+features+'</dd></div>');
 }
 function mount(){
  const assetField=document.querySelector('#deliveryAssetField'),form=document.querySelector('#deliveryForm');
@@ -254,8 +256,10 @@ function mount(){
  injectStyle();
  const select=document.querySelector('#deliveryAssetId'),button=document.createElement('button'),panel=document.createElement('fieldset');
  const summary=createAssetSummary('deliveryAssetSummary');
+ const quickFeatures=document.createElement('fieldset');quickFeatures.hidden=true;
  button.type='button';button.id='assetNotFoundBtn';button.className='secondaryAction';button.textContent='NO LO ENCONTRÉ';button.hidden=true;
  panel.id='deliveryAssetDetails';panel.className='deliveryAssetDetails';panel.hidden=true;panel.disabled=true;panel.innerHTML=`<h3>DATOS DEL ACTIVO</h3><p class="assetRegisterHint"></p><label class="assetClassNumberField" data-asset-field="numeroYT">NÚMERO DE CLASE<button type="button" class="assetFieldInfo" data-class-number-info aria-label="¿Qué es el número de clase?"></button><input name="numeroYT" autocomplete="off"></label><label data-asset-field="modelo">MODELO<input name="modelo" autocomplete="off"></label><label data-asset-field="serial">SERIAL<input name="serial" list="plazaNoRegistraOptions" placeholder="Serial o No registra" autocomplete="off"></label><label data-asset-field="largo">LARGO FT<input name="largo" type="number" min="0" step="any"></label><label data-asset-field="tamano"><span>TAMAÑO</span><input name="tamano" inputmode="decimal" type="number" min="0" step="any"></label><label data-asset-field="fabricante">MARCA COMERCIAL / FABRICANTE<input name="fabricante" placeholder="Marca comercial o No registra" autocomplete="off"></label><label data-asset-field="marcaInterna">MARCA INTERNA<input name="marcaInterna" list="plazaNoRegistraOptions" placeholder="Marca o No registra" autocomplete="off"></label><label>MINA PROPIETARIA<select name="ownerMine" required></select></label><label data-asset-area>ASIGNADA A<select name="areaInicial"></select></label><label>¿INGRESA PARA REPARACIÓN?<select name="incomePurpose" required>${incomeChoices}</select></label><div class="assetRegisterActions"><button type="button" data-save-new-asset>REGISTRAR ACTIVO</button><button type="button" data-cancel-new-asset>CANCELAR</button></div>`;
+ panel.append(quickFeatures);if(panel.querySelector('[name="tamano"]'))quickFeatures.dataset.nativeGrinderSize='1';
  assetField.after(summary,button,panel);
  const updateSelection=mountAssetSelection(form,summary,assetField.querySelector('#deliveryAssetSearch'));
  const warning=assetField.querySelector('[role="status"]');
@@ -273,6 +277,8 @@ function mount(){
   button.textContent=Array.from(select.options).some(option=>option.value)?'¿NO LO ENCONTRASTE?':'NO LO ENCONTRÉ';
  };
  const beginNew=()=>{
+  const grinderName=itemName(selectedItem());quickFeatures.hidden=!window.SKAssetRules.isGrinder(grinderName);quickFeatures.disabled=quickFeatures.hidden;window.SKAssetAccessories.reset(quickFeatures);
+  if(!quickFeatures.hidden)window.SKAssetAccessories.configure(quickFeatures,{name:grinderName,isFixedAsset:true,allowAccessories:true});
   const item=selectedItem();
   if(!isFixed(item))return;
   select.value='';select.dispatchEvent(new Event('change',{bubbles:true}));
@@ -309,6 +315,7 @@ function mount(){
  if(!context)return;
  if(!context.paraReparacion)context.receivedState='Operativo/a';
  const candidate=readAssetFields(visibleFields(item,true,quickMarking()),getInput,item);
+ if(!quickFeatures.hidden)Object.assign(candidate,window.SKAssetAccessories.read(quickFeatures));
  if(!prepareNewAsset(candidate,owner,clean(getInput('areaInicial').value),context)||!validAssetForm(item,candidate,getInput))return;
  const found=duplicate(data.assets||[],candidate);
  if(found)return alert(`Este activo ya está registrado: ${assetLabel(found)}.`);
@@ -351,6 +358,9 @@ function mountIncome(){
  <fieldset id="incomeConditionField" class="incomeArrivalState"><legend>ESTADO EN QUE LLEGA</legend><div class="incomeArrivalChoices"><label><input type="radio" name="receivedState" value="Operativo/a" required><span>Operativo</span></label><label><input type="radio" name="receivedState" value="Averiado/a" required><span>Averiado</span></label></div></fieldset>
  <p id="incomeOriginHint" class="assetRegisterHint"></p>
  <label class="assetClassNumberField" data-income-asset-field="numeroYT">NÚMERO DE CLASE<button type="button" class="assetFieldInfo" data-class-number-info aria-label="¿Qué es el número de clase?"></button><input data-income-asset-input="numeroYT" autocomplete="off"></label><label data-income-asset-field="fabricante">MARCA COMERCIAL<input data-income-asset-input="fabricante" autocomplete="off"></label><label data-income-asset-field="modelo">MODELO<input data-income-asset-input="modelo" autocomplete="off"></label><label data-income-asset-field="serial">SERIAL<input data-income-asset-input="serial" list="plazaNoRegistraOptions" placeholder="Serial o No registra" autocomplete="off"></label><label data-income-asset-field="largo">LARGO FT<input data-income-asset-input="largo" type="number" min="0" step="any"></label><label data-income-asset-field="tamano"><span>TAMAÑO</span><input data-income-asset-input="tamano" inputmode="decimal" type="number" min="0" step="any"></label><label data-income-asset-field="marcaInterna">MARCA INTERNA<input data-income-asset-input="marcaInterna" list="plazaNoRegistraOptions" placeholder="Marca o No registra" autocomplete="off"></label>`;
+ const features=document.createElement('fieldset');features.hidden=true;panel.append(features);
+ const hasNativeSize=!!panel.querySelector('[data-income-asset-input="tamano"]');
+ if(hasNativeSize)features.dataset.nativeGrinderSize='1';
  const summary=createAssetSummary('incomeAssetSummary');
  panel.querySelector('#incomeAssetResults').after(summary);
  form.elements.notes.closest('label').before(panel);
@@ -376,6 +386,9 @@ function mountIncome(){
  const configure=()=>{
   const item=currentItem(),fixed=isFixed(item),isNew=mode==='new',asset=isNew?null:selectedAsset(),special=fixed&&isRepairClass(itemName(item))&&!returningFromIncident(asset),fields=visibleFields(item,isNew,markingContext());
   panel.hidden=!fixed;
+  features.hidden=!(fixed&&isNew&&window.SKAssetRules.isGrinder(itemName(item)));
+  features.disabled=features.hidden;
+  if(!features.hidden)window.SKAssetAccessories.configure(features,{name:itemName(item),isFixedAsset:true,allowAccessories:true});
   panel.querySelector('#incomeActiveClass').textContent=itemName(item);
   const choosePurpose=fixed&&(isNew||!!asset),forRepair=choosePurpose&&incomeType.value==='REPARACIÓN',chooseCondition=choosePurpose&&incomeType.value==='TRASLADO';
   incomeType.closest('label').hidden=!choosePurpose;incomeType.disabled=!choosePurpose;incomeType.required=choosePurpose;
@@ -437,7 +450,7 @@ function mountIncome(){
   if(!asset||blockedReason(asset)){button.focus();return;}
   choose(asset);
  });
- const refresh=()=>{const id=currentItem()?.id||'';if(id!==lastItemId){lastItemId=id;mode='registered';newValues={};registeredId='';search.value='';incomeType.value='';originMine.value='';clearCondition()}fillMineOptions(originMine);configure();if(!registeredId)renderSearch()};
+ const refresh=()=>{const id=currentItem()?.id||'';if(id!==lastItemId){lastItemId=id;mode='registered';newValues={};window.SKAssetAccessories.reset(features);registeredId='';search.value='';incomeType.value='';originMine.value='';clearCondition()}fillMineOptions(originMine);configure();if(!registeredId)renderSearch()};
  panel.querySelector('[data-class-number-info]').addEventListener('click',()=>alert(CLASS_NUMBER_HELP));
  panel.querySelector('#removeNewIncomeAsset').addEventListener('click',()=>{
   window.SKPlaza.clearIncomeAsset();
@@ -488,6 +501,7 @@ function mountIncome(){
   }
   rememberNew();
   const candidate=readAssetFields(visibleFields(item,true,markingContext()),input,item);
+  if(!features.hidden)Object.assign(candidate,window.SKAssetAccessories.read(features));
   if(!prepareNewAsset(candidate,originMine.value,clean(input('areaInicial').value),context)||!validAssetForm(item,candidate,input))return null;
   const found=duplicate(window.SKPlaza?.getData?.().assets||[],candidate);if(found){alert(`Este activo ya está registrado: ${assetLabel(found)}. Toca «Buscar activo» para seleccionarlo.`);return null}
   return{assetCandidate:candidate,assetLabel:assetLabel(candidate),...context};

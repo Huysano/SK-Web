@@ -156,7 +156,7 @@ body>header .plazaHeaderCenter #plazaHeaderHome.isCurrent{
   gap:12px;width:100%;max-width:none;margin:0 auto 14px;padding:0;
   background:transparent;border:0;text-align:center;
 }
-.homeSessionIdentity{display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}
+.homeSessionIdentity{grid-column:2;grid-row:1;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:0;overflow-wrap:anywhere}
 .homeSessionCard #userName{font-size:1.05rem;font-weight:750}
 .homeSessionCard #userName:not(:empty)::before{
   content:"";display:inline-block;width:9px;height:9px;margin-right:9px;border-radius:50%;background:#35d879;
@@ -176,7 +176,7 @@ body>header .plazaHeaderCenter #plazaHeaderHome.isCurrent{
 .homeSessionCard button[hidden]{display:none}
 .homeSessionCard #plazaUpdateAppBtn{width:50px;height:50px}
 .homeSessionCard #plazaUpdateAppBtn:disabled{opacity:.72;cursor:wait}
-.homeSessionCard #logoutBtn{justify-self:end;width:44px;height:44px}
+.homeSessionCard #logoutBtn{grid-column:3;grid-row:1;justify-self:end;width:44px;height:44px}
 #home>#plazaShift{
   display:grid;grid-template-columns:auto minmax(0,1fr);width:100%;max-width:var(--action-width);
   margin:0 auto;row-gap:6px;color:#173d59;

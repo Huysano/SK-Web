@@ -7,6 +7,43 @@
     {symbol:'$',label:'Activo fijo',style:'fixed',value:item=>item.isFixedAsset??item.esActivoFijo??item.fixedAsset??item.CI_ES_A_FIJO},
     {symbol:'+',label:'Elemento de protección personal',style:'epp',value:item=>item.isEpp??item.esEpp??item.esEPP??item.CI_ES_EPP}
   ];
+  function showRestriction(name,reason){
+    let dialog=document.getElementById('transferRestrictionDialog');
+    if(!dialog){
+      dialog=document.createElement('dialog');
+      dialog.id='transferRestrictionDialog';
+      dialog.setAttribute('aria-labelledby','transferRestrictionTitle');
+      dialog.setAttribute('aria-describedby','transferRestrictionText');
+      dialog.innerHTML='<h3 id="transferRestrictionTitle"></h3><p id="transferRestrictionText"></p><form method="dialog"><button type="submit" autofocus>Entendido</button></form>';
+      document.body.append(dialog);
+    }
+    dialog.querySelector('h3').textContent=name;
+    dialog.querySelector('p').textContent=reason;
+    if(!dialog.open)dialog.showModal();
+  }
+  const warehouses={plaza:'Plaza Blending',production:'Producción',desmin:'DESMIN',obras:'Sostenimiento',selectivos:'Selectivos'};
+  function warehouseIds(item){
+    const epp=['true','si','1','yes'].includes(normalize(item?.isEpp??item?.esEpp??item?.esEPP??item?.CI_ES_EPP));
+    const spare=['true','si','1','yes'].includes(normalize(item?.isYtSpare));
+    return Object.keys(warehouses).filter(id=>(!epp||id==='plaza')&&(!spare||id==='plaza'||id==='production')&&
+      (item?.allowedWarehouses===undefined||Array.isArray(item.allowedWarehouses)&&item.allowedWarehouses.includes(id)));
+  }
+  function warehouseRestriction(item,id){
+    if(!item||!id||warehouseIds(item).includes(id))return '';
+    return 'Este elemento no está habilitado para recibir, entregar o asignar en '+warehouses[id]+' según Criterios de inventario.';
+  }
+  function transferRestriction(item,{satellite=false,sparesDisabled=false,source,destination}={}){
+    const flag=value=>['true','si','1','yes'].includes(normalize(value));
+    if(flag(item?.isEpp??item?.esEpp??item?.esEPP??item?.CI_ES_EPP))
+      return 'Este elemento no permite traslados dentro de mina. Solo se permite su entrega desde Plaza Blending.';
+    if(['false','no','0'].includes(normalize(item?.allowTransfer)))
+      return 'Este elemento no permite traslados dentro de mina según Criterios de inventario.';
+    if(flag(item?.isYtSpare)){
+      if(satellite)return 'Este repuesto solo permite traslados entre Plaza Blending y Producción.';
+      if(sparesDisabled)return 'La salida de repuestos desde la bodega de Producción está deshabilitada.';
+    }
+    return warehouseRestriction(item,source)||warehouseRestriction(item,destination);
+  }
   function categoriesOf(item){
     return item?itemCategories.filter(category=>['true','si','1','yes'].includes(normalize(category.value(item)))):[];
   }
@@ -83,5 +120,5 @@
     const groups=types.map(type=>({type,label:groupName(type),items:parts(active,type)})).filter(group=>group.items.length&&(!q||normalize(typeLabel(group.type)).includes(q)||group.items.some(item=>matches(item,q))));
     return [...groups,...active.filter(item=>!key(item)&&matches(item,query)).map(item=>({item}))];
   }
-  window.SKSpareGroups={types,key,typeLabel,groupName,partName,recordName,aliases,isChainsawChain,itemBadges,itemBadgeText,aliasLine,matches,parts,entries};
+  window.SKSpareGroups={showRestriction,warehouseIds,warehouseRestriction,transferRestriction,types,key,typeLabel,groupName,partName,recordName,aliases,isChainsawChain,itemBadges,itemBadgeText,aliasLine,matches,parts,entries};
 })();

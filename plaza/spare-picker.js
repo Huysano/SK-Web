@@ -10,7 +10,7 @@
     label.classList.add('itemSearchField');select.hidden=true;select.required=false;
     let selectedGroup='',changing=false;
     const available=()=>api.items();
-    const selectedItem=()=>available().find(item=>item.id===select.value&&!api.itemInfo?.(item));
+    const selectedItem=()=>available().find(item=>item.id===select.value&&!api.itemInfo?.(item)&&!api.transferRestriction?.(item));
     const disabled=item=>api.isDelivery&&!api.fixed(item)&&api.availability(item)<=0;
     function picker(host,suffix,placeholder,draw,choose){
       const input=document.createElement('input'),menu=document.createElement('div');
@@ -27,6 +27,9 @@
       const open=()=>{if(input.disabled)return;draw(menu,input);active=-1;input.removeAttribute('aria-activedescendant');menu.hidden=false;host.classList.add('isOpen');input.setAttribute('aria-expanded','true')};
       function activate(button){
         if(!button||button.disabled)return;
+        if(button.dataset.transferRestriction){
+          groups.showRestriction(button.dataset.itemName,button.dataset.transferRestriction);return;
+        }
         if(!button.dataset.itemInfo){choose(button);return}
         const message=button.querySelector('.itemInfoMessage');
         message.hidden=!message.hidden;
@@ -36,7 +39,7 @@
       }
       input.addEventListener('focus',open);input.addEventListener('click',open);
       input.addEventListener('keydown',event=>{
-        if(event.key==='Escape'||(event.key==='Tab'&&(event.shiftKey||!menu.querySelector('a,button[data-item-info]')))){close();return}
+        if(event.key==='Escape'||(event.key==='Tab'&&(event.shiftKey||!menu.querySelector('a,button[data-item-info],button[data-transfer-restriction]')))){close();return}
         if(event.key==='Enter'&&!menu.hidden){event.preventDefault();const options=[...menu.querySelectorAll('button:not(:disabled)')];if(active>=0)activate(options[active]);else if(options.length===1)activate(options[0]);return}
         if(!['ArrowDown','ArrowUp'].includes(event.key))return;
         event.preventDefault();const opening=menu.hidden;if(opening)open();const options=[...menu.querySelectorAll('button:not(:disabled)')];if(!options.length)return;
@@ -72,7 +75,13 @@
         const span=document.createElement('span');span.textContent=detail;names.append(span);
       }
       const info=api.itemInfo?.(item);
-      if(info){
+      const restriction=api.transferRestriction?.(item);
+      if(restriction){
+        button.dataset.transferRestriction=restriction;button.dataset.itemName=name;
+        button.setAttribute('aria-haspopup','dialog');button.setAttribute('aria-label',name+' · '+(api.restrictionLabel?.()||'Traslado no permitido'));
+        const icon=document.createElement('span');icon.className='transferProhibited';icon.setAttribute('aria-hidden','true');icon.textContent='⊘';
+        button.append(names,icon);
+      }else if(info){
         const icon=document.createElement('span'),message=document.createElement('span');
         icon.className='itemInfoIcon';icon.setAttribute('aria-hidden','true');
         message.className='itemInfoMessage';message.id=button.id+'Info';message.textContent=info;message.hidden=true;
@@ -125,7 +134,7 @@
     function notify(){changing=true;try{select.dispatchEvent(new Event('change',{bubbles:true}))}finally{changing=false}}
     function chooseItem(id){
       const item=available().find(row=>row.id===id);
-      if(!item||api.itemInfo?.(item)||disabled(item)||groups.key(item)&&groups.key(item)!==selectedGroup){refresh();return}
+      if(!item||api.transferRestriction?.(item)||api.itemInfo?.(item)||disabled(item)||groups.key(item)&&groups.key(item)!==selectedGroup){refresh();return}
       // Un refresco del catálogo puede haber reemplazado las opciones del select.
       if(![...select.options].some(option=>option.value===id))select.add(new Option(groups.recordName(item),id));
       select.value=id;selectedGroup=groups.key(item);main.close();detail.close();notify();refresh();
@@ -159,5 +168,5 @@
     label._hasItemSearchDraft=()=>Boolean(selectedGroup||main.input.value.trim()||detail.input.value.trim());
     refresh();return {main,detail,refresh,clear};
   }
-  window.SKSparePicker={mount};
+  window.SKSparePicker={mount,showTransferRestriction:window.SKSpareGroups.showRestriction};
 })();

@@ -25,7 +25,13 @@
     const carrier = () => (api.getData().personal || []).find(person =>
       person.id && person.id === fields.carrierId.value && !person.deleted && person.active !== false);
     const availabilityOptions = () => ({allowNonOperational:fields.operation.value==='SALIDA A REPARACIÓN'||selectedDestination()==='Segovia'});
-    const available = asset => eligible(asset) && Boolean(owner(asset)) && api.assetAvailableForDelivery(asset,availabilityOptions());
+    function warehouseReason(asset){
+      if(!asset||fields.operation.value==='RETORNO')return '';
+      const criteria=api.getData().inventoryCriteria||[];
+      const item=criteria.find(row=>row.id===asset.criteriaId&&!row.deleted)||criteria.find(row=>!row.deleted&&api.isFixedItem(row)&&normalize(api.itemName(row))===normalize(asset.clase));
+      return item?.allowedWarehouses===undefined?'':window.SKSpareGroups.warehouseRestriction(item,'plaza');
+    }
+    const available = asset => eligible(asset) && !warehouseReason(asset) && Boolean(owner(asset)) && api.assetAvailableForDelivery(asset,availabilityOptions());
     function showNotice(title, message) {
       dialog.querySelector('h3').textContent = title;
       document.querySelector('#mineMismatchText').textContent = message;
@@ -33,7 +39,7 @@
     }
     function explainBlocked(asset) {
       selectedId = ''; submit.disabled = true;
-      const reasons = [];
+      const reasons = [warehouseReason(asset)].filter(Boolean);
       if (eligible(asset)) {
         const reason = api.assetDeliveryBlockReason(asset,availabilityOptions());
         if (reason) reasons.push(reason);

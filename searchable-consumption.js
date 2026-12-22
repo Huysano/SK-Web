@@ -28,7 +28,8 @@ function render(input,id,rows,onPick){
    const searchText=row.p?[row.label,...window.SKSpareGroups.aliases(row.p)].join(' '):row.label;
    if(!(row.p?matchesItemSearch(searchText,row.p.numero,q):!q||norm(row.label).includes(q)))continue;
    const badges=id==='partLive'?window.SKSpareGroups.itemBadges(row.p):'';
-   content=badges+window.SKAssetSearch.escape(row.label)+window.SKSpareGroups.aliasLine(row.p,q);
+   const blocked=row.p&&window.SKSpareGroups.warehouseRestriction(row.p,'plaza');
+   content=(blocked?'<span aria-label="Operación no permitida">⊘ </span>':'')+badges+window.SKAssetSearch.escape(row.label)+window.SKSpareGroups.aliasLine(row.p,q);
   }
   hits.push({row,content});if(hits.length===50)break;
  }
@@ -42,7 +43,7 @@ async function loadMachines(){await rebuildMachines(true);syncOrigin();await loa
 function pickMachine(x){$('#conAssetSearch').value=x.label;const sel=$('#conAsset');sel.innerHTML='';option(sel,x.a.id,assetLabel(x.a));sel.value=x.a.id;$('#conModel').value=x.a.modelo||'';$('#conSerial').value=x.a.serial&&norm(x.a.serial)!=='no aplica'?x.a.serial:'';syncOrigin(['28','29'].includes(String(x.a.modelo))?String(x.a.modelo):undefined);loadParts()}
 async function searchMachines(event){if(event.type==='input'){$('#conAsset').value='';$('#conModel').value='';$('#conSerial').value=''}await rebuildMachines(false);render($('#conAssetSearch'),'machineLive',machines,pickMachine)}
 async function loadParts(){if(typeof db==='undefined'||!db)return;const input=$('#partSearch'),sel=$('#part'),version=++partsVersion,rows=await window.SKSpareCatalog.read();if(version!==partsVersion)return;parts=window.SKSpareCatalog.filter(rows,$('#equipmentType').value,$('#origin').value).map(p=>({p,label:p.numero?`${p.numero} - ${p.nombre}`:p.nombre})).sort((x,y)=>(Number(x.p.numero)||999)-(Number(y.p.numero)||999)||x.p.nombre.localeCompare(y.p.nombre));if(sel.value&&!parts.some(row=>row.p.id===sel.value)){sel.value='';$('#partNo').value='';$('#partName').value=''}const suggestions=box(input,'partLive');if(suggestions.classList.contains('open'))render(input,'partLive',parts,pickPart)}
-function pickPart(x){$('#partSearch').value=x.label;const sel=$('#part');sel.innerHTML='';option(sel,x.p.id,x.label);sel.value=x.p.id;$('#partNo').value=x.p.numero||'';$('#partName').value=x.p.nombre||''}
+function pickPart(x){const reason=window.SKSpareGroups.warehouseRestriction(x.p,'plaza');if(reason){window.SKSpareGroups.showRestriction(x.label,reason);return}$('#partSearch').value=x.label;const sel=$('#part');sel.innerHTML='';option(sel,x.p.id,x.label);sel.value=x.p.id;$('#partNo').value=x.p.numero||'';$('#partName').value=x.p.nombre||''}
 function searchParts(event){if(event.type==='input'){$('#part').value='';$('#partNo').value='';$('#partName').value=''}render($('#partSearch'),'partLive',parts,pickPart)}
 async function loadPeople(){if(typeof db==='undefined'||!db)return;people=(await all('personal')).filter(p=>!p.deleted).map(p=>({p,label:`${p.documento||''} - ${p.nombre||''}`})).sort((a,b)=>a.label.localeCompare(b.label,'es',{numeric:true}));renderPersonal();const sel=$('#responsible'),input=$('#responsibleSearch');let chosen=people.find(x=>x.p.id===sel?.value)||(!input.value&&people.find(x=>x.p.documento==='1046903159'||/juan fernando echavarr[ií]a/i.test(x.p.nombre||'')));if(chosen)pickResponsible(chosen)}
 function pickResponsible(x){const sel=$('#responsible');sel.replaceChildren(new Option(x.label,x.p.id));sel.value=x.p.id;$('#responsibleSearch').value=x.label}

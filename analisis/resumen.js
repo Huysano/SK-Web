@@ -210,12 +210,14 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
   return sedesSK.filter(([id])=>global||id===datos.warehouse).map(([id,nombre,corto])=>{
    // La consulta global omite las claves que no aplican y usa null si falta el saldo.
    const registrado=cantidades&&Object.hasOwn(cantidades,id);
-   const noAplica=!it.historic&&global&&cantidades&&!registrado;
+   const restringido=Array.isArray(it.allowedWarehouses)&&!it.allowedWarehouses.includes(id==='central'?'plaza':id);
+   const saldoAnterior=restringido&&registrado&&Number.isFinite(cantidades[id])&&cantidades[id]!==0;
+   const noAplica=restringido&&!saldoAnterior||!it.historic&&global&&cantidades&&!registrado;
    const ingreso=registrado&&it.receiptsOnly&&cantidades[id]>0?cantidades[id]:null;
    const valor=noAplica?sinManejo:registrado&&ingreso===null?cantidades[id]:null;
    const descripcion=noAplica?'No se maneja en '+nombre:!Number.isFinite(valor)?nombre+' · Saldo sin confirmar':
     nombre+' · '+(valor===0?'Sin existencias':(n(valor)+' '+(it.unit||'')).trim());
-   return {id,nombre,corto,valor,descripcion,ingreso};
+   return {id,nombre,corto,valor,descripcion:saldoAnterior?descripcion+' · Bodega deshabilitada para nuevos movimientos.':descripcion,ingreso,saldoAnterior};
   });
  }
  function prohibido(descripcion){
@@ -245,6 +247,7 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
    celda.disabled=valor===sinManejo;
    celda.append(el('span',nombre,'nombreSede'),el('span',corto,'cortoSede'));
    if(porSede.has(id))celda.append(valor===sinManejo?prohibido(desc):el('b',it.fixed&&!Number.isFinite(valor)?'Pend.':n(valor)));
+   if(porSede.get(id)?.saldoAnterior)celda.append(prohibido(desc));
    controles.push(celda);
   }
   p.replaceChildren(...controles);p.hidden=!controles.length;
@@ -677,7 +680,8 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
   campo('Serial',a.serial,'serial');
   campo('Fabricante',a.manufacturer,'fabricante');
   campo('Modelo',a.model,'modelo');
-  if(a.sizeInches||a.missing?.includes('tamaño en pulgadas'))campo('Tamaño',a.sizeInches?a.sizeInches+'″':'','tamaño en pulgadas');
+  if(esPulidora(a)){const dd=el('dd');dd.append(datosPulidora(a));campos.append(el('dt','Características de la pulidora'),dd);}
+  else if(a.sizeInches||a.missing?.includes('tamaño en pulgadas'))campo('Tamaño',a.sizeInches?a.sizeInches+'″':'','tamaño en pulgadas');
   if(a.length||a.missing?.includes('longitud'))campo('Longitud',a.length,'longitud');
   const edad=tiempoDesdeIngreso(a.arrivalDate,Date.now());
   const llegada=edad==='Sin registro'?'—':a.arrivalDate.includes('/')?a.arrivalDate:day(a.arrivalDate);
@@ -713,6 +717,21 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
  }
  $('volverFichas').onclick=()=>$('activoDetalle').close();
  $('activoDetalle').addEventListener('close',limpiarActivo);
+ function esPulidora(a){return /^pulidoras?\b/.test(fold(a.clase));}
+ function datosPulidora(a){
+  const lista=(a.accessories||[]).filter(Boolean);
+  const info=el('span',undefined,'datosPulidora');
+  info.append(el('small','Inalámbrica · '+(a.inalambrica===true?'Sí':a.inalambrica===false?'No':'Sin informar')),
+   el('small','Tamaño · '+(a.sizeInches?a.sizeInches+'″':'Sin informar')),
+   el('small','Accesorios · '+(lista.length|| (a.hasAccessories===false?'0':a.hasAccessories===true?'Sin detallar':'Sin informar'))));
+  if(lista.length){
+   const detalle=el('details'),ver=el('summary','Ver'),ul=el('ul');
+   ver.setAttribute('aria-label','Ver detalle de accesorios');
+   for(const descripcion of lista)ul.append(el('li',descripcion));
+   detalle.append(ver,ul);detalle.addEventListener('click',e=>e.stopPropagation());info.append(detalle);
+  }
+  return info;
+ }
  function pintarFichas(){
   if(!Array.isArray(datos?.assets))return;
   const clase=$('claseFicha').value,grupo=$('grupoFicha').value,detalle=$('datosFicha').value,q=fold($('buscarFicha').value);
@@ -743,7 +762,8 @@ function tiempoDesdeIngreso(fechaIngreso,ahora){
    identificacion.setAttribute('aria-label','Ver ficha de '+[a.clase||'activo sin clase',a.brand,a.serial,a.number&&'#'+a.number].filter(Boolean).join(' · '));
    identificacion.append(datoFicha(a,a.clase,'clase'));
    const revisarTamano=a.missing?.includes('tamaño en pulgadas');
-   if(revisarTamano)identificacion.append(el('small','Revisar tamaño','revisarTamano'));
+   if(esPulidora(a))identificacion.append(datosPulidora(a));
+   else if(revisarTamano)identificacion.append(el('small','Revisar tamaño','revisarTamano'));
    else if(a.sizeInches)identificacion.append(el('small',a.sizeInches+'″'));
    if(!a.inventoryItem)identificacion.append(el('small','Sin vínculo confirmado','faltaDato'));
    const marca=el('span');marca.append(datoFicha(a,a.brand,'marca interna'));

@@ -11,6 +11,9 @@ function formClient(){
   const query=selector=>{if(!nodes.has(selector))nodes.set(selector,node());return nodes.get(selector)};
   const fields=Object.fromEntries(['itemId','quantity','destination','areaActual','destinationLevel','destinationWarehouseId','notes'].map(name=>[name,node()]));
   fields.quantity.min='0.01';fields.quantity.step='any';fields.quantity.required=true;fields.quantity.value='1';
+  const companyGroup=query('#deliveryRecipientCompany');
+  const companyInputs=['SK','DESMIN','ARIS MINING'].map(value=>({...node(),value,checked:false,closest:()=>companyGroup}));
+  fields.recipientCompany=companyInputs;companyGroup.querySelectorAll=()=>companyInputs;
   fields.assetId=query('#deliveryAssetId');
   fields.itemId.closest=()=>({_clearItemSearch:()=>{fields.itemId.value=''}});
   const form={elements:fields,querySelector:()=>query('#submit')};nodes.set('#deliveryForm',form);
@@ -178,4 +181,11 @@ test('a second tap on Agregar is ignored until another item is selected',()=>{
   c.api.add();assert.equal(add.disabled,true);assert.equal(submit.disabled,false);
   c.api.add();assert.equal(c.alerts.length,0);assert.equal(c.api.draft().length,1);
   c.select('cable');assert.equal(add.disabled,false);c.api.add();assert.equal(c.api.draft().length,2);
+});
+
+test('el grupo de empresa deja de participar en el formulario de traslados y se restablece para la entrega',()=>{
+ const c=formClient(),group=c.fields.recipientCompany[0].closest('fieldset');
+ c.fields.recipientCompany[0].checked=true;c.api.mode('warehouse');c.api.update();
+ assert.equal(group.hidden,true);assert.equal(group.disabled,true);assert.ok(c.fields.recipientCompany.every(radio=>!radio.checked));
+ c.api.mode('assignment');c.api.update();assert.equal(group.hidden,false);assert.equal(group.disabled,false);
 });

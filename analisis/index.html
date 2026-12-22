@@ -9,22 +9,24 @@
  <meta name="referrer" content="no-referrer">
  <link rel="icon" type="image/svg+xml" sizes="any" href="icono-analisis.svg">
  <link rel="apple-touch-icon" sizes="180x180" href="icono-analisis-180.png">
- <link rel="stylesheet" href="styles.css?v=e7bdbf60fb">
+ <link rel="stylesheet" href="styles.css?v=f653e66c51">
  <link rel="stylesheet" href="maquinas.css?v=d4155a7679">
  <link rel="stylesheet" href="consulta.css?v=8973dfdab6">
  <link rel="stylesheet" href="metricas.css?v=faf121d1f7">
  <link rel="stylesheet" href="movil.css?v=76517ae87d">
  <link rel="stylesheet" href="columnas.css?v=885083ea11">
+ <script src="comparacion.js?v=bb49f36ad7" defer></script>
+ <script src="movimientos-periodo.js?v=af87191d6c" defer></script>
  <script src="columnas.js?v=49d9d1cdb5" defer></script>
  <script src="../sync-config.js?v=9056f91c3b" defer></script>
- <script src="datos.js?v=7e1327a353" defer></script>
- <script src="sesion.js?v=9d1049c021" defer></script>
+ <script src="datos.js?v=1a4a914f3a" defer></script>
+ <script src="sesion.js?v=42041f146d" defer></script>
  <script src="consulta.js?v=5513d3ad5e" defer></script>
  <script src="reposicion.js?v=040140894a" defer></script>
  <script src="metricas.js?v=dfbf1e2680" defer></script>
  <script src="maquinas.js?v=1beb2cee9f" defer></script>
- <script src="resumen.js?v=8095e8ce30" defer></script>
- <script src="app.js?v=e16feb4fb8" defer></script>
+ <script src="resumen.js?v=6733636c1f" defer></script>
+ <script src="app.js?v=71639f6aaa" defer></script>
 </head>
 <body>
  <template id="icono"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 8 9-5 9 5v12H3zM7 20v-8h10v8M7 16h10"/></svg></template>
@@ -45,7 +47,8 @@
   <aside>
    <div class="marca"><img src="icono-analisis.svg" width="56" height="56" alt=""><div><strong>SK · DESMIN</strong><small>ANÁLISIS DE DATOS</small></div></div>
     <div id="paginas" aria-label="Vista de análisis">
-     <button id="verResumen" aria-pressed="true">Consultas</button>
+     <button id="verResumen" aria-pressed="true">Volver a vista inicial</button>
+     <button id="verComparacion" aria-pressed="false">Entregas vs. ingresos</button>
      <button id="verHistorico" aria-pressed="false">Histórico</button>
      <button id="verEquipos" aria-pressed="false">YT y columnas</button>
     </div>
@@ -106,6 +109,18 @@
      <div id="equipos" class="tarjeta" hidden><div class="tira"><h2 id="tituloEquipos">YT y columnas de todas las bodegas</h2><button id="quitarGrupo" class="enlace" hidden>Quitar filtro</button><small id="equipoTotal"></small></div><div class="scrollR" id="tablaEquipos"></div></div>
      <p id="notaR" class="nota"></p>
     </div>
+   </section>
+   <section id="comparacion" class="tarjeta" aria-label="Entregas e ingresos por elemento" hidden>
+    <div class="filtrosComparar">
+     <label>Período<select id="duracionComparar"><option value="1">Mes</option><option selected value="3">Trimestre</option><option value="6">Semestre</option><option value="12">Año</option></select></label>
+     <label>Mes de referencia<input type="month" id="mesComparar" required></label>
+     <label>Elemento<input type="search" id="buscarComparar" placeholder="Nombre o código"></label>
+     <button id="actualizarComparar" type="button">Actualizar</button>
+    </div>
+    <p class="nota"><strong id="rangoComparar"></strong> · Cantidades entregadas al usuario final e ingresadas desde fuera de la bodega. Se excluyen los traslados internos, préstamos y reversiones.</p>
+    <p id="avisoComparar" role="status"></p>
+    <div class="scrollR"><table><thead><tr><th scope="col">Elemento</th><th scope="col">Unidad</th><th scope="col">Entregas</th><th scope="col">Ingresos</th></tr></thead><tbody id="filasComparar"></tbody></table></div>
+    <small id="totalComparar" role="status"></small>
    </section>
    <section id="historia" hidden>
    <form id="filtros" class="tarjeta" autocomplete="off">
