@@ -17,13 +17,14 @@ window.crearMetricasSK=()=>{
   return e;
  };
  const span=(valor,clase)=>nodo('span',valor,clase);
- function crear(host,clase,titulo){
+ function crear(host,clase,titulo,antes){
   const b=nodo('button',undefined,'metricaSK '+clase);
   b.type='button';
   b.setAttribute('aria-haspopup','dialog');
   const cab=span(titulo,'met-titulo'),contenido=span(undefined,'met-cuerpo');
   b.append(cab,contenido);
-  host.append(b);
+  const referencia=antes&&host.querySelector(antes);
+  if(referencia)referencia.before(b);else host.append(b);
   return {b,cab,contenido};
  }
  const porFecha=(a,b)=>texto(b.date).localeCompare(texto(a.date));
@@ -209,7 +210,7 @@ window.crearMetricasSK=()=>{
   const local=Array.isArray(datos.incomes);
   const eppLocal=Array.isArray(datos.deliveries)&&!(filas||datos.deliveries).some(r=>criterio(r,q)&&indice(r.bringsReplacement)===3);
   const consultar=api&&!!(q.itemId||q.itemName)&&(!local||q.epp&&!eppLocal);
-  const entrada=crear(host,'ingresosSK','Ingresos');
+  const entrada=crear(host,'ingresosSK','Ingresos','.indicador.entrega.articulo');
   tarjetas.push(entrada);
   const epp=q.epp?crear(host,'devolucionesSK','Devoluciones EPP'):null;
   if(epp)tarjetas.push(epp);
