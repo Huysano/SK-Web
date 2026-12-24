@@ -55,6 +55,26 @@ test('cada funcionario entra con su documento y contraseña y recibe sus roles d
  u.username='auxiliar';u.passwordHash=f.ctx.hashPin_('auxiliar','personal1');f.ctx.saveAdminUsers_(users);
  assert.equal(f.login('admin','200','personal1').user.username,'auxiliar');
 });
+for(const principal of [true,false])test('adminWhoAmI conserva la identidad del '+(principal?'admin principal':'usuario por documento')+' y rechaza su acceso revocado',()=>{
+ const f=fixture();f.configure();
+ if(!principal)f.activate('admin',f.invite('admin'));
+ const username=principal?'admin':'200',password=principal?'principal1':'personal1';
+ const post=body=>f.ctx.doPost({postData:{contents:JSON.stringify(body)}});
+ const session=post({action:'adminLogin',username,password});
+ assert.equal(session.ok,true);
+ const auth=f.verify('admin',session.token);
+ assert.equal(auth.document,session.user.document);
+ const result=post({action:'adminWhoAmI',token:session.token});
+ assert.deepEqual(JSON.parse(JSON.stringify(result)),{ok:true,user:{
+  username:session.user.username,name:session.user.name,role:session.user.role,
+  document:session.user.document,principal:principal
+ }});
+ f.cloud.personal.find(person=>person.documento===session.user.document).active=false;
+ const rejected=post({action:'adminWhoAmI',token:session.token});
+ assert.equal(rejected.ok,false);
+ assert.match(rejected.error,/no tiene acceso/);
+ assert.equal(rejected.user,undefined);
+});
 test('las credenciales y sesiones antiguas de equipos dejan de dar acceso',()=>{
  const f=fixture();f.configure();
  for(const scope of ['admin','plaza','production','labor']){
