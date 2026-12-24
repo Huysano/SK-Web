@@ -19,6 +19,8 @@ Primera etapa: aplicación local-first para tablet con Personal, registro de act
 
 La central admite dos configuraciones. Con un solo archivo, `Code.gs` administra los JSON de Drive y el archivador independiente puede generar copias SQLite. Para actualizar una instalación de ese tipo se reemplaza el contenido de `Código.gs` y se actualiza la implementación web existente.
 
+La comprobación `adminWhoAmI` conserva el documento del usuario y el indicador `principal` de la cuenta principal. Esto mantiene la identidad del login durante la validación posterior a la sincronización, sin cambiar las comprobaciones de seguridad del frontend. Para activar esta corrección, actualiza `backend/apps-script/Code.gs` y publica una nueva versión de la implementación existente de Apps Script; publicar GitHub Pages no actualiza el backend.
+
 La configuración con historial integrado utiliza también `OperacionHistorial.gs`, `Historial.gs` y `MotorHistorial.gs`. Para instalar o actualizar ese servicio, usa el [paquete completo](backend/archivo-inventario/SK-Web-Apps-Script.zip) y sus [instrucciones](backend/archivo-inventario/README.md).
 
 Con el historial integrado y el recorte activo, el JSON conserva Personal, catálogo, saldos, fichas de activos con su estado vigente, registros de los últimos siete días y operaciones todavía abiertas. El historial completo se consulta en SQLite por fechas y páginas. Las consultas mantienen los permisos de cada aplicación y no vuelven a guardar el archivo completo en el dispositivo.
