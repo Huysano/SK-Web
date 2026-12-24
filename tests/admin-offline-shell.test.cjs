@@ -54,6 +54,10 @@ test('abrir otra página en línea conserva el inicio de SK Web para el siguient
  for(const path of ['./','index.html?source=pwa'])assert.equal(await (await app.load(path)).text(),'index.html');
  assert.equal(await (await app.load('privacidad.html')).text(),'red privacidad.html');
 });
+test('el icono de registro de documentos está disponible sin conexión',async()=>{
+ const app=fixture();await app.install();app.offline();
+ assert.equal(await (await app.load('icons/registro-documentos.svg','no-cors')).text(),'registro-documentos.svg');
+});
 test('una respuesta de pasarela sin conexión abre la pantalla y los scripts de ingreso precargados',async()=>{
  const app=fixture();await app.install();app.failRequests(504);
  assert.equal(await (await app.load('index.html?source=pwa')).text(),'index.html');
